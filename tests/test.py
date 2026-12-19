@@ -300,4 +300,12 @@ system T using M {
 assert check(T,Step(T,Wide,Args(M.Two),From),K(M.Two));
 print infer(T,Step(T,Narrow,Args(M.Two),From));
 ''',1,'outside original sort L.A')
+lessons=[source(f'textbook/lessons/{i:02}.dml') for i in range(1,8)]
+course='\n'.join(lessons)
+run('textbook complete course',course,0,'All(@x0, Imp(In(@x0, @z), In(@x0, @y)))')
+run('textbook wrong premise',course.replace('Args(two), From(p)','Args(two), From(z)'),1,'premise mismatch')
+run('textbook wrong goal',course.replace('q, Even(Dot(Dot(two)))','q, Even(two)'),1,'goal mismatch')
+run('textbook false condition',course.replace('Test, Args(two)','Test, Args(one)'),1,'condition rejected')
+run('textbook wrong image',course.replace('Test, Args(w)','Test, Args(End)'),1,'goal mismatch')
+run('textbook shadowed name',course.replace('print Sub(@z,y)','print Sub(z,y)'),1,'unknown constructor or parameter Step')
 print(count,'tests passed')

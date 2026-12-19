@@ -1,0 +1,7 @@
+language Marks {
+    Word ::= End | Dot(Word);
+}
+let one = Dot(End);
+let two = Dot(one);
+print two;
+assert eq(two, Dot(Dot(End)));

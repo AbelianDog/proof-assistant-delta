@@ -148,4 +148,10 @@ ok wrong replacement sort
 ok inherited restriction
 ok elimination preserves old conclusion
 ok preserve checks original inclusion graph
-150 tests passed
+ok textbook complete course
+ok textbook wrong premise
+ok textbook wrong goal
+ok textbook false condition
+ok textbook wrong image
+ok textbook shadowed name
+156 tests passed

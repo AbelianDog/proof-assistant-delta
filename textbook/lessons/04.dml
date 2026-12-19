@@ -1,0 +1,18 @@
+fn even(w:Word)->Bool {
+    match w {
+        End => true,
+        Dot(End) => false,
+        Dot(Dot(t)) => even(t)
+    }
+}
+assert eq(even(one), false);
+assert even(two);
+system ByTest using Marks {
+    judgment Pass(Word);
+    rule Test(w:Word) {
+        where even(w);
+        conclude Pass(w);
+    }
+}
+let t = Step(ByTest, Test, Args(two), From);
+assert check(ByTest, t, Pass(two));

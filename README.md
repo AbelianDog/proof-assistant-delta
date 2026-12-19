@@ -1,5 +1,7 @@
 # Delta 0.5.0 · DML
 
+第一次使用 Delta？打开 [DML 入门教程 PDF](textbook/Delta.pdf)，跟着七课从空文件写到跨系统推导翻译。另有[配套代码和编译说明](textbook/README.md)及 [DML 语言手册](DML.md)。
+
 先运行独立示例。保存源码时使用 UTF-8。
 
 ```sh

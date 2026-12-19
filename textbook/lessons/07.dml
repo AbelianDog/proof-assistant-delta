@@ -1,0 +1,12 @@
+language Sets {
+    Name ::= indexed(x,y,z);
+    Fm ::= Name "∈" Name as In non 60
+         | Fm "→" Fm as Imp right 20
+         | "∀" Name Fm as All binder;
+}
+abbr Sub(a:Name,b:Name):Fm =
+    ∀z, z ∈ a → z ∈ b;
+print Sub(x,y);
+print Sub(@z,y);
+assert eq(Sub(@z,y),
+    All(x0,Imp(In(x0,@z),In(x0,y))));
