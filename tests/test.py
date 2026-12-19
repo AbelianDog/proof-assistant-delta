@@ -222,4 +222,82 @@ translation Copy: S -> S { fn A()->T { B } }
 assert eq(Copy.A(),B);
 assert check(S,d,J(A));
 ''')
+scoped=source('examples/scoped.dml')
+run('scoped translation',scoped,0,'T.Th(Right.Eq(@Right.x, @Right.x))')
+run('scoped export',scoped+'print system_code(S);',0,'Ctor(Left.Eq, Left.Fm, Left.Term, Left.Term)')
+run('scoped name export',scoped+'print system_code(T);',0,'Identifier(Right.Term, Right.x)')
+run('foreign proof argument',scoped+'print infer(T,Step(T,Refl,Args(Left.x),From));',1,'expected Right.Term')
+run('foreign formula',scoped+'print Rename.formula(Right.Eq(Right.x,Right.x));',1,'expected Left.Fm')
+run('mixed arguments',scoped+'print Rename.formula(Left.Eq(Left.x,Right.x));',1,'sort mismatch')
+run('foreign rule constructor',scoped.replace('S.Th(t = t)','S.Th(Right.Eq(t,t))'),1,'foreign constructor')
+run('foreign rule identifier',scoped.replace('S.Th(t = t)','S.Th(t = Right.x)'),1,'foreign identifier')
+run('no bare scoped identifier',scoped+'print x;',1,'unknown function or variable')
+run('scoped local declarations','language L scoped { T ::= Other.C; }',1,'expected local name')
+run('scoped constructor case','language L scoped { T ::= bad; }',1,'invalid constructor')
+run('scoped indexed hygiene and notation restoration',source('examples/surface.dml')+'''
+language Local scoped {
+    Name ::= indexed(x);
+    Term ::= Name;
+    Fm ::= Term "∈" Term as In non 60 | "∀" Name Fm as All binder;
+}
+abbr Hold(t:Local.Term):Local.Fm = Local.All(Local.x,Local.In(Local.x,t));
+assert eq(Hold(Local.x),Local.All(Local.x0,Local.In(Local.x0,Local.x)));
+assert eq(x ∈ y,In(x,y));
+''')
+ext=source('examples/extension.dml')
+run('definition elimination',ext,0,'Th(Base.Imp(Base.In(@Base.x, @Base.x), Base.In(@Base.x, @Base.x)))')
+run('old schema rejects nested predicate',ext+'''
+print infer(Plain,Step(Plain,OldId,Args(Plus.Imp(atom,pred)),From));
+''',1,'unknown constructor or parameter Base.P')
+run('original rejects new formula',ext+'print infer(Original,Step(Original,Id,Args(pred),From));',1,'expected Base.Fm')
+run('no implicit language lift',ext+'print lift(Original,Plain,result);',1,'not an extension')
+run('no implicit definition',ext+'print infer(Plain,Step(Plain,Intro,Args(Plus.x),From));',1,'unknown rule')
+run('preserve metadata',ext+'print system_code(Defined);',0,'Preserve(Base, Plus, Original, Id)')
+run('wide metadata',ext+'print system_code(Plain);',0,'Reinstantiate(Base, Plus, Original, MP)')
+run('wrong translation goal',ext.replace('Th(Base.Imp(old,old))','Th(old)'),1,'goal mismatch')
+run('missing mapping',ext.replace('map Th to Prov','',1),1,'missing judgment mapping')
+run('bad mapping',ext.replace('judgment Prov(Plus.Fm)','judgment Prov(Plus.Term)'),1,'judgment signature mismatch')
+run('unrelated language',ext.replace('language Plus extends Base {','language Plus scoped { Term ::= identifier(x); Fm ::= A;'),1,'expected language extension')
+run('duplicate inherited symbol',ext.replace('P(Term);','In(Term);'),1,'duplicate or invalid constructor')
+run('extension binder check','''
+language B scoped { N ::= indexed(i); T ::= N | "bind" N T as Bind binder; }
+language E extends B { N += Bad; }
+''',1,'compound binder category')
+guarded='''
+language B scoped { T ::= indexed(x); }
+fn ok(t:B.T)->Bool { eq(t,B.x1) }
+system A using B {
+    judgment J(B.T);
+    rule R(t:B.T){ where ok(t); conclude J(t); }
+}
+language E extends B { T += New; }
+language F extends E { U ::= Pair(T,T); }
+fn accept(t:F.T)->Bool { eq(t,F.New) }
+system C using F {
+    judgment K(F.T);
+    import A R as Old map J to K;
+    import A R as Wide map J to K reinstantiate with(accept);
+}
+assert check(C,Step(C,Old,Args(F.x1),From),K(F.x1));
+assert check(C,Step(C,Wide,Args(F.New),From),K(F.New));
+'''
+run('multilevel condition mapping',guarded)
+run('original condition retained',guarded+'print infer(C,Step(C,Old,Args(F.x2),From));',1,'condition rejected ok')
+run('replacement condition checked',guarded+'print infer(C,Step(C,Wide,Args(F.x1),From));',1,'condition rejected accept')
+run('missing replacement',guarded.replace('with(accept)',''),1,'expected with')
+run('wrong replacement sort',guarded.replace('with(accept)','with(ok)'),1,'condition argument')
+run('inherited restriction',guarded+'system D extends C {} print infer(D,Step(D,Old,Args(F.New),From));',1,'unknown constructor or parameter B.New')
+run('elimination preserves old conclusion',ext.replace('Remove.go(chain),Th(Base.Imp(old,old))','Remove.go(chain),Th(old)'),1,'goal mismatch')
+run('preserve checks original inclusion graph','''
+language L scoped { A ::= One; B ::= Two; }
+system S using L { judgment J(L.A); rule R(x:L.A){ conclude J(x); } }
+language M extends L { A += B; }
+system T using M {
+    judgment K(M.A);
+    import S R as Narrow map J to K;
+    import S R as Wide map J to K reinstantiate;
+}
+assert check(T,Step(T,Wide,Args(M.Two),From),K(M.Two));
+print infer(T,Step(T,Narrow,Args(M.Two),From));
+''',1,'outside original sort L.A')
 print(count,'tests passed')

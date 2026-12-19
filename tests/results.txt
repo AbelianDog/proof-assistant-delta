@@ -1,4 +1,3 @@
-python3 tests/test.py ./delta
 ok TT to FOL
 ok Hoare library
 ok rename translation
@@ -16,4 +15,137 @@ ok divergent condition
 ok dependent code
 ok system quotation
 ok no privileged H
-17 tests passed
+ok group and algebra
+ok group axiom unavailable in Algebra
+ok no downward lift
+ok no inherited override
+ok arbitrary finite signature
+ok reject capture
+ok shadowing
+ok Dist freshness
+ok ZF schemas and inclusion
+ok ZF Ext
+ok ZF EmptySet
+ok ZF Pair
+ok ZF Union
+ok ZF Power
+ok ZF Infinity
+ok ZF Foundation
+ok ZFC Choice
+ok ZFCI Inaccessible
+ok ZF excludes Choice
+ok ZFC excludes Inaccessible
+ok FOL excludes Ext
+ok ZF excludes Inaccessible
+ok fresh result
+ok wrong copy
+ok distinct indices
+ok k
+ok ipc
+ok post
+ok no modal T
+ok no classical rule
+ok necessitation requires theorem
+ok Post mismatched word
+ok Post unknown production
+ok Post shared binding
+ok closed  rule Ext
+ok closed  rule EmptySet
+ok closed  rule Pair
+ok closed  rule Union
+ok closed  rule Power
+ok closed  rule Infinity
+ok closed  rule Foundation
+ok closed  rule Choice
+ok closed  rule Inaccessible
+ok named group
+ok named sets
+ok constant binder
+ok function binder
+ok relation as term
+ok constant with index
+ok undeclared letter
+ok wrong arity
+ok constant passed as variable
+ok exists capture
+ok compound substitution
+ok disjoint name sets
+ok reverse overlap
+ok inclusion cycle
+ok literal escape
+ok identifier class quoted
+ok named signature
+ok relation name as variable
+ok named closed Ext
+ok named closed EmptySet
+ok named closed Pair
+ok named closed Union
+ok named closed Power
+ok named closed Infinity
+ok named closed Foundation
+ok named closed Choice
+ok named closed Inaccessible
+ok nullary conflict
+ok nullary reverse
+ok unknown explicit name
+ok notation and hygiene
+ok custom nonlogical grammar
+ok nonassociativity
+ok cyclic shorthand
+ok forward shorthand
+ok program in template
+ok splice in template
+ok wrong result
+ok wrong argument
+ok free literal
+ok parameter binder
+ok unresolved schema
+ok binder loses comma
+ok unregistered operator
+ok finite names exhausted
+ok no side condition in grammar
+ok duplicate notation
+ok conflicting associativity
+ok ZFCI expansion
+ok invalid binding category
+ok abbreviation and rule share a label
+ok parser chain limit
+ok constructor used in condition
+ok function before constructor
+ok judgment before function
+ok function before judgment
+ok qualified function preserves condition
+ok scoped translation
+ok scoped export
+ok scoped name export
+ok foreign proof argument
+ok foreign formula
+ok mixed arguments
+ok foreign rule constructor
+ok foreign rule identifier
+ok no bare scoped identifier
+ok scoped local declarations
+ok scoped constructor case
+ok scoped indexed hygiene and notation restoration
+ok definition elimination
+ok old schema rejects nested predicate
+ok original rejects new formula
+ok no implicit language lift
+ok no implicit definition
+ok preserve metadata
+ok wide metadata
+ok wrong translation goal
+ok missing mapping
+ok bad mapping
+ok unrelated language
+ok duplicate inherited symbol
+ok extension binder check
+ok multilevel condition mapping
+ok original condition retained
+ok replacement condition checked
+ok missing replacement
+ok wrong replacement sort
+ok inherited restriction
+ok elimination preserves old conclusion
+ok preserve checks original inclusion graph
+150 tests passed
