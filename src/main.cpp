@@ -1,0 +1,396 @@
+#include "core.hpp"
+
+struct Runtime {
+    map<string,Tree> langs,systems,functions,values,endpoints;
+    map<string,string> parent;
+    void deps(const Tree& t, set<string>& names) const {
+        if(functions.count(t.tag)&&names.insert(t.tag).second)
+            deps(functions.at(t.tag),names);
+        for(auto&x:t.args)deps(x,names);
+    }
+    Tree bundle(const Tree& root) const {
+        Tree links("Dependencies");set<string> names;
+        deps(root,names);
+        for(auto&n:names)if(root.tag!="Function"||root.args[0].tag!=n)
+            links.args.push_back(functions.at(n));
+        return {"Code",{root,links}};
+    }
+    map<string,pair<string,vector<string>>> signature;
+    map<string,string> owner;
+    map<string,string> names, series;
+    map<string,set<string>> supers;
+    string category(string n) const {
+        if(names.count(n))return names.at(n);
+        while(!n.empty()&&isdigit((unsigned char)n.back()))n.pop_back();
+        return series.count(n)?series.at(n):"";
+    }
+    bool accepts(const string& actual,const string& wanted)const{
+        if(actual==wanted)return true;
+        if(supers.count(actual))for(auto& s:supers.at(actual))
+            if(accepts(s,wanted))return true;
+        return false;
+    }
+    map<string,Parser::Op> ops;
+    set<string> binders;
+    #include "templates.inc"
+    // Freeze object names before substituting rule parameters.
+    Tree resolve(Tree t,const map<string,string>& vars,bool pure=false){
+        Frame guard(depth);
+        if(pure)require(t.tag[0]!='$'&&!functions.count(t.tag),"program or splice in abbreviation");
+        if(t.tag[0]=='$'){
+            auto n=t.tag.substr(1);
+            require(values.count(n),"unknown splice "+n);
+            auto result=values.at(n);
+            sortOf(result);
+            return result;
+        }
+        if(t.args.empty()&&!vars.count(t.tag)&&!category(t.tag).empty())t.tag="@"+t.tag;
+        for(auto& a:t.args)a=resolve(move(a),vars,pure);
+        if(!t.args.empty()&&macros.count(t.tag))return expand(t.tag,t.args,vars,pure);
+        return t;
+    }
+    size_t fuel=100000;
+    int depth=0;
+    void tick(){if(!fuel)throw Limit{};--fuel;}
+    // eval dispatches by tag. A declared syntax node must never become a call.
+    void checkFunctionConflict(const string& name, bool conflict) const {
+        require(!conflict,"function conflicts with constructor or judgment "+name);
+    }
+    void add(string h,string type,vector<string> args,string scope){
+        checkFunctionConflict(h,functions.count(h));
+        require(!macros.count(h)&&!signature.count(h)&&isupper((unsigned char)h[0]),"duplicate or invalid constructor "+h);
+        signature[h]={type,args};owner[h]=scope;
+    }
+    string sortOf(const Tree&t,const map<string,string>&vars={},string scope="",string lang=""){
+        Frame frame(depth);tick();
+        if(t.args.empty()&&vars.count(t.tag))return vars.at(t.tag);
+        if(t.tag=="true"||t.tag=="false"){require(t.args.empty(),"bad bool");return "Bool";}
+        if(t.tag[0]=='@'){
+            auto type=category(t.tag.substr(1));
+            require(t.args.empty()&&!type.empty(),"undeclared identifier "+t.tag);
+            require(lang.empty()||sorts.at(type)==lang,"foreign identifier "+t.tag);
+            return type;
+        }
+        require(signature.count(t.tag),"unknown constructor or parameter "+t.tag);
+        if(!scope.empty())require(owner.at(t.tag)==scope||owner.at(t.tag)==lang,"foreign constructor "+t.tag);
+        auto& [type,params]=signature.at(t.tag);
+        require(params.size()==t.args.size(),"arity "+t.tag);
+        for(size_t i=0;i<params.size();++i){
+            auto actual=sortOf(t.args[i],vars,scope,lang);
+            require(accepts(actual,params[i]),"sort mismatch in "+t.tag+" argument "+
+                    to_string(i+1)+": expected "+params[i]+", got "+actual);
+        }
+        return type;
+    }
+    void typed(const Tree&t,string type){
+        if(type=="Ast")return;
+        if(type=="Code"){require(t.tag=="Code"&&t.args.size()==2,"expected Code");return;}
+        if(type=="Proof"){require(t.tag=="Step","expected Step");return;}
+        auto actual=sortOf(t);
+        require(accepts(actual,type),"expected "+type+", got "+actual);
+    }
+    void language(Parser&p){
+        string l=p.name();require(!systems.count(l)&&!langs.count(l),"duplicate language");
+        Tree def("Language",{Tree(l)});p.expect("{");
+        auto declare=[&](string s){
+            require(s!="Ast"&&s!="Code"&&s!="Proof"&&s!="Bool"&&
+                    sorts.emplace(s,l).second,"duplicate or reserved sort "+s);
+            def.args.emplace_back("Sort",vector<Tree>{Tree(s)});
+        };
+        auto ctor=[&](string h,string s,vector<string> a){
+            require(sorts.count(s)&&sorts.at(s)==l,"unknown result sort "+s);
+            Tree c("Ctor",{Tree(h),Tree(s)});
+            for(auto&v:a){require(sorts.count(v)&&sorts.at(v)==l,"unknown sort "+v);c.args.emplace_back(v);}
+            add(h,s,a,l);def.args.push_back(c);
+        };
+        while(!p.take("}")){
+            if(p.take("sort"))declare(p.name());
+            else if(p.take("ctor")){
+                string h=p.name();auto a=p.list([&]{return p.name();});
+                p.expect(":");ctor(h,p.name(),a);
+            }else{
+                string s=p.name();
+                if(p.take("+")){
+                    p.expect("=");require(sorts.count(s)&&sorts.at(s)==l,"unknown sort "+s);
+                }else{
+                    p.expect(":");p.expect(":");p.expect("=");declare(s);
+                }
+                do{
+                    string h=p.quoted()?"":p.name();
+                    if(p.quoted()){
+                        vector<string> a;
+                        string symbol;
+                        auto op=p.production(h,a,symbol);
+                        require(category(symbol).empty(),"operator shadows identifier");
+                        if(op.kind=="binder"){
+                            require(a[1]==s,"binder must bind its result category");
+                            binders.insert(op.ctor);
+                        }
+                        ctor(op.ctor,s,a);
+                        ops=p.ops;
+                    }else if(h=="identifier"||h=="indexed"){
+                        auto entries=p.list([&]{return p.name();});
+                        require(!entries.empty(),"empty identifier class");
+                        for(auto& n:entries){
+                            bool seq=h=="indexed";
+                            require(islower((unsigned char)n[0])&&n.find('.')==string::npos&&
+                                n!="true"&&n!="false"&&(!seq||!isdigit((unsigned char)n.back())),
+                                "invalid identifier "+n);
+                            require(category(n).empty(),"overlapping identifier "+n);
+                            for(auto& item:ops){
+                                string r=item.first;
+                                if(seq)while(!r.empty()&&isdigit((unsigned char)r.back()))r.pop_back();
+                                require(r!=n,"identifier shadows operator");
+                            }
+                            for(auto& f:functions){
+                                string r=f.first;
+                                if(seq)while(!r.empty()&&isdigit((unsigned char)r.back()))r.pop_back();
+                                require(r!=n||!f.second.args[1].args.empty(),"ambiguous nullary function "+f.first);
+                            }
+                            if(seq){
+                                for(auto& e:names){
+                                    string r=e.first;
+                                    while(isdigit((unsigned char)r.back()))r.pop_back();
+                                    require(r!=n,"overlapping identifier "+n);
+                                }
+                            }
+                            (seq?series:names)[n]=s;
+                            def.args.push_back(Tree(seq?"Indexed":"Identifier",{Tree(s),Tree(n)}));
+                        }
+                    }else if(sorts.count(h)&&p.peek()!="("){
+                        require(sorts.at(h)==l&&!accepts(s,h)&&!accepts(h,s),"invalid inclusion "+h);
+                        supers[h].insert(s);
+                        def.args.push_back(Tree("Includes",{Tree(s),Tree(h)}));
+                    }else{
+                        vector<string> a;
+                        if(p.peek()=="(")a=p.list([&]{return p.name();});
+                        ctor(h,s,a);
+                    }
+                }while(p.take("|"));
+            }
+            p.expect(";");
+        }
+        // A binder introduces one identifier, never a compound term.
+        for(auto& b:binders)if(owner.at(b)==l){
+            const auto& ty=signature.at(b).second[0];
+            bool inhabited=false;
+            for(auto& v:names)inhabited|=accepts(v.second,ty);
+            for(auto& v:series)inhabited|=accepts(v.second,ty);
+            require(inhabited,"binder needs an identifier category");
+            for(auto& c:signature)require(!accepts(c.second.first,ty),"compound binder category");
+        }
+        langs[l]=def;
+    }
+    map<string,string> sorts;
+    void systemDef(Parser&p){
+        string s=p.name(),base,l;
+        if(p.take("extends")){
+            base=p.name();
+            require(systems.count(base),"unknown base "+base);
+            l=systems.at(base).args[1].args[0].tag;
+        }else{
+            p.expect("using");l=p.name();
+        }
+        require(langs.count(l)&&!systems.count(s)&&!langs.count(s),"invalid system "+s);
+        Tree def("System",{Tree(s),langs.at(l)});set<string> rules;
+        string scope=s;
+        if(!base.empty()){
+            def=systems.at(base);
+            def.args[0]=Tree(s);
+            for(auto& item:def.args){
+                if(item.tag=="Rule"&&!item.args.empty())rules.insert(item.args[0].tag);
+                if(item.tag=="Judgment"&&!item.args.empty())scope=owner.at(item.args[0].tag);
+            }
+        }
+        p.expect("{");
+        while(!p.take("}")){
+            if(p.take("judgment")){
+                require(base.empty(),"extensions inherit judgments");
+                string h=p.name();auto a=p.list([&]{return p.name();});p.expect(";");
+                Tree j("Judgment",{Tree(h)});
+                for(auto&v:a){require(sorts.count(v)&&sorts.at(v)==l,"unknown judgment sort "+v);j.args.emplace_back(v);}
+                add(h,"#"+s,a,s);def.args.push_back(j);continue;
+            }
+            p.expect("rule");string h=p.name();require(rules.insert(h).second,"duplicate rule "+h);
+            auto pars=p.params();map<string,string> vars;
+            for(auto&v:pars.args){
+                string ty=v.args[0].tag;
+                require(v.tag!="true"&&v.tag!="false"&&islower((unsigned char)v.tag[0])&&sorts.count(ty)&&sorts.at(ty)==l,"invalid parameter "+v.tag);
+                vars[v.tag]=ty;
+            }
+            Tree pre("Premises"),cond("Conditions");p.expect("{");
+            auto judgment=[&]{
+                Tree t=resolve(p.expr(),vars);p.expect(";");
+                require(sortOf(t,vars,scope,l)=="#"+scope,"expected judgment in "+h);return t;
+            };
+            while(p.take("premise"))pre.args.push_back(judgment());
+            while(p.take("where")){
+                Tree t=resolve(p.expr(),vars);p.expect(";");
+                require(functions.count(t.tag),"unknown condition "+t.tag);
+                auto&f=functions.at(t.tag);
+                require(f.args[2].tag=="Bool"&&f.args[1].args.size()==t.args.size(),"condition signature");
+                for(size_t i=0;i<t.args.size();++i)
+                    require(accepts(sortOf(t.args[i],vars,scope,l),f.args[1].args[i].args[0].tag),"condition argument");
+                cond.args.push_back(t);
+            }
+            p.expect("conclude");auto end=judgment();p.expect("}");
+            def.args.emplace_back("Rule",vector<Tree>{Tree(h),pars,pre,cond,end});
+        }
+        systems[s]=def;
+        if(!base.empty())parent[s]=base;
+    }
+    Tree check(string s,const Tree&t){
+        Frame frame(depth);tick();
+        require(systems.count(s)&&t.tag=="Step"&&t.args.size()==4,"expected Step in "+s);
+        const auto&a=t.args;
+        require(a[0]==Tree(s)&&a[2].tag=="Args"&&a[3].tag=="From","bad system or proof fields");
+        for(auto&r:systems.at(s).args){
+            if(r.tag!="Rule"||r.args.size()!=5||!(r.args[0]==a[1]))continue;
+            auto&pars=r.args[1].args;auto&pre=r.args[2].args;
+            require(pars.size()==a[2].args.size()&&pre.size()==a[3].args.size(),"rule arity "+a[1].tag);
+            Env env;
+            for(size_t i=0;i<pars.size();++i){
+                typed(a[2].args[i],pars[i].args[0].tag);env[pars[i].tag]=a[2].args[i];
+            }
+            for(size_t i=0;i<pre.size();++i)
+                require(check(s,a[3].args[i])==replace_vars(pre[i],env),"premise mismatch "+a[1].tag);
+            for(auto&c:r.args[3].args)
+                require(eval(c,env)==Tree("true"),"condition rejected "+c.tag);
+            return replace_vars(r.args[4],env);
+        }
+        throw runtime_error("unknown rule "+a[1].tag);
+    }
+    // Called only on an already checked derivation.
+    void retag(Tree& proof,const Tree& dest){
+        proof.args[0]=dest;
+        for(auto& premise:proof.args[3].args)retag(premise,dest);
+    }
+    void function(Parser&p,string prefix=""){
+        string n=prefix+p.name();
+        checkFunctionConflict(n,signature.count(n));
+        require(!macros.count(n)&&!functions.count(n)&&n!="infer"&&n!="lift"&&n!="eq"&&n!="check"&&n!="split"&&n!="to_ast"&&n!="isBinder"&&n!="reify"&&n!="system_code"&&n!="endpoints","duplicate function "+n);
+        auto pars=p.params();
+        require(!pars.args.empty()||category(n).empty(),"ambiguous nullary function "+n);
+        p.expect("->");string ty=p.name();p.expect("{");
+        Tree def("Function",{Tree(n),pars,Tree(ty)});
+        if(p.take("match")){
+            def.args.push_back(p.expr());p.expect("{");
+            while(!p.take("}")){
+                auto pat=p.expr();p.expect("=>");auto rhs=p.expr();
+                def.args.emplace_back("Case",vector<Tree>{pat,rhs});
+                if(!p.take(",")){p.expect("}");break;}
+            }
+        }else{
+            def.args.emplace_back("Unit");
+            def.args.emplace_back("Case",vector<Tree>{Tree("_"),p.expr()});
+        }
+        p.expect("}");functions[n]=def;
+    }
+    Tree eval(const Tree&t,const Env&env){
+        Frame frame(depth);tick();
+        string h=t.tag;
+        if(t.args.empty()&&env.count(h))return env.at(h);
+        if(h[0]=='@'){
+            require(!category(h.substr(1)).empty(),"undeclared identifier "+h);
+            return t;
+        }
+        if(t.args.empty()&&!category(h).empty())return Tree("@"+h);
+        if(h=="endpoints"){
+            require(t.args.size()==1&&endpoints.count(t.args[0].tag),"unknown translation");
+            return endpoints.at(t.args[0].tag);
+        }
+        if(h=="reify"||h=="system_code"){
+            require(t.args.size()==1&&t.args[0].args.empty(),"quote name expected");
+            auto&defs=h=="reify"?functions:systems;
+            require(defs.count(t.args[0].tag),"unknown definition");
+            return bundle(defs.at(t.args[0].tag));
+        }
+        vector<Tree> a;
+        for(auto&v:t.args)a.push_back(eval(v,env));
+        if(!a.empty()&&macros.count(h))return expand(h,a,{},false);
+        if(h=="split"){
+            require(a.size()==1,"split arity");
+            return {"Parts",{Tree(a[0].tag),Tree("Children",a[0].args)}};
+        }
+        if(h=="isBinder"){
+            require(a.size()==1,"isBinder arity");
+            auto&v=a[0];
+            return Tree(v.args.empty()&&islower((unsigned char)v.tag[0])&&v.tag!="true"&&v.tag!="false"?"true":"false");
+        }
+        if(h=="to_ast"){require(a.size()==1,"to_ast arity");return quoteTree(a[0]);}
+        if(h=="eq"){require(a.size()==2,"eq arity");return Tree(a[0]==a[1]?"true":"false");}
+        if(h=="infer"){
+            require(a.size()==2&&a[0].args.empty(),"infer arity");
+            return check(a[0].tag,a[1]);
+        }
+        if(h=="lift"){
+            require(a.size()==3&&a[0].args.empty()&&a[1].args.empty(),"lift arity");
+            auto goal=check(a[0].tag,a[2]);
+            string ancestor=a[1].tag;
+            while(ancestor!=a[0].tag&&parent.count(ancestor))ancestor=parent.at(ancestor);
+            require(ancestor==a[0].tag,"not an extension");
+            retag(a[2],a[1]);
+            require(check(a[1].tag,a[2])==goal,"lift mismatch");
+            return move(a[2]);
+        }
+        if(h=="check"){
+            require(a.size()==3&&a[0].args.empty(),"check arity");
+            require(check(a[0].tag,a[1])==a[2],"goal mismatch");return Tree("true");
+        }
+        if(functions.count(h)){
+            auto&f=functions.at(h).args;Env local;
+            require(a.size()==f[1].args.size(),"arity "+h);
+            for(size_t i=0;i<a.size();++i){
+                auto&v=f[1].args[i];typed(a[i],v.args[0].tag);local[v.tag]=a[i];
+            }
+            auto arg=eval(f[3],local);
+            for(size_t j=4;j<f.size();++j){
+                Env bindings;
+                if(!match(f[j].args[0],arg,bindings))continue;
+                for(auto&v:bindings)local[v.first]=v.second;
+                auto out=eval(f[j].args[1],local);typed(out,f[2].tag);return out;
+            }
+            throw runtime_error("no matching case in "+h);
+        }
+        require(isupper((unsigned char)h[0])||h=="true"||h=="false","unknown function or variable "+h);
+        return {h,move(a)};
+    }
+    void load(Parser&p){
+        p.ops=ops;
+        while(p.peek()!="<end>"){
+            if(p.take("language"))language(p);
+            else if(p.take("abbr"))abbreviation(p);
+            else if(p.take("system"))systemDef(p);
+            else if(p.take("fn"))function(p);
+            else if(p.take("translation")){
+                string n=p.name();p.expect(":");string s=p.name();p.expect("->");string d=p.name();
+                require((systems.count(s)||s=="DML.Syntax")&&systems.count(d),"unknown endpoint");
+                require(!endpoints.count(n),"duplicate translation");
+                endpoints[n]=Tree("Endpoints",{Tree(s),Tree(d)});
+                p.expect("{");while(!p.take("}")){p.expect("fn");function(p,n+".");}
+            }else{
+                bool let=p.take("let"),test=false;string n;
+                if(let){n=p.name();p.expect("=");require(!values.count(n),"duplicate let");}
+                else if(!(test=p.take("assert")))p.expect("print");
+                Tree expr=p.expr();auto result=eval(expr,values);
+                if(let)values[n]=result;
+                else if(test){require(result==Tree("true"),"assertion failed");cout<<"PASS "<<p.location()<<"\n";}
+                else cout<<result<<"\n";
+                p.expect(";");
+            }
+        }
+    }
+};
+int main(int argc,char**argv){
+    Runtime r;
+    if(argc<2){cerr<<"delta [--fuel=N] file.dml ...\n";return 1;}
+    for(int i=1;i<argc;i++){
+        string file=argv[i];
+        try{
+            if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}
+            Parser p(file);
+            try{r.load(p);}catch(const runtime_error&e){throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());}
+        }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
+        catch(const exception&e){cerr<<"Failed: "<<e.what()<<"\n";return 1;}
+    }
+}

@@ -1,0 +1,92 @@
+// Simply typed lambda calculus. The head of Cons is index Z.
+language Simple {
+ sort Type; sort Index; sort Term; sort Context;
+ ctor A(): Type; ctor B(): Type; ctor Arr(Type,Type): Type;
+ ctor Z(): Index; ctor S(Index): Index;
+ ctor Var(Index): Term; ctor Lam(Type,Term): Term; ctor App(Term,Term): Term;
+ ctor Empty(): Context; ctor Cons(Type,Context): Context;
+}
+system TT using Simple {
+ judgment Typing(Context,Term,Type);
+ rule V(g:Context,a:Type) {
+   conclude Typing(Cons(a,g),Var(Z),a);
+ }
+ rule W(g:Context,a:Type,b:Type,i:Index) {
+   premise Typing(g,Var(i),a);
+   conclude Typing(Cons(b,g),Var(S(i)),a);
+ }
+ rule L(g:Context,a:Type,b:Type,t:Term) {
+   premise Typing(Cons(a,g),t,b);
+   conclude Typing(g,Lam(a,t),Arr(a,b));
+ }
+ rule E(g:Context,a:Type,b:Type,f:Term,t:Term) {
+   premise Typing(g,f,Arr(a,b));
+   premise Typing(g,t,a);
+   conclude Typing(g,App(f,t),b);
+ }
+}
+
+// FOL fragment with universal closure at the empty context.
+language First {
+ sort Individual; sort Formula; sort Hyps;
+ ctor X(): Individual;
+ ctor P(Individual): Formula; ctor Q(Individual): Formula;
+ ctor Imp(Formula,Formula): Formula; ctor AllX(Formula): Formula;
+ ctor Nil(): Hyps; ctor Push(Formula,Hyps): Hyps;
+}
+fn emptyContext(d:Hyps) -> Bool {
+ match d { Nil => true, _ => false }
+}
+system FOL using First {
+ judgment Seq(Hyps,Formula);
+ rule Hyp(d:Hyps,a:Formula) { conclude Seq(Push(a,d),a); }
+ rule Weak(d:Hyps,a:Formula,b:Formula) {
+    premise Seq(d,a); conclude Seq(Push(b,d),a);
+ }
+ rule Intro(d:Hyps,a:Formula,b:Formula) {
+    premise Seq(Push(a,d),b); conclude Seq(d,Imp(a,b));
+ }
+ rule Elim(d:Hyps,a:Formula,b:Formula) {
+    premise Seq(d,Imp(a,b)); premise Seq(d,a); conclude Seq(d,b);
+ }
+ rule Gen(d:Hyps,a:Formula) {
+    premise Seq(d,a); where emptyContext(d); conclude Seq(d,AllX(a));
+ }
+}
+translation Erase: TT -> FOL {
+ fn F(a:Type) -> Formula {
+    match a { A => P(X), B => Q(X), Arr(u,v) => Imp(Erase.F(u),Erase.F(v)) }
+ }
+ fn C(g:Context) -> Hyps {
+    match g { Empty => Nil, Cons(a,t) => Push(Erase.F(a),Erase.C(t)) }
+ }
+ fn go(p:Proof) -> Proof {
+   match p {
+    Step(TT,V,Args(g,a),From) =>
+        Step(FOL,Hyp,Args(Erase.C(g),Erase.F(a)),From),
+    Step(TT,W,Args(g,a,b,i),From(h)) =>
+        Step(FOL,Weak,Args(Erase.C(g),Erase.F(a),Erase.F(b)),From(Erase.go(h))),
+    Step(TT,L,Args(g,a,b,t),From(h)) =>
+        Step(FOL,Intro,Args(Erase.C(g),Erase.F(a),Erase.F(b)),From(Erase.go(h))),
+    Step(TT,E,Args(g,a,b,f,t),From(h,k)) =>
+        Step(FOL,Elim,Args(Erase.C(g),Erase.F(a),Erase.F(b)),From(Erase.go(h),Erase.go(k)))
+   }
+ }
+}
+let ab = Arr(A,B);
+let g = Cons(ab,Empty);
+let ga = Cons(A,g);
+let v = Step(TT,V,Args(Empty,ab),From);
+let w = Step(TT,W,Args(g,ab,A,Z),From(v));
+let z = Step(TT,V,Args(g,A),From);
+let body = App(Var(S(Z)),Var(Z));
+let app = Step(TT,E,Args(ga,A,B,Var(S(Z)),Var(Z)),From(w,z));
+let inner = Step(TT,L,Args(g,A,B,body),From(app));
+let src = Step(TT,L,Args(Empty,ab,ab,Lam(A,body)),From(inner));
+assert check(TT,src,Typing(Empty,Lam(ab,Lam(A,body)),Arr(ab,ab)));
+let translated = Erase.go(src);
+let goal = Imp(Imp(P(X),Q(X)),Imp(P(X),Q(X)));
+assert check(FOL,translated,Seq(Nil,goal));
+let closed = Step(FOL,Gen,Args(Nil,goal),From(translated));
+assert check(FOL,closed,Seq(Nil,AllX(goal)));
+print Seq(Nil,AllX(goal));

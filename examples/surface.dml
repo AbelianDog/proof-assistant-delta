@@ -1,0 +1,14 @@
+// A standalone example. Run ./delta examples/surface.dml
+language Sets {
+    Name ::= indexed(x,y,z);
+    Term ::= Name;
+    Fm ::= Term "∈" Term as In non 60
+         | Fm "→" Fm as Imp right 20
+         | "∀" Name Fm as Forall binder;
+}
+
+abbr Subset(a:Term,b:Term):Fm = ∀z, z ∈ a → z ∈ b;
+
+print Subset(x,y);
+print Subset(z,y);
+assert eq(Subset(z,y), Forall(x0,Imp(In(x0,z),In(x0,y))));

@@ -1,0 +1,19 @@
+python3 tests/test.py ./delta
+ok TT to FOL
+ok Hoare library
+ok rename translation
+ok rule removed
+ok program changed
+ok wrong recursive argument
+ok wrong scrutinee
+ok unbound template
+ok wrong sort
+ok swapped proofs
+ok wrong system
+ok bad side condition
+ok incomplete
+ok divergent condition
+ok dependent code
+ok system quotation
+ok no privileged H
+17 tests passed

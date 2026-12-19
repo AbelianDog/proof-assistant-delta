@@ -1,0 +1,16 @@
+// An open family of variables and binary relation names, two fixed constants.
+language Named {
+    Variable ::= indexed(x,y,z);
+    Constant ::= identifier(a,b);
+    Relation ::= indexed(r);
+    Term ::= Variable | Constant;
+    Formula ::= Atom(Relation,Term,Term) | Forall(Variable,Formula);
+}
+system Sample using Named {
+    judgment Th(Formula);
+    rule Example(i:Variable) {
+        conclude Th(Forall(i, Atom(r2,i,a)));
+    }
+}
+assert check(Sample, Step(Sample,Example,Args(x12),From),
+    Th(Forall(x12,Atom(r2,x12,a))));

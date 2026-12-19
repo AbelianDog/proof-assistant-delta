@@ -1,0 +1,63 @@
+# Delta 0.4.0 实现地图
+
+## 一次运行如何发生
+
+命令行创建一个 Runtime，按参数顺序为每个文件创建 Parser，并立即执行顶层声明。所有文件共享名字表、运算符表和预算。每次启动新进程获得新环境。没有后台守护进程、自动导入或预加载的逻辑。下表按实际代码定位，所说的层次是职责划分，目前还没有独立的可信内核库。
+
+| 位置 | 入口与职责 |
+|---|---|
+| src/core.hpp | Tree 存标签和有序子树。Parser 分词、解析优先级与参数。replace_vars 对规则模板做结构替换，match 做模式匹配，quoteTree 转成显式子项链 |
+| src/main.cpp | main、Runtime::load 管理顺序加载。language、systemDef、function 处理声明。sortOf、typed、check、eval 负责检查与执行 |
+| src/templates.inc | 包含在 Runtime 类体内。abbreviation、inspectTemplate、expand、instantiate 处理模板、绑定与改名。不要单独编译 |
+| theories | 对象系统及其 DML 程序。两个一阶签名各自提供项操作与原子式操作，复用 fol.dml |
+| examples、std | 可运行的实验与可替换的普通标准库系统 |
+| tests/test.py | Python 启动独立进程，检查状态码、诊断、独立闭合性扫描和导出结果。tests/legacy 保存历史对照 |
+
+## 从表面公式到一次推导
+
+以 theories/zf.dml 的 Ext 为例。
+
+1. sets.dml 注册 Name、Term、Fm 以及有固定元数的句法构造子。类别包含由 supers 表达。记号表给出解析规则。binder 声明还记录绑定位置供模板使用。
+2. fol.dml 声明 Th 判断、经典一阶推理规则和侧条件用的函数。ZF 继承 FOL 的语言、判断与规则，增加自己的规则。当前继承复制规则树，parent 单独记录继承边。
+3. Parser 把连续全称量词嵌套成 Forall 树，resolve 区分形参和带 @ 的对象名字，展开已注册的缩写。sortOf 检查构造子所属范围、元数、参数类别和判断根。普通表达式求值仍可构造未检查的树。
+4. 调用 infer(ZF,Step(ZF,Ext,Args,From)) 时，check 找到同名规则，验证系统标签、实参数量、类别和前提数。Ext 无参数和前提，直接得到结论。
+5. 一般规则还要依次递归检查每份前提，将所得判断与实例化的前提模板作结构比较，再在参数环境里执行 where。全部通过后实例化结论。check 的三参数用户接口再与期望目标比较。结构替换本身不做 α 换名，规则作者须明确对象语言的代换条件。
+
+若改动使 Ext 出现问题，先检查解析后的树，再检查对象名与形参的解析，最后检查系统继承与 sortOf。若仅 Replacement 失败，优先看 tests/zf.dml 的副本参数和 fol.dml 的 instance。
+
+## Translation 的三条现有路径
+
+### 同语言包含
+
+tests/zf.dml 的 Include.go 调用 lift。运行时先检查源推导，再沿 parent 确认目标是相同系统或后继，递归修改推导节点的系统标签，最后在目标中重验并比较结论。不能用它在任意两个结构相似的系统间转换。
+
+### 跨语言推导
+
+examples/tt.dml 自带两个小系统。Erase.F 转换类型，Erase.C 转换上下文，Erase.go 按源证明最后一条规则递归构造目标证明。脚本核验一个闭项的源推导、译后判断和一次全称概括。这里的 FOL 是该文件自带的片段，与 theories/fol.dml 的完整示例分进程使用。没有证明 Erase 对每个源证明都正确。
+
+### 翻译程序自身
+
+按顺序加载 std/hoare.dml、examples/fold.dml。跟踪以下中间结果。
+
+| 阶段 | 结果或核验 |
+|---|---|
+| Double.word | 输入两个 Dot，返回包住 Nil 的四个 Bar。此调用操作词 |
+| reify(Double.word) | 读取已登记函数树并携带按名字收集的依赖 |
+| DMLToH.compile | 检查函数头、分支、递归调用对象和参数，接受受限的一元递归形状，生成 Fold(Put(Put(Keep))) |
+| Hoare | Identity、Two、Induction 构成一棵证书，其目标为 TotalEven(program) |
+
+这里的 Hoare 是专用 Fold 演算。TotalEven 是它定义的判断。没有通用前后条件逻辑、完整 DML 执行语义或编译保真证明。更改脚本时，区分“产生奇数个 Bar 导致旧证书不匹配”和“编译器无法识别程序形状”。
+
+## 表示与信任边界
+
+求值器按标签查找函数。add 和 function 在登记时双向检查完整名字，避免后续函数把侧条件里的已声明构造子解释为调用。判断也适用此检查。未登记的普通树标签仍可能受后续声明影响。
+
+- Tree 没有不可伪造的证明类型。Proof 形参只检查 Step 标签。Code 也可手工构造。进入正式结论要靠实际核验。
+- endpoints 是元数据。translation 中的函数没有自动生成的前置条件、后置条件或终止义务。
+- bundle 与 deps 遍历标签收集函数。可能误收同名符号，不能保证语言环境、缩写环境、系统引用和程序版本全都被封闭。system_code 包含展开规则，不保留所有源码记号或 parent 边。两份导出相同只说明当前观察到的表示相同。
+- 在 0.4 中，解析、声明加载、模板展开、求值和核验都可能影响实际结果。不能声称 C++ 代码已经形式验证。对用户意图的保真还涉及词法、括号、作用域和模板实现。
+- 默认 fuel 为 100000，多个文件共享余量。Frame 限制部分调用深度，解析器另有树高和运算链限制。预算不等于完备的时间或内存隔离，只运行可信本地输入。
+
+## 复现故障
+
+从 make test 的第一个失败标题进入 tests/test.py，查看脚本拼接顺序、预期退出码与诊断子串。将复现片段与其所需文件按原顺序交给 delta。新旧 ZFCI 对照实际使用相同的当前签名和 fol.dml，分别替换 zf.dml 与 tests/legacy/zf03.dml。修改导出结构时先定位差异，避免同时覆盖两个对照文件。

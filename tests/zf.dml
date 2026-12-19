@@ -1,0 +1,30 @@
+// Parameter z remains free.
+let p=In(x,z);
+let sep=Step(ZF,Separation,Args(x,a,b,p),From);
+let target=Forall(a,Exists(b,Forall(x,Iff(In(x,b),And(In(x,a),p)))));
+assert check(ZF,sep,Th(target));
+let rel=Eq(y,x);
+let copy=Eq(u,x);
+let rep=Step(ZF,Replacement,Args(x,y,a,b,u,rel,copy),From);
+let unique=Forall(u,Imp(copy,Eq(y,u)));
+let total=Forall(x,Imp(In(x,a),Exists(y,And(rel,unique))));
+let image=Exists(b,Forall(y,Iff(In(y,b),Exists(x,And(In(x,a),rel)))));
+assert check(ZF,rep,Th(Forall(a,Imp(total,image))));
+translation Include: ZF -> ZFCI {
+ fn go(d:Proof)->Proof { lift(ZF,ZFCI,d) }
+}
+assert check(ZFCI,Include.go(sep),Th(target));
+assert eq(infer(ZFC,Step(ZFC,Choice,Args,From)),infer(ZFCI,Step(ZFCI,Choice,Args,From)));
+assert check(ZFCI,Step(ZFCI,Inaccessible,Args,From),Th(Exists(k,StronglyInaccessible(k))));
+assert check(ZF,Step(ZF,Ext,Args,From),
+    Th(Forall(x,Forall(y,Imp(Forall(z,Iff(In(z,x),In(z,y))),Eq(x,y))))));
+let phi=In(x,y);
+let psi=Eq(x,y);
+assert check(FOL,Step(FOL,ExistsOut,Args(x,phi),From),
+    Th(Imp(Exists(x,phi),Not(Forall(x,Not(phi))))));
+assert check(FOL,Step(FOL,AndOut,Args(phi,psi),From),
+    Th(Imp(And(phi,psi),Not(Imp(phi,Not(psi))))));
+assert check(FOL,Step(FOL,OrIn,Args(phi,psi),From),
+    Th(Imp(Imp(Not(phi),psi),Or(phi,psi))));
+assert check(FOL,Step(FOL,IffOut,Args(phi,psi),From),
+    Th(Imp(Iff(phi,psi),And(Imp(phi,psi),Imp(psi,phi)))));

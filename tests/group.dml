@@ -1,0 +1,17 @@
+// Derive x * x^-1 = e under universal closure, instantiate at y * e.
+
+let t=Mul(y,e);
+let p=Eq(Mul(x,Inv(x)),e);
+let q=Eq(Mul(t,Inv(t)),e);
+let h=Step(Group,RightInv,Args(x),From);
+let g=Step(Group,Gen,Args(x,p),From(h));
+let f=Step(Group,Inst,Args(x,t,p,q),From);
+assert check(Group,Step(Group,MP,Args(Forall(x,p),q),From(f,g)),Th(q));
+let r=Step(Algebra,Refl,Args(t),From);
+assert check(Algebra,r,Th(Eq(t,t)));
+let u=Eq(Mul(t,e),e);
+let v=Eq(Mul(e,e),e);
+let l=Step(Algebra,Leibniz,Args(x,t,e,Eq(Mul(x,e),e),u,v),From);
+assert check(Algebra,l,Th(Imp(Eq(t,e),Imp(u,v))));
+let gen=Step(Algebra,Gen,Args(x,Eq(t,t)),From(r));
+assert check(Group,lift(Algebra,Group,gen),Th(Forall(x,Eq(t,t))));

@@ -1,0 +1,26 @@
+let x=O;
+let y=N(x);
+let a=N(y);
+let b=N(a);
+let u=N(b);
+let param=N(u);
+let p=In(V(x),V(param));
+let sep=Step(ZF,Separation,Args(x,a,b,p),From);
+// {x in a | x in param}
+fn andF(f:Fm,g:Fm)->Fm { Neg(Imp(f,Neg(g))) }
+fn iffF(f:Fm,g:Fm)->Fm { andF(Imp(f,g),Imp(g,f)) }
+fn exists(i:Name,f:Fm)->Fm { Neg(All(i,Neg(f))) }
+let target=All(a,exists(b,All(x,iffF(In(V(x),V(b)),andF(In(V(x),V(a)),p)))));
+assert check(ZF,sep,Th(target));
+let rel=Eq(V(y),V(x));
+let copy=Eq(V(u),V(x));
+let rep=Step(ZF,Replacement,Args(x,y,a,b,u,rel,copy),From);
+let unique=All(u,Imp(copy,Eq(V(y),V(u))));
+let total=All(x,Imp(In(V(x),V(a)),exists(y,andF(rel,unique))));
+let image=exists(b,All(y,iffF(In(V(y),V(b)),exists(x,andF(In(V(x),V(a)),rel)))));
+assert check(ZF,rep,Th(All(a,Imp(total,image))));
+translation Include: ZF -> ZFCI {
+ fn go(d:Proof)->Proof { lift(ZF,ZFCI,d) }
+}
+assert check(ZFCI,Include.go(sep),Th(target));
+assert eq(infer(ZFC,Step(ZFC,Choice,Args,From)),infer(ZFCI,Step(ZFCI,Choice,Args,From)));

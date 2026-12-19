@@ -1,0 +1,9 @@
+let a=P(Z);
+let b=Imp(a,a);
+let x=Step(IPC,A,Args(a,b),From);
+let y=Step(IPC,A,Args(a,a),From);
+let z=Step(IPC,B,Args(a,b,a),From);
+let m=Step(IPC,MP,Args(Imp(a,Imp(b,a)),Imp(Imp(a,b),b)),From(z,x));
+let id=Step(IPC,MP,Args(Imp(a,b),b),From(m,y));
+assert check(IPC,id,Th(b));
+assert check(IPC,Step(IPC,MP,Args(b,Or(b,Bot)),From(Step(IPC,InL,Args(b,Bot),From),id)),Th(Or(b,Bot)));

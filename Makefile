@@ -1,0 +1,9 @@
+CXX ?= g++
+CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -pedantic
+delta: src/main.cpp src/core.hpp src/templates.inc
+	$(CXX) $(CXXFLAGS) src/main.cpp -o delta
+test: delta
+	python3 tests/test.py ./delta
+clean:
+	rm -f delta
+.PHONY: test clean

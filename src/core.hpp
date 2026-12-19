@@ -1,0 +1,194 @@
+#pragma once
+#include <algorithm>
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <cctype>
+using namespace std;
+
+struct Tree {
+    string tag;
+    vector<Tree> args;
+    Tree(string n="",vector<Tree> a={}):tag(move(n)),args(move(a)){}
+    bool operator==(const Tree& b) const {return tag==b.tag && args==b.args;}
+};
+ostream& operator<<(ostream& o,const Tree& t){
+    o<<t.tag;
+    if(!t.args.empty()){
+        o<<"(";
+        for(size_t i=0;i<t.args.size();++i)o<<(i?", ":"")<<t.args[i];
+        o<<")";
+    }
+    return o;
+}
+void require(bool ok,string msg){if(!ok)throw runtime_error(msg);}
+using Env=map<string,Tree>;
+struct Limit{};
+struct Frame {
+    int& depth;
+    Frame(int& d):depth(d){if(++depth>256)throw Limit{};}
+    ~Frame(){--depth;}
+};
+struct Parser{
+    vector<pair<string,int>> tokens;
+    size_t pos=0;
+    int depth=0;
+    string file;
+    Parser(string path):file(path){
+        ifstream f(path);require(bool(f),"cannot open "+path);
+        string line;int n=0;
+        while(getline(f,line)){
+            ++n;
+            for(size_t i=0;i<line.size();){
+                unsigned char c=line[i];
+                if(isspace(c)){++i;continue;}
+                if(line.substr(i,2)=="//")break;
+                size_t j=i++;
+                if(c=='"'){
+                    auto end=line.find('"',i);
+                    require(end!=string::npos,"unterminated symbol");
+                    i=end+1;
+                }else if(c>=128){
+                    while(i<line.size()&&((unsigned char)line[i]&192)==128)++i;
+                }else if(isdigit(c)){
+                    while(i<line.size()&&isdigit((unsigned char)line[i]))++i;
+                }else if(isalpha(c)||c=='_'){
+                    while(i<line.size()&&(isalnum((unsigned char)line[i])||line[i]=='_'||line[i]=='.'))++i;
+                }else if(line.substr(j,2)=="=>"||line.substr(j,2)=="->")++i;
+                tokens.emplace_back(line.substr(j,i-j),n);
+            }
+        }
+        tokens.emplace_back("<end>",n+1);
+    }
+    string peek()const{return tokens.at(pos).first;}
+    string location()const{return file+":"+to_string(tokens.at(pos).second);}
+    bool take(string s){if(peek()!=s)return false;++pos;return true;}
+    void expect(string s){require(take(s),"expected "+s);}
+    string name(){
+        string s=peek();require(isalpha((unsigned char)s[0])||s[0]=='_',"expected identifier");
+        ++pos;return s;
+    }
+    template<class F> auto list(F f){
+        vector<decltype(f())> v;expect("(");
+        if(!take(")")){
+            do{v.push_back(f());}while(take(","));
+            expect(")");
+        }
+        return v;
+    }
+    struct Op { string ctor,kind; int power; };
+    map<string,Op> ops;
+    bool quoted()const{return peek()[0]=='"';}
+    Op production(const string& left,vector<string>& args,string& symbol){
+        require(quoted(),"expected quoted operator");
+        string q=peek();++pos;
+        symbol=q.substr(1,q.size()-2);
+        require(!symbol.empty()&&!ops.count(symbol),"duplicate or empty operator "+symbol);
+        bool word=isalpha((unsigned char)symbol[0])&&symbol.find_first_not_of(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==string::npos;
+        bool unicode=(unsigned char)symbol[0]>=192 &&
+            symbol.size()==((unsigned char)symbol[0]<224?2u:(unsigned char)symbol[0]<240?3u:4u);
+        require(word||unicode||(symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos)
+                ||symbol=="->","unsupported operator "+symbol);
+        if(!left.empty())args.push_back(left);
+        args.push_back(name());
+        if(left.empty()&&peek()!="as")args.push_back(name());
+        expect("as");string ctor=name(),kind=name();
+        bool binder=left.empty()&&args.size()==2;
+        require(binder?kind=="binder":left.empty()?kind=="prefix":
+            (kind=="left"||kind=="right"||kind=="non"),"invalid operator form");
+        int power=0;
+        if(!binder){
+            require(isdigit((unsigned char)peek()[0]),"expected precedence");
+            power=stoi(peek());++pos;
+            require(power>0&&power<=999,"precedence outside 1..999");
+            for(auto& it:ops){
+                auto& o=it.second;
+                if(o.power==power&&kind!="prefix"&&o.kind!="prefix")
+                    require(o.kind==kind,"mixed associativity");
+            }
+        }
+        return ops[symbol]={ctor,kind,power};
+    }
+    Tree primary(){
+        if(take("(")){auto t=expr();expect(")");return t;}
+        if(take("@"))return Tree("@"+name());
+        if(take("$"))return Tree("$"+name());
+        if(ops.count(peek())){
+            auto op=ops.at(peek());++pos;
+            if(op.kind=="prefix")return Tree(op.ctor,{expr(op.power)});
+            require(op.kind=="binder","missing left operand");
+            vector<Tree> ids;
+            do{
+                require(ids.size()<128,"too many binders");
+                bool explicitName=take("@");
+                ids.emplace_back((explicitName?"@":"")+name());
+            }while(!take(","));
+            auto body=expr();
+            for(auto i=ids.rbegin();i!=ids.rend();++i){
+                vector<Tree> children{*i};children.push_back(move(body));
+                body=Tree(op.ctor,move(children));
+            }
+            return body;
+        }
+        string h=name();
+        if(peek()=="(")return {h,list([&]{return expr();})};
+        return Tree(h);
+    }
+    void checkHeight(const Tree& t,int level=0)const{
+        if(level>240)throw Limit{};
+        for(auto& child:t.args)checkHeight(child,level+1);
+    }
+    Tree expr(int minimum=0){
+        Frame guard(depth);
+        auto t=primary();int lastNon=-1,chain=0;
+        while(ops.count(peek())){
+            auto op=ops.at(peek());
+            if(op.kind=="binder"||op.kind=="prefix"||op.power<minimum)break;
+            if(++chain>240)throw Limit{};
+            require(op.power!=lastNon,"non-associative operator needs parentheses");
+            if(op.kind=="non")lastNon=op.power;
+            ++pos;
+            vector<Tree> children;
+            children.push_back(move(t));
+            children.push_back(expr(op.power+(op.kind=="right"?0:1)));
+            t=Tree(op.ctor,move(children));
+        }
+        checkHeight(t);
+        return t;
+    }
+    Tree params(){
+        set<string> seen;
+        return {"Params",list([&]{
+            string x=name();require(seen.insert(x).second,"duplicate parameter "+x);
+            expect(":");return Tree(x,{Tree(name())});
+        })};
+    }
+};
+Tree replace_vars(Tree t,const Env&e){
+    if(t.args.empty()&&e.count(t.tag))return e.at(t.tag);
+    for(auto&x:t.args)x=replace_vars(move(x),e);
+    return t;
+}
+bool match(const Tree&p,const Tree&v,Env&e){
+    if(p.args.empty()&&p.tag=="_")return true;
+    if(p.args.empty()&&islower((unsigned char)p.tag[0])&&p.tag!="true"&&p.tag!="false"){
+        if(e.count(p.tag))return e.at(p.tag)==v;
+        e[p.tag]=v;return true;
+    }
+    if(p.tag!=v.tag||p.args.size()!=v.args.size())return false;
+    for(size_t i=0;i<p.args.size();i++)if(!match(p.args[i],v.args[i],e))return false;
+    return true;
+}
+// Lossless tree view using ordinary DML constructors and opaque name leaves.
+Tree quoteTree(const Tree&t){
+    Tree xs("End");
+    for(auto i=t.args.rbegin();i!=t.args.rend();++i)
+        xs=Tree("More",{quoteTree(*i),move(xs)});
+    return {"Node",{Tree("@"+t.tag),move(xs)}};
+}

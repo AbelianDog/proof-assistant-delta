@@ -1,0 +1,43 @@
+# Delta 开发交接
+
+适用于本目录及子目录。与用户用中文沟通。基线为 0.4.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
+
+## 第一次进入项目
+
+1. 先读 [PHILOSOPHY.md](PHILOSOPHY.md)，理解“系统间关系”和“内部化”在本项目中的含义。读 [ARCHITECTURE.md](ARCHITECTURE.md) 确认信任边界。
+2. 写 DML 前读 [DML.md](DML.md)。看 examples/surface.dml、theories/sets.dml 和 theories/zf.dml。研究 Translation 时再看 examples/tt.dml、std/hoare.dml 与 examples/fold.dml。
+3. 读 [ROADMAP.md](ROADMAP.md) 区分现状、建议和未决问题。若只接到“熟悉项目”，先报告理解和基线，不直接按路线图改代码。
+4. 先检查本地变动。若有 Git 仓库，保留用户未提交的工作。修改前后运行相关用例和完整回归。构建命令见下。
+
+## 不可悄悄改变的设计决定
+
+- Delta 研究用户定义的形式系统及其关系。不要假定一切系统都建立在一阶逻辑、类型论、集合论、PRA 或某套 Hoare 逻辑上。对象系统完全可以包含非构造性公理。
+- 内核执行通用句法操作及有限推导核验。任何具体数学推理原则都要出现在所选系统的规则中。禁止为某个例子在 C++ 中特判证明成功。求值结果、超时、测试覆盖率均不能代替证明。
+- 保持原始语言的合式性可判定。语言作者声明有限文法，内核统一检查。不要让任意 DML 回调决定原始合式性。更复杂的合法性先放进系统判断与规则。
+- 公理是零前提规则。保留规则模式、显式参数、有序前提和程序化侧条件。一般递归留给 DML。资源耗尽报告 Incomplete，不能据此断定条件为假或程序发散。
+- 保持记号、无环缩写、增加原始符号并附加定义公理、一般程序四者分离。缩写不能调用程序。改绑定处理时测试自由变量、遮蔽、嵌套及名字耗尽。
+- Translation 是可执行代码。要能把程序本身作为句法对象送入用户定义的系统。区分执行一次、核验一次目标推导、在指定系统中证明一般性质、证明编码保真四项工作。
+- 核心机制保持通用。优先将逻辑、公理、β 归约等写入 DML。新增数学示例应可由人直接读写。tests/legacy 是兼容性对照，勿将生成文件恢复为主要源码。
+
+## 构建与验收
+
+在含 Makefile 的目录运行。Linux 或有相应工具的终端使用以下命令。
+
+```sh
+make test
+./delta examples/surface.dml
+./delta examples/tt.dml
+./delta std/hoare.dml examples/fold.dml
+./delta theories/sets.dml theories/fol.dml theories/zf.dml tests/zf.dml
+```
+
+Windows PowerShell 已安装 g++ 和 Python 启动器时可用下列命令。此路径未在 Windows 实测。
+
+```powershell
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta.exe
+py -3 -X utf8 tests/test.py .\delta.exe
+```
+
+- 基线 112 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
+- 改规则或语法时补一个正例和至少一个会被错误实现接受的反例。改内部化时测试源程序篡改或依赖改变。改表示格式时解释兼容性，并保留对旧表示的可核查比较。
+- 行为变更同步修订相关手册、示例和路线图。向用户说明实际测试、已知缺陷和自行决定的事项。元概念通常用自然语言解释，公式留给明确指定的对象系统。
