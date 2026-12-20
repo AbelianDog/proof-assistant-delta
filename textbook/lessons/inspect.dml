@@ -1,0 +1,5 @@
+print p;
+print infer(Pairs, p);
+print check(Pairs, p, Even(two));
+let bad = Step(Pairs, AddTwo, Args(one), From(z));
+print bad;

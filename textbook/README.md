@@ -10,7 +10,16 @@ cd textbook/lessons
 cd ../..
 ```
 
-Linux 下把命令中的 `../../delta.exe` 换成 `../../delta`。完整运行应有 11 行 PASS，末尾能看到改名后的量词 `All(@x0, ...)`。
+Linux 下把命令中的 `../../delta.exe` 换成 `../../delta`。完整运行应有 10 行 PASS，末尾能看到改名后的量词 `All(@x0, ...)`。
+
+## 不写函数的路线
+
+在 lessons 下运行以下两条命令。第一条比较记录、结论与迁移后的记录。第二条独立演示两个判断头共用一套规则。
+
+```powershell
+../../delta.exe 01.dml 02.dml 03.dml 05.dml inspect.dml migrate.dml
+../../delta.exe manual.dml
+```
 
 ## 维护
 

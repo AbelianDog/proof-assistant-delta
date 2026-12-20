@@ -154,4 +154,10 @@ ok textbook wrong goal
 ok textbook false condition
 ok textbook wrong image
 ok textbook shadowed name
-156 tests passed
+ok two judgment heads
+ok ordered evidence
+ok manual without functions
+ok candidate is unchecked
+ok lift must retag leaf
+ok lift cannot run backwards
+162 tests passed

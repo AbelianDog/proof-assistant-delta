@@ -5,4 +5,3 @@ let old = lift(Pairs, More, p);
 assert check(More, old, Even(two));
 let extra = Step(More, Single, Args, From);
 assert check(More, extra, Even(one));
-assert eq(even(one), false);

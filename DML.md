@@ -90,6 +90,10 @@ assert eq(Subset(x,y),Forall(z,Imp(In(z,x),In(z,y))));
 
 ## 3. 规则、侧条件和继承
 
+judgment 登记判断头和有序参数类别。多个判断头可以由同一条规则连接，声明本身没有赋予任何推导。Step 记录一次规则应用，From 递归保存子记录。构造 Step 时不核验，infer 返回核验所得的判断，check 再比较目标。lift 只沿同语言系统继承链向后继或自身迁移，递归重标每个 Step 并核对结论，返回新记录。
+
+fn 可以用来生成候选记录。若规则的 where 调用了函数，核验器还必须运行该函数。0.5.0 在此处信任一般递归求值器，没有单独提交的有限执行记录。
+
 ```dml
 language Letters { Letter ::= identifier(a,b); }
 fn allowed(i:Letter)->Bool { eq(i,@a) }

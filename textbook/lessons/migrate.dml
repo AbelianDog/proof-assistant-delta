@@ -1,0 +1,7 @@
+print p;
+print old;
+let leaf = Step(More, Zero, Args, From);
+let built = Step(More, AddTwo, Args(End), From(leaf));
+assert eq(old, built);
+assert eq(infer(Pairs, p), infer(More, old));
+assert eq(eq(p, old), false);
