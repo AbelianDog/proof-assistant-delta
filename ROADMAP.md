@@ -6,6 +6,8 @@
 
 ## 0.8 已交付
 
+- [编号重合实验](theories/classical/substitution.md) 已区分逐项可证性等价、具体 Split 保真与只依赖封闭性的证明重放。下一项可研究按有限源树生成带分支假定的真值推导。
+
 - [经典命题逻辑](theories/classical/README.md) 提供 Hilbert 源演算、公式编码和纯一阶条件证明，范围限于无前提定理。可靠性、完全性、等价式与具体实例均纳入回归。
 - expr 可通过 translate 保存目标对象。0.7 文件沿用默认语法。
 - 可靠性与完全性拆成具名引理。Replay 在仅有封闭条件时手工重现了 Truth、Consequent 和 MP 的一次推导。后续应区分读取源结论、访问各步前提和构造目标证明三项需求，先处理 Split 的具体替换树与一阶函数项的差异。
@@ -72,4 +74,4 @@
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 265 项，含 textbook 七课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 268 项，含 textbook 七课及错误练习。Visual Studio 构建仍待验证。

@@ -487,6 +487,14 @@ proof Specialize in Pure : $equivalence ⇒ Iff($provable,$valid) {
 run('specialize at translated term',specialize)
 mutation('alter translated satisfaction',specialize,'All(v,E(v,Quote.formula($p)))',
          'All(v,E(v,FalseCode))','condition rejected')
+collision=bridge+classical('hypotheses')+classical('collision')
+run('conditional separation of substitution codes',collision,0,'PASS Pure.Separate',fuel=1000000)
+run('a replaced letter cannot stay unchanged',
+    collision.replace('$zero : Index = Z;', '$zero : Index = Succ(Z);'),
+    1,'condition rejected',fuel=1000000)
+run('symbolic substitution must use the translated index',
+    collision.replace('Hi(Quote.formula($p),Quote.index($i))','Hi(Quote.formula($p),Next(Quote.index($i)))'),
+    1,'condition rejected',fuel=1000000)
 replay=bridge+classical('hypotheses')+classical('replay')
 run('replay Hilbert MP from closure alone',replay,0,'PASS Pure.Replay',fuel=1000000)
 run('replay rejects a different checked conclusion',

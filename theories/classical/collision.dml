@@ -1,0 +1,55 @@
+// 源端检查：把 p₀ 换为真或假，p₁ 均原样保留。
+expr $zero : Index = Z;
+expr $other : Prop = Atom(Succ(Z));
+proof Unchanged in CPL : $other → ($other → $other) {
+    1. $other → ($other → $other) by Split with $i := $zero;
+}
+
+// 两条路径。$actual 先替换再编码，$symbolic 先编码再用目标函数。
+expr $actual : Term = translate Quote.formula($other);
+expr $symbolic : Term = translate Quote.high($other,$zero);
+expr $alwaysOn : Formula = ∀v, E(On(v,Zero),$actual);
+expr $sometimesOff : Formula = Not(∀v, E(v,$actual));
+expr $witness : Formula = $setOn ∧ ($alwaysOn ∧ $sometimesOff);
+expr $validHigh : Formula = ∀v, E(v,$symbolic);
+expr $validActual : Formula = ∀v, E(v,$actual);
+
+// 只用一条赋值更新律即可分离两个项的恒真性。
+proof HighValid in Pure : $witness ⇒ $validHigh {
+    1. $witness ⇒ $witness by Id;
+    2. $witness ⇒ $setOn by Left from 1;
+    3. $witness ⇒ (∀a i, E(On(v,i),a) ⇒ E(v,Hi(a,i))) by Inst from 2 with $t := v;
+    4. $witness ⇒ (∀i, E(On(v,i),$actual) ⇒ E(v,Hi($actual,i))) by Inst from 3 with $t := $actual;
+    5. $witness ⇒ (E(On(v,Zero),$actual) ⇒ E(v,$symbolic)) by Inst from 4 with $t := Zero;
+    6. $witness ⇒ ($alwaysOn ∧ $sometimesOff) by Right from 1;
+    7. $witness ⇒ $alwaysOn by Left from 6;
+    8. $witness ⇒ E(On(v,Zero),$actual) by Inst from 7 with $t := v;
+    9. $witness ⇒ E(v,$symbolic) by Apply from 5,8;
+    10. $witness ⇒ $validHigh by Gen from 9;
+}
+
+// 等价式由一般定理在 H 下给出。此例独立运行，故把它列在前件。
+expr $case : Formula = $equivalence ∧ $witness;
+expr $assumeActual : Formula = $case ∧ D($actual);
+proof Separate in Pure : $case ⇒ (D($symbolic) ∧ Not(D($actual))) {
+    1. $case ⇒ $case by Id;
+    2. $case ⇒ $equivalence by Left from 1;
+    3. $case ⇒ $witness by Right from 1;
+    4. $witness ⇒ $validHigh by proof Pure.HighValid;
+    5. $case ⇒ $validHigh by Cut from 3,4;
+    6. $case ⇒ Iff(D($symbolic),$validHigh) by Inst from 2 with $t := $symbolic;
+    7. $case ⇒ ($validHigh ⇒ D($symbolic)) by Right from 6;
+    8. $case ⇒ D($symbolic) by Apply from 7,5;
+
+    9. $case ⇒ Iff(D($actual),$validActual) by Inst from 2 with $t := $actual;
+    10. $case ⇒ (D($actual) ⇒ $validActual) by Left from 9;
+    11. $case ⇒ ($alwaysOn ∧ $sometimesOff) by Right from 3;
+    12. $case ⇒ Not($validActual) by Right from 11;
+    13. $assumeActual ⇒ D($actual) by Hyp;
+    14. $assumeActual ⇒ (D($actual) ⇒ $validActual) by Weak from 10;
+    15. $assumeActual ⇒ $validActual by Apply from 14,13;
+    16. $assumeActual ⇒ Not($validActual) by Weak from 12;
+    17. $assumeActual ⇒ Absurd by Apply from 16,15;
+    18. $case ⇒ Not(D($actual)) by Intro from 17;
+    19. $case ⇒ (D($symbolic) ∧ Not(D($actual))) by Pair from 8,18;
+}
