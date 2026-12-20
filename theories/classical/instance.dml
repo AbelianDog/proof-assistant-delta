@@ -1,0 +1,18 @@
+expr $p : Prop = Atom(Z);
+expr $t : Prop = F → F;
+expr $identity : Prop = $p → $p;
+proof Identity in CPL : $identity {
+    1. $t by Truth;
+    2. $t → ($t → $t) by Consequent;
+    3. $t → $t by MP from 2,1;
+    4. ($t → $t) → ($t → $identity) by Split with $i := Z;
+    5. $t → $identity by MP from 4,3;
+    6. $identity by MP from 5,1;
+}
+expr $code : Term = translate Quote.formula($identity);
+expr $provable : Formula = translate Quote.proved(CPL.Identity);
+expr $valid : Formula = translate Quote.valid($identity);
+proof Instance in Pure : $hyp ⇒ Iff($provable,$valid) {
+    1. $hyp ⇒ $equivalence by proof Pure.Equivalence;
+    2. $hyp ⇒ Iff($provable,$valid) by Inst from 1 with $t := $code;
+}

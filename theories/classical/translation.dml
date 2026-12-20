@@ -1,0 +1,14 @@
+translation Quote: CPL -> Pure {
+    map index($i:Index)->Term {
+        match $i { Z => Zero, Succ($j) => Next(Quote.index($j)) }
+    }
+    map formula($p:Prop)->Term {
+        match $p {
+            F => FalseCode,
+            Atom($i) => Letter(Quote.index($i)),
+            If($a,$b) => Arr(Quote.formula($a),Quote.formula($b))
+        }
+    }
+    map valid($p:Prop)->Formula { All(v,E(v,Quote.formula($p))) }
+    map proved($d:Proof)->Formula { M(Theorems,Quote.formula(infer(CPL,$d))) }
+}

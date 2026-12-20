@@ -1,8 +1,12 @@
-# Delta 0.7.0
+# Delta 0.8.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [七个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+## 经典命题逻辑的可靠性与完全性
+
+[运行与阅读证明](theories/classical/README.md)。0.8 加入一个 Hilbert 演算和纯一阶逻辑中的条件证明。对任意公式代码，在给定真值、替换、封闭与归纳条件下，无前提可证等价于对每个赋值为真。示例还将实际证明的结论译成一阶项并实例化定理。
 
 ## 编译和运行
 
@@ -49,7 +53,7 @@ proof Result in S : Q {
 
 0.7 直接写对象公式，元变量声明和使用都带美元符号。0.6 的双括号文件用 `./delta --v06 tests/legacy/v06/lessons/02.dml`。
 
-0.7 默认采用分行证明和直接的对象表达式。旧理论与历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
+当前版本默认采用分行证明和直接的对象表达式。旧理论与历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
 
 ```sh
 ./delta --legacy examples/tt.dml

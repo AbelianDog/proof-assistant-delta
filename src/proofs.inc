@@ -39,7 +39,17 @@ void expressionDef(Parser& p){
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
     if(localOps.count(l))p.ops=localOps.at(l);
-    auto t=object(p,l,{});p.expect(";");p.ops=ops;
+    Tree t;
+    if(sigils&&p.peek()=="translate"&&functions.count(p.tokens.at(p.pos+1).first)){
+        ++p.pos;
+        auto call=p.expr();
+        auto group=call.tag.substr(0,call.tag.rfind('.'));
+        require(endpoints.count(group)&&langOf(endpoints.at(group).args[1].tag)==l,
+                "translation target language mismatch");
+        t=observe(call);
+        sortOf(t,{},l,l);
+    }else t=object(p,l,{});
+    p.expect(";");p.ops=ops;
     typed(t,ty);expressions[name]=t;
 }
 void validateDomain(const string& s,const Tree& t,const Types& vars){

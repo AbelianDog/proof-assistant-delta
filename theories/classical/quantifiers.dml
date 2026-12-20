@@ -1,0 +1,82 @@
+implement Pure.fresh {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private no($a:Bool)->Bool { match $a { true => false, false => true } }
+    private absent($n:Name,$r:Term)->Bool {
+        match $r {
+            Next($a) => absent($n,$a),
+            Letter($a) => absent($n,$a),
+            TruthSet($a) => absent($n,$a),
+            Arr($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Hi($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Lo($a,$b) => both(absent($n,$a),absent($n,$b)),
+            On($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Off($a,$b) => both(absent($n,$a),absent($n,$b)),
+            _ => no(eq($n,$r))
+        }
+    }
+    private below($n:Name,$m:Name,$r:Formula)->Bool {
+        match eq($n,$m) { true => true, false => fresh($n,$r) }
+    }
+    match $p {
+        Absurd => true,
+        E($a,$b) => both(absent($x,$a),absent($x,$b)),
+        M($a,$b) => both(absent($x,$a),absent($x,$b)),
+        All($m,$r) => below($x,$m,$r),
+        Both($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Either($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Implies($a,$b) => both(fresh($x,$a),fresh($x,$b))
+    }
+}
+
+// Conservative capture check. A binder meeting the replacement term
+// is rejected even if the substituted name is absent beneath it.
+implement Pure.instance {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private no($a:Bool)->Bool { match $a { true => false, false => true } }
+    private absent($n:Name,$r:Term)->Bool {
+        match $r {
+            Next($a) => absent($n,$a),
+            Letter($a) => absent($n,$a),
+            TruthSet($a) => absent($n,$a),
+            Arr($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Hi($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Lo($a,$b) => both(absent($n,$a),absent($n,$b)),
+            On($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Off($a,$b) => both(absent($n,$a),absent($n,$b)),
+            _ => no(eq($n,$r))
+        }
+    }
+    private leaf($n:Name,$u:Term,$r:Term)->Term {
+        match eq($n,$r) { true => $u, false => $r }
+    }
+    private sub($n:Name,$u:Term,$r:Term)->Term {
+        match $r {
+            Next($a) => Next(sub($n,$u,$a)),
+            Letter($a) => Letter(sub($n,$u,$a)),
+            TruthSet($a) => TruthSet(sub($n,$u,$a)),
+            Arr($a,$b) => Arr(sub($n,$u,$a),sub($n,$u,$b)),
+            Hi($a,$b) => Hi(sub($n,$u,$a),sub($n,$u,$b)),
+            Lo($a,$b) => Lo(sub($n,$u,$a),sub($n,$u,$b)),
+            On($a,$b) => On(sub($n,$u,$a),sub($n,$u,$b)),
+            Off($a,$b) => Off(sub($n,$u,$a),sub($n,$u,$b)),
+            _ => leaf($n,$u,$r)
+        }
+    }
+    private under($n:Name,$u:Term,$m:Name,$a:Formula,$b:Formula)->Bool {
+        match eq($n,$m) {
+            true => eq($a,$b),
+            false => both(absent($m,$u),instance($n,$u,$a,$b))
+        }
+    }
+    // Both is used only to package two trees for pattern matching.
+    match Both($p,$q) {
+        Both(Absurd,Absurd) => true,
+        Both(E($a,$b),$r) => eq(E(sub($x,$t,$a),sub($x,$t,$b)),$r),
+        Both(M($a,$b),$r) => eq(M(sub($x,$t,$a),sub($x,$t,$b)),$r),
+        Both(All($m,$a),All($m,$b)) => under($x,$t,$m,$a,$b),
+        Both(Both($a,$b),Both($c,$d)) => both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        Both(Either($a,$b),Either($c,$d)) => both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        Both(Implies($a,$b),Implies($c,$d)) => both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        _ => false
+    }
+}

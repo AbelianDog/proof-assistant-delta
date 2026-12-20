@@ -1,0 +1,56 @@
+// These are expressions, NOT rules of Pure. Every one is closed.
+// M(s,a) reads "a belongs to the class coded by s". E(v,a) reads "v satisfies a".
+expr $falseLaw : Formula = ∀v, Not(E(v,FalseCode));
+expr $arrowLaw : Formula = ∀w y z, Iff(E(w,Arr(y,z)), E(w,y) ⇒ E(w,z));
+
+// Hi/Lo substitute truth/falsehood for the letter i. For soundness we
+// need agreement when v already gives that letter the selected value.
+expr $agreeOn : Formula = ∀v a i, E(v,Letter(i)) ⇒ (E(v,Hi(a,i)) ⇒ E(v,a));
+expr $agreeOff : Formula = ∀v a i, Not(E(v,Letter(i))) ⇒ (E(v,Lo(a,i)) ⇒ E(v,a));
+// For completeness we evaluate a at a valuation with the bit overwritten.
+expr $setOn : Formula = ∀v a i, E(On(v,i),a) ⇒ E(v,Hi(a,i));
+expr $setOff : Formula = ∀v a i, E(Off(v,i),a) ⇒ E(v,Lo(a,i));
+expr $truthSet : Formula = ∀w y, Iff(M(TruthSet(w),y), E(w,y));
+
+// Codes of the five Hilbert schemes and the MP closure clause.
+abbr Conseq($a:Term,$b:Term):Term = Arr($b,Arr($a,$b));
+abbr Vac($a:Term,$b:Term):Term = Arr(N($a),Arr($a,$b));
+abbr Ref($a:Term,$b:Term):Term = Arr($a,Arr(N($b),N(Arr($a,$b))));
+abbr Branch($a:Term,$i:Term):Term = Arr(Hi($a,$i),Arr(Lo($a,$i),$a));
+expr $base : Formula = M(s,N(FalseCode));
+expr $cons : Formula = ∀a b, M(s,Conseq(a,b));
+expr $vac : Formula = ∀a b, M(s,Vac(a,b));
+expr $ref : Formula = ∀a b, M(s,Ref(a,b));
+expr $branch : Formula = ∀a i, M(s,Branch(a,i));
+expr $mp : Formula = ∀a b, M(s,Arr(a,b)) ⇒ (M(s,a) ⇒ M(s,b));
+expr $closed : Formula = ($base ∧ ($cons ∧ $vac)) ∧ (($ref ∧ $branch) ∧ $mp);
+expr $least : Formula = ∀s, $closed ⇒ (∀x, D(x) ⇒ M(s,x));
+
+// Theorems contains each scheme and is closed under MP.
+expr $dBase : Formula = D(N(FalseCode));
+expr $dCons : Formula = ∀a b, D(Conseq(a,b));
+expr $dVac : Formula = ∀a b, D(Vac(a,b));
+expr $dRef : Formula = ∀a b, D(Ref(a,b));
+expr $dBranch : Formula = ∀a i, D(Branch(a,i));
+expr $dMP : Formula = ∀y z, D(Arr(y,z)) ⇒ (D(y) ⇒ D(z));
+expr $dClosed : Formula = ($dBase ∧ ($dCons ∧ $dVac)) ∧ (($dRef ∧ $dBranch) ∧ $dMP);
+
+// Two classes used as induction instances. Neither is asserted to contain everything.
+expr $decDef : Formula = ∀x, Iff(M(Decided,x), D(x) ∨ D(N(x)));
+expr $sufDef : Formula = ∀x, Iff(M(Sufficient,x), (∀v, E(v,x)) ⇒ D(x));
+// Structural induction over closed (letter-free) formulas.
+expr $groundInd : Formula = ∀s,
+    (M(s,FalseCode) ∧ (∀a b, M(s,a) ⇒ (M(s,b) ⇒ M(s,Arr(a,b)))))
+    ⇒ (∀x, G(x) ⇒ M(s,x));
+// Finite support induction: eliminate one occurring letter at each non-ground node.
+expr $splitInd : Formula = ∀s,
+    ((∀x, G(x) ⇒ M(s,x)) ∧ (∀a i, M(s,Hi(a,i)) ⇒ (M(s,Lo(a,i)) ⇒ M(s,a))))
+    ⇒ (∀x, M(s,x));
+
+expr $sem : Formula = ($falseLaw ∧ $arrowLaw) ∧ (($agreeOn ∧ $agreeOff) ∧ $truthSet);
+expr $soundAssumptions : Formula = $sem ∧ $least;
+expr $finite : Formula = ($groundInd ∧ $splitInd) ∧ ($decDef ∧ $sufDef);
+expr $hyp : Formula = $soundAssumptions ∧ ($dClosed ∧ ($finite ∧ ($setOn ∧ $setOff)));
+expr $sound : Formula = ∀x, D(x) ⇒ (∀v, E(v,x));
+expr $complete : Formula = ∀x, (∀v, E(v,x)) ⇒ D(x);
+expr $equivalence : Formula = ∀x, Iff(D(x), (∀v, E(v,x)));

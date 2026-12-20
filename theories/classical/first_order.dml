@@ -1,0 +1,74 @@
+// Pure classical first-order logic without equality. All symbols below
+// (including M and E) have arbitrary interpretations in the logical rules.
+language Meta {
+    Name ::= identifier(x,y,z,i,j,a,b,c,s,v,w,u);
+    Term ::= Name | Zero | Next(Term) | FalseCode | Letter(Term)
+           | Arr(Term,Term) | Hi(Term,Term) | Lo(Term,Term)
+           | On(Term,Term) | Off(Term,Term)
+           | TruthSet(Term) | Theorems | Ground | Decided | Sufficient;
+    Formula ::= Absurd | M(Term,Term) | E(Term,Term)
+              | Formula "∧" Formula as Both right 40
+              | Formula "∨" Formula as Either right 30
+              | Formula "⇒" Formula as Implies right 20
+              | "∀" Name Formula as All binder;
+}
+abbr Not($p:Formula):Formula = $p ⇒ Absurd;
+abbr Iff($p:Formula,$q:Formula):Formula = ($p ⇒ $q) ∧ ($q ⇒ $p);
+abbr D($a:Term):Formula = M(Theorems,$a);
+abbr G($a:Term):Formula = M(Ground,$a);
+abbr N($a:Term):Term = Arr($a,FalseCode);
+
+// Each line C ⇒ P asserts a logical implication. Additional local hypotheses
+// extend C on the right. All rules are independent of the CPL axiom schemes.
+system Pure using Meta {
+    derive Formula;
+    axiom Id($p:Formula): $p ⇒ $p;
+    rule Cut($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ $a; premise $a ⇒ $b; conclude $c ⇒ $b;
+    }
+    axiom EM($c:Formula,$p:Formula): $c ⇒ ($p ∨ Not($p));
+    rule Weak($c:Formula,$p:Formula,$a:Formula) {
+        premise $c ⇒ $p; conclude ($c ∧ $a) ⇒ $p;
+    }
+    axiom Hyp($c:Formula,$a:Formula): ($c ∧ $a) ⇒ $a;
+    rule Intro($c:Formula,$a:Formula,$b:Formula) {
+        premise ($c ∧ $a) ⇒ $b; conclude $c ⇒ ($a ⇒ $b);
+    }
+    rule Apply($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ ($a ⇒ $b); premise $c ⇒ $a; conclude $c ⇒ $b;
+    }
+    rule Pair($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ $a; premise $c ⇒ $b; conclude $c ⇒ ($a ∧ $b);
+    }
+    rule Left($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ ($a ∧ $b); conclude $c ⇒ $a;
+    }
+    rule Right($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ ($a ∧ $b); conclude $c ⇒ $b;
+    }
+    rule InL($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ $a; conclude $c ⇒ ($a ∨ $b);
+    }
+    rule InR($c:Formula,$a:Formula,$b:Formula) {
+        premise $c ⇒ $b; conclude $c ⇒ ($a ∨ $b);
+    }
+    rule Cases($c:Formula,$a:Formula,$b:Formula,$p:Formula) {
+        premise $c ⇒ ($a ∨ $b);
+        premise ($c ∧ $a) ⇒ $p;
+        premise ($c ∧ $b) ⇒ $p;
+        conclude $c ⇒ $p;
+    }
+    rule Explosion($c:Formula,$a:Formula) {
+        premise $c ⇒ Absurd; conclude $c ⇒ $a;
+    }
+    condition fresh($x:Name,$p:Formula);
+    condition instance($x:Name,$t:Term,$p:Formula,$q:Formula);
+    rule Gen($c:Formula,$x:Name,$a:Formula) {
+        premise $c ⇒ $a; where fresh($x,$c);
+        conclude $c ⇒ (∀$x, $a);
+    }
+    rule Inst($c:Formula,$x:Name,$t:Term,$a:Formula,$b:Formula) {
+        premise $c ⇒ (∀$x, $a);
+        where instance($x,$t,$a,$b); conclude $c ⇒ $b;
+    }
+}

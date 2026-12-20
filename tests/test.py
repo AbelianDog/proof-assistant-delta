@@ -8,12 +8,12 @@ h=source('std/hoare.dml')
 fold=source('examples/fold.dml')
 count=0
 mode=['--legacy']
-def run(title,src,status=0,contains='',fuel=100000):
+def run(title,src,status=0,contains='',fuel=100000,timeout=5):
     global count
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/'test.dml'
         p.write_text(src)
-        r=subprocess.run([exe,*mode,'--fuel='+str(fuel),p],capture_output=True,text=True,timeout=5)
+        r=subprocess.run([exe,*mode,'--fuel='+str(fuel),p],capture_output=True,text=True,timeout=timeout)
         if r.returncode!=status or contains not in r.stdout+r.stderr:
             raise RuntimeError(title+'\n'+r.stdout+r.stderr)
         print('ok',title)
@@ -452,4 +452,42 @@ proof Return in More : P {
     1. Q by proof More.Second;
     2. P by Back from 1;
 }''',0,'PASS More.Return = P')
+def classical(name):
+    return source('theories/classical/'+name+'.dml')+'\n'
+cpl=classical('hilbert')
+pure=classical('first_order')+classical('quantifiers')
+bridge=cpl+pure+classical('translation')
+instance=classical('instance')
+sample=bridge+instance.split('proof Instance')[0]
+mutation('wrong split letter',sample,'$i := Z','$i := Succ(Z)','condition rejected')
+mutation('reverse Hilbert MP',sample,'from 2,1','from 1,2','premise mismatch')
+mutation('foreign translation target',sample,'$code : Term','$code : Prop','translation target language mismatch')
+mutation('translation result sort',sample,'$code : Term','$code : Formula','expected Formula')
+run('recursive letter encoding',bridge+'''
+expr $letter : Prop = Atom(Succ(Z));
+expr $result : Term = translate Quote.formula($letter);
+print $result;
+''',0,'Letter(Next(Zero))')
+run('no generalization over free assumption',pure+'''
+proof Bad in Pure : E(v,a) ⇒ (∀v, E(v,a)) {
+    1. E(v,a) ⇒ E(v,a) by Id;
+    2. E(v,a) ⇒ (∀v, E(v,a)) by Gen from 1;
+}''',1,'condition rejected')
+run('no capture in instantiation',pure+'''
+expr $all : Formula = ∀x v, E(v,x);
+proof Bad in Pure : $all ⇒ (∀v, E(v,v)) {
+    1. $all ⇒ $all by Id;
+    2. $all ⇒ (∀v, E(v,v)) by Inst from 1 with $t := v;
+}''',1,'condition rejected')
+specialize=sample+classical('hypotheses')+'''
+proof Specialize in Pure : $equivalence ⇒ Iff($provable,$valid) {
+    1. $equivalence ⇒ $equivalence by Id;
+    2. $equivalence ⇒ Iff($provable,$valid) by Inst from 1 with $t := $code;
+}'''
+run('specialize at translated term',specialize)
+mutation('alter translated satisfaction',specialize,'All(v,E(v,Quote.formula($p)))',
+         'All(v,E(v,FalseCode))','condition rejected')
+run('conditional Hilbert soundness completeness and instance',
+    bridge+classical('hypotheses')+classical('metatheorems')+instance,
+    0,'PASS Pure.Instance',fuel=50000000,timeout=120)
 print(count,'tests passed')

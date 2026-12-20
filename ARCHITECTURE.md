@@ -1,4 +1,4 @@
-# Delta 0.7.0 实现地图
+# Delta 0.8.0 实现地图
 
 ## 一次运行如何发生
 
@@ -54,6 +54,10 @@ tests/zf.dml 的 Include.go 调用 lift。运行时先检查源推导，再沿 p
 ### 跨语言推导
 
 examples/tt.dml 自带两个小系统。Erase.F 转换类型，Erase.C 转换上下文，Erase.go 按源证明最后一条规则递归构造目标证明。脚本核验一个闭项的源推导、译后判断和一次全称概括。这里的 FOL 是该文件自带的片段，与 theories/fol.dml 的完整示例分进程使用。没有证明 Erase 对每个源证明都正确。
+
+### 将翻译结果交给证明
+
+src/proofs.inc 的 expressionDef 在当前语法中识别 `expr $x : T = translate Group.map(...);`，核对目标语言，经 src/lines.inc 的 observe 执行映射，再检查构造子归属与结果类。只向表达式表写入对象树。证明表仍由独立的核验路径维护。[经典逻辑示例](theories/classical/README.md) 的归纳条件写在一阶前件内，C++ 没有内置这些原则。
 
 ### 翻译程序自身
 

@@ -1,4 +1,4 @@
-# DML 0.7.0 使用手册
+# DML 0.8.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -81,6 +81,15 @@ proof Example in Choice : B {
 ## 翻译实验
 
 [第七课](textbook/lessons/07.dml) 用 `translation Encode: S -> T` 内的 map 分别生成数词和公式。映射按名字调用，可递归，内部调用同组映射使用限定名。`print Encode.number(S.Example);` 将已核验的源证明交给映射。lastRule 读取最后一步的规则名。其他实参可以来自 expr 或映射输出。映射的执行结果不会自动登记为证明，端点也没有规定逐层对应或推导保持义务。
+
+要在后续证明中使用译文，可将下列两行追加到第七课。第一行执行一次映射，第二行输出 `Is(@x, Zero)`。
+
+```dml
+expr $image : Formula = translate Encode.formula(S.Example);
+print $image;
+```
+
+`translate` 写在 expr 等号之后，后接限定映射调用。声明的类必须属于目标语言，结果树必须属于该类。源证明参数须带系统名。保存后按普通对象表达式使用 `$image`。在 [一阶实例](theories/classical/instance.dml) 中，译出的项用作 Inst 的代入项，译出的公式用在目标中。推导仍需逐行核验。
 
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 

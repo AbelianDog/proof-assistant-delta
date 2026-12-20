@@ -1,0 +1,35 @@
+// Classical calculus in the functionally complete basis false, implication.
+language Propositions {
+    Index ::= Z | Succ(Index);
+    Prop ::= F | Atom(Index) | Prop "→" Prop as If right 20;
+}
+system CPL using Propositions {
+    derive Prop;
+    axiom Truth: F → F;
+    axiom Consequent($a:Prop,$b:Prop): $b → ($a → $b);
+    axiom Vacuous($a:Prop,$b:Prop): ($a → F) → ($a → $b);
+    axiom Refute($a:Prop,$b:Prop):
+        $a → (($b → F) → (($a → $b) → F));
+    condition branches($a:Prop,$i:Index,$h:Prop,$l:Prop) {
+        private choose($same:Bool,$yes:Prop,$no:Prop)->Prop {
+            match $same { true => $yes, false => $no }
+        }
+        private sub($p:Prop,$k:Index,$c:Prop)->Prop {
+            match $p {
+                F => F,
+                Atom($j) => choose(eq($j,$k),$c,Atom($j)),
+                If($u,$v) => If(sub($u,$k,$c),sub($v,$k,$c))
+            }
+        }
+        eq(If($h,$l),If(sub($a,$i,If(F,F)),sub($a,$i,F)))
+    }
+    rule Split($a:Prop,$i:Index,$h:Prop,$l:Prop) {
+        where branches($a,$i,$h,$l);
+        conclude $h → ($l → $a);
+    }
+    rule MP($a:Prop,$b:Prop) {
+        premise $a → $b;
+        premise $a;
+        conclude $b;
+    }
+}

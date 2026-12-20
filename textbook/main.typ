@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.7.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.8.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面六课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.7.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.8.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #outline(title: [目录],depth: 1)
 == 第一次运行
 在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
@@ -146,6 +146,10 @@ S 的三个参数依次填入 a、a → a、a，得到 X → (Y → Z)。这里�
 `map number` 接受一份证明，读取它最后使用的规则名，返回数词。`map formula` 把数词放进 Is 的第二个位置。这里 x 是对象名，`$d` 是输入的证明。
 
 本例每份推导都只有一步，末步足以区分两份记录。一般的多步证明可能有相同的末步。目标系统 T 没有规则，打印出的公式只说明构造成功。
+
+要保存译文，在文件末尾加上
+`expr $image : Formula = translate Encode.formula(S.Example);`
+再写 `print $image;`，会得到 `Is(@x, Zero)`。要只保存数词，把 Formula 改成 Num，同时把 Encode.formula 改成 Encode.number。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序
