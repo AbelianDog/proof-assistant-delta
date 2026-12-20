@@ -3,10 +3,10 @@
 language Meta {
     Name ::= identifier(x,y,z,i,j,a,b,c,s,v,w,u);
     Term ::= Name | Zero | Next(Term) | FalseCode | Letter(Term)
-           | Arr(Term,Term) | Hi(Term,Term) | Lo(Term,Term)
+           | Term "↝" Term as Arr right 70 | Hi(Term,Term) | Lo(Term,Term)
            | On(Term,Term) | Off(Term,Term)
            | TruthSet(Term) | Theorems | Ground | Decided | Sufficient;
-    Formula ::= Absurd | M(Term,Term) | E(Term,Term)
+    Formula ::= Absurd | Term "∋" Term as M non 60 | Term "⊨" Term as E non 60
               | Formula "∧" Formula as Both right 40
               | Formula "∨" Formula as Either right 30
               | Formula "⇒" Formula as Implies right 20
@@ -14,9 +14,9 @@ language Meta {
 }
 abbr Not($p:Formula):Formula = $p ⇒ Absurd;
 abbr Iff($p:Formula,$q:Formula):Formula = ($p ⇒ $q) ∧ ($q ⇒ $p);
-abbr D($a:Term):Formula = M(Theorems,$a);
-abbr G($a:Term):Formula = M(Ground,$a);
-abbr N($a:Term):Term = Arr($a,FalseCode);
+abbr D($a:Term):Formula = Theorems ∋ $a;
+abbr G($a:Term):Formula = Ground ∋ $a;
+abbr N($a:Term):Term = $a ↝ FalseCode;
 
 // Each line C ⇒ P asserts a logical implication. Additional local hypotheses
 // extend C on the right. All rules are independent of the CPL axiom schemes.

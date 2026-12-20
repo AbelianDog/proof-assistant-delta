@@ -461,8 +461,22 @@ instance=classical('instance')
 sample=bridge+instance.split('proof Instance')[0]
 mutation('wrong split letter',sample,'$i := Z','$i := Succ(Z)','condition rejected')
 mutation('reverse Hilbert MP',sample,'from 2,1','from 1,2','premise mismatch')
-mutation('foreign translation target',sample,'$code : Term','$code : Prop','translation target language mismatch')
-mutation('translation result sort',sample,'$code : Term','$code : Formula','expected Formula')
+typed_sample=sample.split('translate Quote')[0]+'expr $code : Term = translate Quote.formula($identity);'
+mutation('foreign translation target',typed_sample,'$code : Term','$code : Prop','translation target language mismatch')
+mutation('translation result sort',typed_sample,'$code : Term','$code : Formula','expected Formula')
+run('readable formula translation',sample,0,'Atom(Z) → Atom(Z) ↦ Letter(Zero) ↝ Letter(Zero)')
+run('readable proof translation',sample,0,'CPL.Identity : Atom(Z) → Atom(Z) ↦ Theorems ∋ (Letter(Zero) ↝ Letter(Zero))')
+run('readable validity translation',sample,0,'∀v, v ⊨ (Letter(Zero) ↝ Letter(Zero))')
+mode=['--brief']
+run('brief keeps translation and hides expanded goal',sample,0,'PASS CPL.Identity\nQuote : CPL -> Pure')
+mode=[]
+mutation('block checks map name',sample,'$code = formula','$code = absent','unknown map')
+mutation('block checks duplicate results',sample,'$valid = valid','$code = valid','duplicate expr')
+run('block rejects wrong result language',bridge+'''
+translation Bad: CPL -> Pure { map keep($p:Prop)->Prop { $p } }
+expr $p : Prop = F;
+translate Bad { $x = keep($p); }
+''',1,'translation target language mismatch')
 run('recursive letter encoding',bridge+'''
 expr $letter : Prop = Atom(Succ(Z));
 expr $result : Term = translate Quote.formula($letter);
@@ -485,8 +499,8 @@ proof Specialize in Pure : $equivalence ⇒ Iff($provable,$valid) {
     2. $equivalence ⇒ Iff($provable,$valid) by Inst from 1 with $t := $code;
 }'''
 run('specialize at translated term',specialize)
-mutation('alter translated satisfaction',specialize,'All(v,E(v,Quote.formula($p)))',
-         'All(v,E(v,FalseCode))','condition rejected')
+mutation('alter translated satisfaction',specialize,'∀v, v ⊨ Quote.formula($p)',
+         '∀v, v ⊨ FalseCode','condition rejected')
 collision=bridge+classical('hypotheses')+classical('collision')
 run('conditional separation of substitution codes',collision,0,'PASS Pure.Separate',fuel=1000000)
 run('a replaced letter cannot stay unchanged',
@@ -498,11 +512,33 @@ run('symbolic substitution must use the translated index',
 replay=bridge+classical('hypotheses')+classical('replay')
 run('replay Hilbert MP from closure alone',replay,0,'PASS Pure.Replay',fuel=1000000)
 run('replay rejects a different checked conclusion',
-    replay.replace('Quote.proved(CPL.Result)','Quote.proved(CPL.Base)'),
+    replay.replace('proved(CPL.Result)','proved(CPL.Base)'),
     1,'condition rejected',fuel=1000000)
-run('replay rejects exchanged MP inputs',replay.replace('from 12,3','from 12,7'),
+run('replay rejects exchanged MP inputs',replay.replace('from Apply(7,5),3','from Apply(7,5),5'),
     1,'premise mismatch',fuel=1000000)
 meta=classical('metatheorems')
+inline='''
+language L { Fm ::= P | Q; }
+system S using L {
+    axiom Start: P;
+    condition ok($x:Fm) { eq($x,P) }
+    rule Keep($x:Fm) { premise $x; where ok($x); conclude $x; }
+    rule Choose($x:Fm) { premise P; conclude $x; }
+}
+proof schema Twice($a:Fm) in S : $a {
+    1. P by Start;
+    2. $a by Choose from 1;
+    3. $a by Keep from Keep(2);
+    4. $a by Keep from 3;
+}
+proof Example in S : P { 1. P by proof S.Twice(P); }
+'''
+run('inline references and visible numbering',inline)
+mutation('inline rule checks condition',inline.replace('by Keep from','by Choose from'),
+         'eq($x,P)','eq($x,Q)','condition rejected')
+mutation('inline rule needs determined parameters',inline,'Keep(2)','Choose(1)','cannot infer')
+mutation('inline rule checks premise count',inline,'Keep(2)','Keep(1,2)','wrong premise count')
+mutation('hidden steps cannot be cited',inline,'from 3;','from 4;','expected earlier line')
 run('truth closure without minimality',pure+classical('hypotheses')+
     meta.split('proof Soundness in')[0],0,'PASS Pure.TruthClosed',fuel=50000000,timeout=120)
 run('conditional Hilbert soundness completeness and instance',

@@ -2,14 +2,15 @@ translation Quote: CPL -> Pure {
     map index($i:Index)->Term {
         match $i { Z => Zero, Succ($j) => Next(Quote.index($j)) }
     }
+    // → 构造命题公式，↝ 构造代表该公式的一阶项。
     map formula($p:Prop)->Term {
         match $p {
             F => FalseCode,
             Atom($i) => Letter(Quote.index($i)),
-            If($a,$b) => Arr(Quote.formula($a),Quote.formula($b))
+            $a → $b => Quote.formula($a) ↝ Quote.formula($b)
         }
     }
-    map valid($p:Prop)->Formula { All(v,E(v,Quote.formula($p))) }
+    map valid($p:Prop)->Formula { ∀v, v ⊨ Quote.formula($p) }
+    map proved($d:Proof)->Formula { Theorems ∋ Quote.formula(infer(CPL,$d)) }
     map high($p:Prop,$i:Index)->Term { Hi(Quote.formula($p),Quote.index($i)) }
-    map proved($d:Proof)->Formula { M(Theorems,Quote.formula(infer(CPL,$d))) }
 }

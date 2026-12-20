@@ -71,6 +71,30 @@ Tree replay(const Script& script,const Env& args){
     require(goals.back()==replace_vars(script.goal,args),"final goal mismatch");
     return move(records.back());
 }
+// Elaborate R(1,S(2)) into ordinary lines. Only written lines get numbers.
+size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const Types& vars){
+    Frame guard(depth);
+    if(!sigils||isdigit((unsigned char)p.peek()[0])){
+        auto n=number(p);
+        require(n>0&&n<=written.size(),"expected earlier line");
+        return written[n-1];
+    }
+    Line line;line.at=p.location();line.reason=p.name();
+    auto& r=ruleOf(script.system,line.reason).args;
+    line.refs=p.list([&]{return premiseRef(p,script,written,vars);});
+    require(line.refs.size()==r[2].args.size(),"wrong premise count");
+    Env bindings;
+    for(size_t i=0;i<line.refs.size();++i)
+        require(match(r[2].args[i],script.lines[line.refs[i]].goal,bindings,true),
+                "premise mismatch "+line.reason);
+    for(auto& param:r[1].args)
+        require(bindings.count(param.tag),"write a separate line for "+line.reason+": cannot infer "+param.tag);
+    line.goal=replace_vars(r[4],bindings);
+    p.checkHeight(line.goal);
+    validateDomain(script.system,line.goal,vars);
+    script.lines.push_back(move(line));
+    return script.lines.size()-1;
+}
 void proofDef(Parser& p){
     bool schema=p.take("schema");
     auto name=p.name();Script script;
@@ -85,9 +109,10 @@ void proofDef(Parser& p){
     if(localOps.count(l))p.ops=localOps.at(l);
     p.expect(":");script.goal=object(p,l,vars);validateDomain(s,script.goal,vars);
     p.expect("{");
+    vector<size_t> written;
     while(!p.take("}")){
         Line line;line.at=p.location();
-        require(number(p)==script.lines.size()+1,"expected consecutive proof lines");
+        require(number(p)==written.size()+1,"expected consecutive proof lines");
         p.expect(".");line.goal=object(p,l,vars);validateDomain(s,line.goal,vars);
         p.expect("by");line.citation=p.take("proof");
         if(!line.citation)p.take("rule");
@@ -101,9 +126,7 @@ void proofDef(Parser& p){
         }else{
             auto& r=ruleOf(s,line.reason).args;
             if(p.take("from"))do{
-                auto n=number(p);
-                require(n>0&&n<=script.lines.size(),"expected earlier line");
-                line.refs.push_back(n-1);
+                line.refs.push_back(premiseRef(p,script,written,vars));
             }while(p.take(","));
             require(line.refs.size()==r[2].args.size(),"wrong premise count");
             if(p.take("with"))do{
@@ -113,17 +136,19 @@ void proofDef(Parser& p){
                 require(found&&line.given.emplace(v,object(p,l,vars)).second,"invalid explicit parameter "+v);
             }while(p.take(","));
         }
-        p.expect(";");script.lines.push_back(move(line));
+        p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
     }
     require(!script.lines.empty(),"empty proof");
     p.ops=ops;
     if(!schema){
         script.record=replay(script,{});
-        cout<<"PASS "<<key<<" = "<<script.goal<<"\n";
+        cout<<"PASS "<<key;
+        if(!brief)cout<<" = "<<script.goal;
+        cout<<"\n";
     }
     scripts.emplace(key,move(script));
 }
-Tree observe(const Tree& t){
+Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
     if(t.args.empty()&&expressions.count(t.tag))return expressions.at(t.tag);
     if(t.args.empty()&&scripts.count(t.tag)){
         auto& proof=scripts.at(t.tag);
@@ -147,7 +172,61 @@ Tree observe(const Tree& t){
             require(endpoints.count(group)&&endpoints.at(group).args[0].tag==proof.system,"wrong translation source");
             env[key]=proof.record;
         }else env[key]=observe(a);
+        if(inputs)inputs->push_back(params[i].args[0].tag=="Proof"?scripts.at(a.tag).goal:env[key]);
         call.args.emplace_back(key);
     }
     return eval(call,env);
+}
+
+// Print the declared notation, keeping nested operators explicitly grouped.
+string surface(const Tree& t,bool nested=false)const{
+    if(t.args.empty())return t.tag[0]=='@'?t.tag.substr(1):t.tag;
+    if(owner.count(t.tag)){
+        auto& lang=owner.at(t.tag);
+        auto& table=localOps.count(lang)?localOps.at(lang):ops;
+        for(auto& entry:table){
+            auto& op=entry.second;
+            if(op.ctor!=t.tag||t.args.size()!=(op.kind=="prefix"?1u:2u))continue;
+            string value;
+            if(op.kind=="binder")
+                value=entry.first+(isalpha((unsigned char)entry.first[0])?" ":"")+surface(t.args[0])+", "+surface(t.args[1]);
+            else if(op.kind=="prefix")value=entry.first+" "+surface(t.args[0],true);
+            else value=surface(t.args[0],true)+" "+entry.first+" "+surface(t.args[1],true);
+            return nested?"("+value+")":value;
+        }
+    }
+    string value=t.tag+"(";
+    for(size_t i=0;i<t.args.size();++i)value+=(i?", ":"")+surface(t.args[i]);
+    return value+")";
+}
+void translateBlock(Parser& p){
+    auto group=p.name();
+    require(endpoints.count(group),"unknown translation "+group);
+    auto& ends=endpoints.at(group).args;
+    auto lang=langOf(ends[1].tag);
+    p.expect("{");
+    cout<<group<<" : "<<ends[0].tag<<" -> "<<ends[1].tag<<"\n";
+    while(!p.take("}")){
+        auto name=p.metaName();p.expect("=");
+        require(!expressions.count(name),"duplicate expr "+name);
+        auto mapName=p.name(),key=group+"."+mapName;
+        require(mapName.find('.')==string::npos&&functions.count(key),"unknown map "+key);
+        auto& def=functions.at(key).args;
+        auto& type=def[2].tag;
+        require(sorts.count(type)&&sorts.at(type)==lang,"translation target language mismatch");
+        Tree call(key,p.list([&]{return p.expr();}));
+        p.expect(";");
+        vector<Tree> inputs;
+        auto result=observe(call,&inputs);
+        sortOf(result,{},lang,lang);
+        typed(result,type);
+        cout<<"  "<<mapName<<"  ";
+        for(size_t i=0;i<inputs.size();++i){
+            if(i)cout<<", ";
+            if(def[1].args[i].args[0].tag=="Proof")cout<<call.args[i].tag<<" : ";
+            cout<<surface(inputs[i]);
+        }
+        cout<<" ↦ "<<surface(result)<<"    ["<<name<<" : "<<type<<"]\n";
+        expressions.emplace(name,move(result));
+    }
 }

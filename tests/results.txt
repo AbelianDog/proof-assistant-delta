@@ -253,6 +253,13 @@ ok wrong split letter
 ok reverse Hilbert MP
 ok foreign translation target
 ok translation result sort
+ok readable formula translation
+ok readable proof translation
+ok readable validity translation
+ok brief keeps translation and hides expanded goal
+ok block checks map name
+ok block checks duplicate results
+ok block rejects wrong result language
 ok recursive letter encoding
 ok no generalization over free assumption
 ok no capture in instantiation
@@ -264,6 +271,11 @@ ok symbolic substitution must use the translated index
 ok replay Hilbert MP from closure alone
 ok replay rejects a different checked conclusion
 ok replay rejects exchanged MP inputs
+ok inline references and visible numbering
+ok inline rule checks condition
+ok inline rule needs determined parameters
+ok inline rule checks premise count
+ok hidden steps cannot be cited
 ok truth closure without minimality
 ok conditional Hilbert soundness completeness and instance
-268 tests passed
+280 tests passed

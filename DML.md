@@ -1,4 +1,4 @@
-# DML 0.8.0 使用手册
+# DML 0.9.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -62,6 +62,10 @@ proof Example in Choice : B {
 | `by proof S.Name;` | 引用本系统或直接父系统已核验的证明 |
 | `by proof H.Id(P);` | 实例化此前的证明模板 |
 
+当一行只为下一次推导提供前提，可以在 from 中直接写规则应用。例如有第 1 行 `C ⇒ (A ∧ (B ∧ D))`，则 `2. C ⇒ B by Left from Right(1);` 先取右项，再取其中的左项。也可以写 `by Apply from Apply(7,5),3`。括号中依次列出前提，顺序与规则声明相同。
+
+行内规则的全部参数必须仅由前提确定。不能确定时，另写一行，给出结论和必要的 with 参数。行内应用照常检查侧条件，不占用可见行号。模板中也要求在展开前能根据已有行的句法匹配。引用已有证明仍用单独的 by proof 行。
+
 程序先匹配结论，再逐个匹配前提，重复参数要求结构相同。没有搜索或自动补全缺失前提。核验后比较末行与标题。`print S.Name;` 显示具体证明的结论。
 
 `proof schema Id($a:Fm) in H : $a → $a { ... }` 定义有限模板。保存时检查语法、类别、引用及行次等，使用时按顺序代入具体表达式并核验。未使用的模板没有获得一般正确性证书。参见[第三课](textbook/lessons/03.dml)。
@@ -81,6 +85,23 @@ proof Example in Choice : B {
 ## 翻译实验
 
 [第七课](textbook/lessons/07.dml) 用 `translation Encode: S -> T` 内的 map 分别生成数词和公式。映射按名字调用，可递归，内部调用同组映射使用限定名。`print Encode.number(S.Example);` 将已核验的源证明交给映射。lastRule 读取最后一步的规则名。其他实参可以来自 expr 或映射输出。映射的执行结果不会自动登记为证明，端点也没有规定逐层对应或推导保持义务。
+
+在第七课末尾追加以下内容，可一次执行两项翻译并保存结果。
+
+```dml
+translate Encode {
+    $number = number(S.Example);
+    $image = formula(S.Example);
+}
+```
+
+```text
+Encode : S -> T
+  number  S.Example : A ↦ Zero    [$number : Num]
+  formula  S.Example : A ↦ Is(x, Zero)    [$image : Formula]
+```
+
+translation 声明映射，translate 调用它。块内按顺序执行，等号左边是新的元变量，右边写组内映射名。返回类由 map 声明给出，必须属于目标语言。结果在块外可用。传入证明时会显示源证明的限定名和结论。↦ 是输出分隔符。运算符以语言声明的记号显示，print 仍打印构造树。运行时加 `--brief` 可隐藏 PASS 后的完整目标，不影响核验。
 
 要在后续证明中使用译文，可将下列两行追加到第七课。第一行执行一次映射，第二行输出 `Is(@x, Zero)`。
 

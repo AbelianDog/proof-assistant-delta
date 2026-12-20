@@ -1,7 +1,7 @@
 #include "core.hpp"
 
 struct Runtime {
-    bool legacy=false,sigils=true;
+    bool legacy=false,sigils=true,brief=false;
     map<string,Tree> langs,systems,functions,values,endpoints;
     map<string,string> parent;
     void deps(const Tree& t, set<string>& names) const {
@@ -489,6 +489,7 @@ struct Runtime {
             else if(!legacy&&p.take("implement"))implement(p,p.name());
             else if(!legacy&&p.peek()=="fn")throw runtime_error("top-level fn removed: declare a system condition or translation map");
             else if(legacy&&p.take("fn"))function(p);
+            else if(sigils&&p.take("translate"))translateBlock(p);
             else if(p.take("translation")){
                 string n=p.name();p.expect(":");string s=p.name();p.expect("->");string d=p.name();
                 require((systems.count(s)||s=="DML.Syntax")&&systems.count(d),"unknown endpoint");
@@ -515,11 +516,12 @@ struct Runtime {
 };
 int main(int argc,char**argv){
     Runtime r;
-    if(argc<2){cerr<<"delta [--legacy|--v06] [--fuel=N] file.dml ...\n";return 1;}
+    if(argc<2){cerr<<"delta [--legacy|--v06] [--brief] [--fuel=N] file.dml ...\n";return 1;}
     for(int i=1;i<argc;i++){
         string file=argv[i];
         try{
             if(i==1&&(file=="--legacy"||file=="--v06")){r.legacy=file=="--legacy";r.sigils=false;continue;}
+            if(file=="--brief"){r.brief=true;continue;}
             if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}
             Parser p(file);p.sigils=r.sigils;
             try{r.load(p);}catch(const runtime_error&e){throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());}

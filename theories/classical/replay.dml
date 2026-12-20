@@ -15,29 +15,26 @@ proof Result in CPL : $goal {
 }
 
 // 每个译文都只是一个待证断言。前两项由公理封闭给出，最后一项由 MP 得到。
-expr $letterCode : Term = translate Quote.formula($letter);
-expr $topCode : Term = translate Quote.formula($top);
-expr $goalCode : Term = translate Quote.formula($goal);
-expr $baseClaim : Formula = translate Quote.proved(CPL.Base);
-expr $linkClaim : Formula = translate Quote.proved(CPL.Link);
-expr $resultClaim : Formula = translate Quote.proved(CPL.Result);
+translate Quote {
+    $letterCode = formula($letter);
+    $topCode = formula($top);
+    $goalCode = formula($goal);
+    $baseClaim = proved(CPL.Base);
+    $linkClaim = proved(CPL.Link);
+    $resultClaim = proved(CPL.Result);
+}
 
 proof Replay in Pure : $dClosed ⇒ $resultClaim {
     1. $dClosed ⇒ $dClosed by Id;
     2. $dClosed ⇒ ($dBase ∧ ($dCons ∧ $dVac)) by Left from 1;
     3. $dClosed ⇒ $baseClaim by Left from 2;
 
-    4. $dClosed ⇒ ($dCons ∧ $dVac) by Right from 2;
-    5. $dClosed ⇒ $dCons by Left from 4;
-    6. $dClosed ⇒ (∀b, D(Conseq($letterCode,b))) by Inst from 5 with $t := $letterCode;
-    7. $dClosed ⇒ $linkClaim by Inst from 6 with $t := $topCode;
+    4. $dClosed ⇒ (∀b, D(Conseq($letterCode,b))) by Inst from Left(Right(2)) with $t := $letterCode;
+    5. $dClosed ⇒ $linkClaim by Inst from 4 with $t := $topCode;
 
-    8. $dClosed ⇒ (($dRef ∧ $dBranch) ∧ $dMP) by Right from 1;
-    9. $dClosed ⇒ $dMP by Right from 8;
-    10. $dClosed ⇒ (∀z, D(Arr($topCode,z)) ⇒ (D($topCode) ⇒ D(z)))
-        by Inst from 9 with $t := $topCode;
-    11. $dClosed ⇒ ($linkClaim ⇒ ($baseClaim ⇒ $resultClaim))
-        by Inst from 10 with $t := $goalCode;
-    12. $dClosed ⇒ ($baseClaim ⇒ $resultClaim) by Apply from 11,7;
-    13. $dClosed ⇒ $resultClaim by Apply from 12,3;
+    6. $dClosed ⇒ (∀z, D($topCode ↝ z) ⇒ (D($topCode) ⇒ D(z)))
+        by Inst from Right(Right(1)) with $t := $topCode;
+    7. $dClosed ⇒ ($linkClaim ⇒ ($baseClaim ⇒ $resultClaim))
+        by Inst from 6 with $t := $goalCode;
+    8. $dClosed ⇒ $resultClaim by Apply from Apply(7,5),3;
 }
