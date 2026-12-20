@@ -1,0 +1,23 @@
+language Words {
+    Word ::= End | Dot(Word);
+}
+system Pairs using Words {
+    condition even(w:Word);
+    rule Accept(w:Word) {
+        where even(w);
+        conclude w;
+    }
+}
+implement Pairs.even {
+    private tail(t:Word)->Word {
+        match t { Dot(u) => u }
+    }
+    match w {
+        End => true,
+        Dot(End) => false,
+        Dot(rest) => even(tail(rest))
+    }
+}
+proof Two in Pairs : [[Dot(Dot(End))]] {
+    1. [[Dot(Dot(End))]] by Accept;
+}

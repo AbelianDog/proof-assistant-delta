@@ -51,11 +51,11 @@ Tree replay(const Script& script,const Env& args){
                 auto& r=ruleOf(s,line.reason).args;
                 Env bindings;
                 for(auto& v:line.given)bindings[v.first]=replace_vars(v.second,args);
-                require(match(r[4],goal,bindings),"conclusion mismatch "+line.reason);
+                require(match(r[4],goal,bindings,sigils),"conclusion mismatch "+line.reason);
                 Tree from("From"),actual("Args");
                 for(size_t i=0;i<line.refs.size();++i){
                     auto index=line.refs[i];
-                    require(match(r[2].args[i],goals[index],bindings),"premise mismatch "+line.reason);
+                    require(match(r[2].args[i],goals[index],bindings,sigils),"premise mismatch "+line.reason);
                     from.args.push_back(records[index]);
                 }
                 for(auto& v:r[1].args){
@@ -107,7 +107,7 @@ void proofDef(Parser& p){
             }while(p.take(","));
             require(line.refs.size()==r[2].args.size(),"wrong premise count");
             if(p.take("with"))do{
-                auto v=p.name();p.expect(":");p.expect("=");
+                auto v=p.metaName();p.expect(":");p.expect("=");
                 bool found=false;
                 for(auto& param:r[1].args)found|=param.tag==v;
                 require(found&&line.given.emplace(v,object(p,l,vars)).second,"invalid explicit parameter "+v);

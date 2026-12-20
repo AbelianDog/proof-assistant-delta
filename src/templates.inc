@@ -32,7 +32,7 @@ void abbreviation(Parser& p){
     map<string,string> vars;
     for(auto& v:params.args){
         auto ty=v.args[0].tag;
-        require(islower((unsigned char)v.tag[0])&&v.tag!="true"&&v.tag!="false"&&
+        require((sigils||islower((unsigned char)v.tag[0]))&&v.tag!="true"&&v.tag!="false"&&
             sorts.count(ty)&&sorts.at(ty)==lang,"bad abbreviation parameter");
         vars[v.tag]=ty;
     }

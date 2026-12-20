@@ -319,10 +319,10 @@ run('manual without functions',core+inspect+migrate,0,'Step(More, AddTwo, Args(E
 run('candidate is unchecked',core+inspect+'\nprint infer(Pairs,bad);',1,'premise mismatch')
 run('lift must retag leaf',core+'\nprint infer(More,Step(More,AddTwo,Args(End),From(z)));',1,'bad system')
 run('lift cannot run backwards',core+'\nprint lift(More,Pairs,old);',1,'not an extension')
-# Default 0.6 syntax. The preceding 162 compatibility checks use --legacy.
-mode=[]
+# Archived 0.6 syntax. The preceding 162 compatibility checks use --legacy.
+mode=['--v06']
 first,names,hilbert,even,inherit,extension,encode=[
-    source(f'textbook/lessons/{i:02}.dml') for i in range(1,8)]
+    source(f'tests/legacy/v06/lessons/{i:02}.dml') for i in range(1,8)]
 for i,(src,result) in enumerate(zip([first,names,hilbert,even,inherit,extension,encode],
         ['PASS S.Result = Q','All(@x, In(@x, @y))','PASS H.Instance','PASS Pairs.Two',
          'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
@@ -378,7 +378,7 @@ mutation('explicit condition argument',explicit,'with x := [[A]]','with x := [[B
 mutation('preserved domain',extension,'by Wide','by Old','unknown constructor')
 mutation('translation needs evidence',encode,'number(S.Example)','number(Step(S,First,Args,From))','qualified proof')
 run('legacy syntax alone never enables legacy mode',tt,1,'judgment removed')
-conditions=source('examples/conditions.dml')
+conditions=source('tests/legacy/v06/conditions.dml')
 run('new import scoped conditions',conditions,0,'PASS T.Added')
 mutation('reinstantiation checks new guard',conditions,'[[New]] by NewCase','[[x]] by NewCase','condition rejected')
 mutation('preserved original guard',conditions,'[[x]] by Original','[[y]] by Original','condition rejected')
@@ -388,7 +388,7 @@ language L { T ::= A; }
 system S using L { condition ok() { true } rule Yes(){ where ok(); conclude [[A]]; } }
 proof One in S : [[A]] { 1. [[A]] by Yes; }
 ''')
-ipc06=source('theories/ipc06.dml')+'\n'+source('examples/ipc06.dml')
+ipc06=source('tests/legacy/v06/ipc.dml')+'\n'+source('tests/legacy/v06/proof.dml')
 run('0.6 IPC proof',ipc06,0,'PASS IPC.Result = Or(Imp(P(Z), P(Z)), Bot)')
 mutation('IPC still excludes classical',ipc06,'by InL','by Classical','unknown rule')
 mutation('IPC disjunction introduction direction',ipc06,'by InL','by InR','conclusion mismatch')
@@ -405,5 +405,51 @@ run('tutorial solution 3',inherit.replace('system More extends Base {',
 proof Return in More : [[P]] {
     1. [[Q]] by proof More.Second;
     2. [[P]] by Back from 1;
+}''',0,'PASS More.Return = P')
+mode=[]
+lessons=[source(f'textbook/lessons/{i:02}.dml') for i in range(1,8)]
+for i,(src,out) in enumerate(zip(lessons,[
+    'PASS S.Result = Q','All(@x, In(@x, @y))\nAll(@x, In(@x, @y))',
+    'PASS H.Instance = Imp(Imp(P, Q), Imp(P, Q))','PASS Pairs.Two',
+    'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
+    run(f'0.7 lesson {i}',src,0,out)
+first,names,hilbert,even,inherit,extension,encode=lessons
+run('0.7 IPC',source('theories/ipc06.dml')+'\n'+source('examples/ipc06.dml'),0,'PASS IPC.Result')
+run('0.7 scoped conditions',source('examples/conditions.dml'),0,'PASS T.Added')
+mutation('explicit expr sigil',names,'expr $x','expr x','expected $')
+mutation('explicit parameter sigil',first,'$a:Fm','a:Fm','expected $')
+mutation('unknown meta',names,'∀x, $p','∀x, $z','unknown metavariable')
+mutation('bare name is never meta',names,'∀x, $p','∀x, p','unknown object')
+mutation('wrong goal despite same spelling',names,'$x ∈ $x','x ∈ x','final goal mismatch')
+mutation('repeated parameter mismatch',names,'$x ∈ $x','x ∈ $x','conclusion mismatch')
+mutation('old literal requires compatibility',first,'Given: P','Given: [[P]]','--v06')
+mutation('binder requires name',names,'∀x, $p','∀$p, $p','sort mismatch')
+run('binder uses meta',names+'\nexpr $r:Fm = ∀$x, $p; print $r;',0,'All(@y, In(@x, @y))')
+run('nested binder keeps raw names',names+'\nexpr $r:Fm = ∀x x, $p; print $r;',0,'All(@x, All(@x, In(@x, @y)))')
+run('same spelled object and meta',names+'\nexpr $r:Fm = x ∈ $x; print $r;',0,'In(@x, @y)')
+run('abbreviation names',names+'\nabbr Hold($t:Name):Fm = ∀x, x ∈ $t; expr $r:Fm = Hold(x); print $r;',0,'All(@x0, In(@x0, @x))')
+mutation('ordered proof lines',first,'from 1,2','from 2,1','premise mismatch')
+mutation('schema reuse',hilbert,'from 3,1','from 1,3','premise mismatch')
+mutation('condition local pattern',even,'Dot($u)','Dot(u)','unknown object in pattern')
+mutation('no private access',even,'tail($rest)','other($rest)','invalid condition expression')
+mutation('narrow imported rule',extension,'by Wide','by Old','unknown constructor')
+fixed='''
+language L { T ::= identifier(x,y); }
+system S using L {
+    condition same($x:T) { match $x { x => true, _ => false } }
+    rule Pick($x:T) { where same($x); conclude y; }
+}
+proof One in S : y { 1. y by Pick with $x := x; }
+'''
+run('explicit meta and fixed pattern',fixed)
+mutation('object pattern cannot bind',fixed,'$x := x','$x := y','condition rejected')
+mutation('explicit binding sigil',fixed,'with $x','with x','expected $')
+run('solution 1',first.replace('P → Q by Link;\n    2. P by Given;', 'P by Given;\n    2. P → Q by Link;').replace('from 1,2','from 2,1'),0,'PASS S.Result = Q')
+run('solution 2',names+'\nproof Other in Demo : x ∈ x { 1. x ∈ x by Self; }',0,'PASS Demo.Other = In(@x, @x)')
+run('solution 3',inherit.replace('system More extends Base {',
+    'system More extends Base { rule Back() { premise Q; conclude P; }')+'''
+proof Return in More : P {
+    1. Q by proof More.Second;
+    2. P by Back from 1;
 }''',0,'PASS More.Return = P')
 print(count,'tests passed')

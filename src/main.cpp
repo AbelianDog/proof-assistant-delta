@@ -1,7 +1,7 @@
 #include "core.hpp"
 
 struct Runtime {
-    bool legacy=false;
+    bool legacy=false,sigils=true;
     map<string,Tree> langs,systems,functions,values,endpoints;
     map<string,string> parent;
     void deps(const Tree& t, set<string>& names) const {
@@ -37,6 +37,10 @@ struct Runtime {
     // Freeze object names before substituting rule parameters.
     Tree resolve(Tree t,const map<string,string>& vars,bool pure=false){
         Frame guard(depth);
+        if(sigils&&t.tag[0]=='$'){
+            require(vars.count(t.tag),"unknown abbreviation parameter "+t.tag);
+            return t;
+        }
         if(pure)require(t.tag[0]!='$'&&!functions.count(t.tag),"program or splice in abbreviation");
         if(t.tag[0]=='$'){
             auto n=t.tag.substr(1);
@@ -378,11 +382,20 @@ struct Runtime {
         functionBody(p,def);
         functions[n]=def;
     }
-    void functionBody(Parser&p,Tree& def){
+    void patternNames(Tree& t,const string& lang){
+        Frame guard(depth);
+        if(t.tag=="_"||t.tag=="true"||t.tag=="false"||t.tag[0]=='$'||t.tag[0]=='@')return;
+        if(localOps.count(lang)&&t.tag.find('.')==string::npos)t.tag=lang+"."+t.tag;
+        if(t.args.empty()&&!category(t.tag).empty())t.tag="@"+t.tag;
+        else require(!islower((unsigned char)t.tag[0]),"unknown object in pattern; use $ for variables: "+t.tag);
+        for(auto& a:t.args)patternNames(a,lang);
+    }
+    void functionBody(Parser&p,Tree& def,string lang=""){
         if(p.take("match")){
             def.args.push_back(p.expr());p.expect("{");
             while(!p.take("}")){
-                auto pat=p.expr();p.expect("=>");auto rhs=p.expr();
+                auto pat=p.expr();if(sigils)patternNames(pat,lang);
+                p.expect("=>");auto rhs=p.expr();
                 def.args.emplace_back("Case",vector<Tree>{pat,rhs});
                 if(!p.take(",")){p.expect("}");break;}
             }
@@ -456,7 +469,7 @@ struct Runtime {
             auto arg=eval(f[3],local);
             for(size_t j=4;j<f.size();++j){
                 Env bindings;
-                if(!match(f[j].args[0],arg,bindings))continue;
+                if(!match(f[j].args[0],arg,bindings,sigils))continue;
                 for(auto&v:bindings)local[v.first]=v.second;
                 auto out=eval(f[j].args[1],local);typed(out,f[2].tag);return out;
             }
@@ -502,13 +515,13 @@ struct Runtime {
 };
 int main(int argc,char**argv){
     Runtime r;
-    if(argc<2){cerr<<"delta [--legacy] [--fuel=N] file.dml ...\n";return 1;}
+    if(argc<2){cerr<<"delta [--legacy|--v06] [--fuel=N] file.dml ...\n";return 1;}
     for(int i=1;i<argc;i++){
         string file=argv[i];
         try{
-            if(i==1&&file=="--legacy"){r.legacy=true;continue;}
+            if(i==1&&(file=="--legacy"||file=="--v06")){r.legacy=file=="--legacy";r.sigils=false;continue;}
             if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}
-            Parser p(file);
+            Parser p(file);p.sigils=r.sigils;
             try{r.load(p);}catch(const runtime_error&e){throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());}
         }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
         catch(const exception&e){cerr<<"Failed: "<<e.what()<<"\n";return 1;}

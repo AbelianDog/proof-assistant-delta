@@ -11,12 +11,13 @@ string langOf(const string& s)const{
 Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
     Frame frame(depth);tick();
     if(t.tag=="#literal")return syntax(move(t.args.at(0)),l,vars,true);
-    require(t.tag[0]!='$'&&t.tag[0]!='@',"use [[...]] for object names");
+    require(sigils||(t.tag[0]!='$'&&t.tag[0]!='@'),"use [[...]] for object names");
     if(!literal&&t.args.empty()){
         if(vars.count(t.tag))return t;
         if(expressions.count(t.tag))return expressions.at(t.tag);
     }
-    if(literal&&t.args.empty()){
+    if(sigils&&t.tag[0]=='$')throw runtime_error("unknown metavariable "+t.tag);
+    if((literal||sigils)&&t.args.empty()){
         auto name=localOps.count(l)&&t.tag.find('.')==string::npos?l+"."+t.tag:t.tag;
         if(!category(name).empty())return Tree("@"+name);
     }
@@ -33,8 +34,8 @@ Tree object(Parser& p,const string& l,const Types& vars){
     return t;
 }
 void expressionDef(Parser& p){
-    auto name=p.name();p.expect(":");auto ty=p.name();p.expect("=");
-    require(islower((unsigned char)name[0])&&name.find('.')==string::npos&&!expressions.count(name),"invalid or duplicate expr "+name);
+    auto name=p.metaName();p.expect(":");auto ty=p.name();p.expect("=");
+    require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
     if(localOps.count(l))p.ops=localOps.at(l);
@@ -56,7 +57,7 @@ Types parameters(const Tree& pars,const string& l,bool allowBool=false){
     Types vars;
     for(auto& v:pars.args){
         auto ty=v.args.at(0).tag;
-        require(islower((unsigned char)v.tag[0])&&v.tag!="true"&&v.tag!="false"&&
+        require((sigils||islower((unsigned char)v.tag[0]))&&v.tag!="true"&&v.tag!="false"&&
             ((allowBool&&ty=="Bool")||(sorts.count(ty)&&sorts.at(ty)==l)),"invalid parameter "+v.tag);
         vars[v.tag]=ty;
     }
@@ -96,6 +97,13 @@ void linkBody(Tree& t,const Types& links,const Types& vars,const string& l){
         return;
     }
     if(t.args.empty()&&vars.count(t.tag))return;
+    if(sigils&&t.args.empty()&&!links.count(t.tag)&&t.tag[0]!='@'&&t.tag!="true"&&t.tag!="false"){
+        t=syntax(move(t),l,vars);
+        sortOf(t,{},l,l);
+        return;
+    }
+    if(sigils&&localOps.count(l)&&owner.count(l+"."+t.tag)&&!links.count(t.tag))
+        t.tag=l+"."+t.tag;
     if(links.count(t.tag))t.tag=links.at(t.tag);
     else if(t.tag[0]=='@'){
         sortOf(t,{},l,l);
@@ -119,10 +127,10 @@ void implement(Parser& p,string name){
         p.expect("->");auto ty=p.name();
         require(ty=="Bool"||(sorts.count(ty)&&sorts.at(ty)==l),"invalid helper result");
         Tree f("Function",{Tree(key),pars,Tree(ty)});
-        p.expect("{");functionBody(p,f);bodies.push_back(move(f));
+        p.expect("{");functionBody(p,f,l);bodies.push_back(move(f));
     }
     bodies.push_back(declarations.at(id));
-    functionBody(p,bodies.back());
+    functionBody(p,bodies.back(),l);
     for(auto& f:bodies){
         auto& a=f.args;auto vars=parameters(a[1],l,true);
         if(a[3].tag!="Unit"||!a[3].args.empty())linkBody(a[3],links,vars,l);
@@ -131,7 +139,7 @@ void implement(Parser& p,string name){
             vector<const Tree*> todo{&a[i].args[0]};
             while(!todo.empty()){
                 auto& pat=*todo.back();todo.pop_back();
-                if(pat.args.empty()&&islower((unsigned char)pat.tag[0]))local[pat.tag]="Ast";
+                if(pat.args.empty()&&(sigils?pat.tag[0]=='$':islower((unsigned char)pat.tag[0])))local[pat.tag]="Ast";
                 for(auto& child:pat.args)todo.push_back(&child);
             }
             linkBody(a[i].args[1],links,local,l);

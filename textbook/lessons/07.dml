@@ -1,10 +1,10 @@
 language Source { Fm ::= A | B; }
 system S using Source {
-    axiom First: [[A]];
-    axiom Second: [[B]];
+    axiom First: A;
+    axiom Second: B;
 }
-proof Example in S : [[A]] {
-    1. [[A]] by First;
+proof Example in S : A {
+    1. A by First;
 }
 language Target {
     Num ::= Zero | Next(Num);
@@ -13,14 +13,14 @@ language Target {
 }
 system T using Target {}
 translation Encode: S -> T {
-    map number(d:Proof)->Num {
-        match lastRule(d) {
+    map number($d:Proof)->Num {
+        match lastRule($d) {
             First => Zero,
             Second => Next(Zero)
         }
     }
-    map formula(d:Proof)->Formula {
-        Is(@x,Encode.number(d))
+    map formula($d:Proof)->Formula {
+        Is(x,Encode.number($d))
     }
 }
 print Encode.number(S.Example);

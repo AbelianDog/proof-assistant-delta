@@ -35,6 +35,7 @@ struct Frame {
     ~Frame(){--depth;}
 };
 struct Parser{
+    bool sigils=false;
     vector<pair<string,int>> tokens;
     size_t pos=0;
     int depth=0;
@@ -115,13 +116,22 @@ struct Parser{
         }
         return ops[symbol]={ctor,kind,power};
     }
+    string metaName(){
+        if(!sigils)return name();
+        expect("$");
+        auto n=name();
+        require(islower((unsigned char)n[0])&&n.find('.')==string::npos,"invalid metavariable $"+n);
+        return "$"+n;
+    }
     Tree primary(){
         if(take("[")){
+            require(!sigils,"write object expressions directly; use --v06 for [[...]]");
             expect("[");auto body=expr();expect("]");expect("]");
             return {"#literal",{move(body)}};
         }
         if(take("(")){auto t=expr();expect(")");return t;}
         if(take("@"))return Tree("@"+name());
+        if(sigils&&peek()=="$")return Tree(metaName());
         if(take("$"))return Tree("$"+name());
         if(ops.count(peek())){
             auto op=ops.at(peek());++pos;
@@ -131,6 +141,7 @@ struct Parser{
             do{
                 require(ids.size()<128,"too many binders");
                 if(peek()=="["){ids.push_back(primary());continue;}
+                if(sigils&&peek()=="$"){ids.emplace_back(metaName());continue;}
                 bool explicitName=take("@");
                 ids.emplace_back((explicitName?"@":"")+name());
             }while(!take(","));
@@ -170,7 +181,7 @@ struct Parser{
     Tree params(){
         set<string> seen;
         return {"Params",list([&]{
-            string x=name();require(seen.insert(x).second,"duplicate parameter "+x);
+            string x=metaName();require(seen.insert(x).second,"duplicate parameter "+x);
             expect(":");return Tree(x,{Tree(name())});
         })};
     }
@@ -180,14 +191,14 @@ Tree replace_vars(Tree t,const Env&e){
     for(auto&x:t.args)x=replace_vars(move(x),e);
     return t;
 }
-bool match(const Tree&p,const Tree&v,Env&e){
+bool match(const Tree&p,const Tree&v,Env&e,bool sigils){
     if(p.args.empty()&&p.tag=="_")return true;
-    if(p.args.empty()&&islower((unsigned char)p.tag[0])&&p.tag!="true"&&p.tag!="false"){
+    if(p.args.empty()&&(sigils?p.tag[0]=='$':(islower((unsigned char)p.tag[0])&&p.tag!="true"&&p.tag!="false"))){
         if(e.count(p.tag))return e.at(p.tag)==v;
         e[p.tag]=v;return true;
     }
     if(p.tag!=v.tag||p.args.size()!=v.args.size())return false;
-    for(size_t i=0;i<p.args.size();i++)if(!match(p.args[i],v.args[i],e))return false;
+    for(size_t i=0;i<p.args.size();i++)if(!match(p.args[i],v.args[i],e,sigils))return false;
     return true;
 }
 // Lossless tree view using ordinary DML constructors and opaque name leaves.

@@ -1,4 +1,4 @@
-# Delta 0.6.0 实现地图
+# Delta 0.7.0 实现地图
 
 ## 一次运行如何发生
 
@@ -25,7 +25,7 @@ src/imports.inc 在 Runtime 内实现 importRule 和 changeLanguage。导出时�
 
 ## 默认模式的证据路径
 
-src/proofs.inc 处理对象引用、形参、侧条件。syntax 在双括号内只按对象文法解析名字，外部先查形参和 expr。object 调用 sortOf 检查语言归属与类别。拼接保留原树，不扫描自由变量。axiom 展开成无前提、无条件的 Rule。规则的前提和结论直接是原语言树，Derive 只限制结论。旧接口的 Judgment 节点只在 --legacy 中出现。
+src/proofs.inc 处理对象引用、形参、侧条件。默认模式由 Parser::metaName 读取带 $ 的声明。syntax 仅把 $ 名字解析为形参或 expr，裸名按对象文法处理。匹配和替换保留 $ 前缀。--v06 复原双括号和裸形参，--legacy 运行 0.5。object 调用 sortOf 检查语言归属与类别。拼接保留原树，不扫描自由变量。axiom 展开成无前提、无条件的 Rule。规则的前提和结论直接是原语言树，Derive 只限制结论。旧接口的 Judgment 节点只在 --legacy 中出现。
 
 src/lines.inc 把 proof 解析为有序行。replay 匹配结论和有序前提，并将推得的实参、显式补参和子记录交给 Runtime::check 复核。保存的 Script 保留引用来源，内部记录仍为 Step。子证明可能被复制并重复核验，较深的证明受资源限制。模板登记时只检查语法、名字、类别和引用等静态要求，实例化时再核验。引用直接父系统的已核验证明会重标并复核全部节点。
 

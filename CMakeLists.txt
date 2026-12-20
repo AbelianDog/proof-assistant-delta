@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(Delta VERSION 0.6.0 LANGUAGES CXX)
+project(Delta VERSION 0.7.0 LANGUAGES CXX)
 add_executable(delta src/main.cpp)
 target_compile_features(delta PRIVATE cxx_std_17)
 enable_testing()

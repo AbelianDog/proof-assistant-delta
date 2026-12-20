@@ -3,17 +3,17 @@ language Sets {
     Fm ::= Name "∈" Name as In non 60
          | "∀" Name Fm as All binder;
 }
-expr x : Name = [[y]];
-expr p : Fm = [[x ∈ y]];
-expr q : Fm = [[∀x, x ∈ y]];
-expr built : Fm = All([[x]], p);
-print x;
-print p;
-print q;
-print built;
+expr $x : Name = y;
+expr $p : Fm = x ∈ y;
+expr $q : Fm = ∀x, x ∈ y;
+expr $built : Fm = ∀x, $p;
+print $x;
+print $p;
+print $q;
+print $built;
 system Demo using Sets {
-    axiom Self(t:Name): In(t,t);
+    axiom Self($t:Name): $t ∈ $t;
 }
-proof Test in Demo : [[y ∈ y]] {
-    1. In(x,x) by Self;
+proof Test in Demo : y ∈ y {
+    1. $x ∈ $x by Self;
 }

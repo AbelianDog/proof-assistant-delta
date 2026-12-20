@@ -1,4 +1,4 @@
-# Delta 0.6.0
+# Delta 0.7.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
@@ -6,7 +6,7 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 
 ## 编译和运行
 
-教程第一课分步讲解下面的证明。第二课对照 `[[∀x, x ∈ y]]` 和 `All([[x]], p)`，解释如何复用已经保存的公式。练习答案与常见错误见 PDF 末两页。
+教程第一课分步讲解下面的证明。第二课对照 `∀x, x ∈ y` 和 `∀x, $p`，解释如何复用已经保存的公式。练习答案与常见错误见 PDF 末两页。
 
 在项目根目录用 C++17 编译。Windows PowerShell 可用以下命令。
 
@@ -24,18 +24,18 @@ Linux 使用 `make test`，再运行 `./delta textbook/lessons/01.dml`。也提�
 language Prop { Fm ::= P | Q | Fm "→" Fm as Imp right 20; }
 system S using Prop {
     derive Fm;
-    axiom Given: [[P]];
-    axiom Link: [[P → Q]];
-    rule MP(a:Fm,b:Fm) {
-        premise a → b;
-        premise a;
-        conclude b;
+    axiom Given: P;
+    axiom Link: P → Q;
+    rule MP($a:Fm,$b:Fm) {
+        premise $a → $b;
+        premise $a;
+        conclude $b;
     }
 }
-proof Result in S : [[Q]] {
-    1. [[P → Q]] by Link;
-    2. [[P]] by Given;
-    3. [[Q]] by MP from 1,2;
+proof Result in S : Q {
+    1. P → Q by Link;
+    2. P by Given;
+    3. Q by MP from 1,2;
 }
 ```
 
@@ -45,9 +45,11 @@ proof Result in S : [[Q]] {
 
 运行 `./delta.exe theories/ipc06.dml examples/ipc06.dml`。第一个文件给出直觉主义命题逻辑的公理模式和 MP，第二个文件用五步证明模板推导恒等式，再作析取引入。
 
-## 0.5 文件如何运行
+## 旧文件如何运行
 
-0.6 默认采用分行证明和直接的对象表达式。旧理论与历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
+0.7 直接写对象公式，元变量声明和使用都带美元符号。0.6 的双括号文件用 `./delta --v06 tests/legacy/v06/lessons/02.dml`。
+
+0.7 默认采用分行证明和直接的对象表达式。旧理论与历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
 
 ```sh
 ./delta --legacy examples/tt.dml

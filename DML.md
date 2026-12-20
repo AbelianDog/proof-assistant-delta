@@ -1,4 +1,4 @@
-# DML 0.6.0 使用手册
+# DML 0.7.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -15,18 +15,18 @@ language Sets scoped {
     Fm ::= Term "∈" Term as In non 60
          | "∀" Name Fm as All binder;
 }
-expr x : Sets.Name = [[y]];
-expr p : Sets.Fm = [[x ∈ y]];
-expr q : Sets.Fm = [[∀x, x ∈ y]];
-expr built : Sets.Fm = All([[x]], p);
-print q;
-print built;
+expr $x : Sets.Name = y;
+expr $p : Sets.Fm = x ∈ y;
+expr $q : Sets.Fm = ∀x, x ∈ y;
+expr $built : Sets.Fm = ∀x, $p;
+print $q;
+print $built;
 ```
 
 - `identifier(a,b)` 枚举精确名字，`indexed(x,y)` 还允许数字后缀。类别用 `|` 组合，用 `+=` 追加生成式。已声明类别作为分支表示包含，例如 Name 可以直接作为 Term。构造子大写起首。递归可引用当前类别，禁止类别包含环。
 - `as` 后给出核心构造子名。前缀 prefix，中缀 left、right 或 non，优先级 1 至 999，大者结合更紧。binder 声明名字和体，连续名字后写逗号，右侧尽量延伸。括号可改变分组。
 - scoped 语言使用限定类别名。其文法块内写本地名，在对应的规则、证明和 expr 中可写本地构造子与本地记号。非 scoped 语言的类别及记号全局共享。
-- `expr 名字 : 类别 = 表达式;` 立即检查合式性。裸小写名字优先指形参，其次指此前的 expr。`[[...]]` 整段按对象句法读取，内部不展开同名元变量。构造子也可直接组合元变量，例如 `In(x,x)`。示例输出 `Sets.All(@Sets.x, Sets.In(@Sets.x, @Sets.y))`。普通拼接不改名，避免捕获由需要它的系统定义条件。
+- `expr $p : Fm = x ∈ y;` 保存已检查的表达式。元变量声明和使用都写 $ 前缀，后接小写字母开头的简单名字。局部形参优先于同名 expr。x 与 $x 可以同时存在。示例中 $q 和 $built 都输出 `Sets.All(@Sets.x, Sets.In(@Sets.x, @Sets.y))`。普通拼接不改名。
 - 旧式无环 abbr 的卫生展开单独保留。它仍依据 binder 声明改名，不调用程序。文法与缩写的详细限制见 [0.5 手册第二节](DML-0.5.md)。
 
 ## 公理和规则
@@ -36,19 +36,19 @@ print built;
 ```dml
 language L { T ::= A | B; }
 system Choice using L {
-    condition allowed(x:T) { eq(x,[[A]]) }
-    rule Pick(x:T) {
-        where allowed(x);
-        conclude [[B]];
+    condition allowed($x:T) { eq($x,A) }
+    rule Pick($x:T) {
+        where allowed($x);
+        conclude B;
     }
 }
-proof Example in Choice : [[B]] {
-    1. [[B]] by Pick with x := [[A]];
+proof Example in Choice : B {
+    1. B by Pick with $x := A;
 }
 ```
 
-- `axiom Start: [[A]];` 和 `axiom Id(a:Fm): a → a;` 分别声明公理和公理模式。两者都禁止 premise 和 where。
-- `rule R(a:T,b:T) { ... }` 的参数表不可省略，无参数写 ()。依次写零或多条 premise、零或多条 where、恰好一条 conclude。条件必须先在系统中声明。零前提规则也可有条件。
+- `axiom Start: A;` 和 `axiom Id($a:Fm): $a → $a;` 分别声明公理和公理模式。两者都禁止 premise 和 where。
+- `rule R($a:T,$b:T) { ... }` 的参数表不可省略，无参数写 ()。依次写零或多条 premise、零或多条 where、恰好一条 conclude。条件必须先在系统中声明。零前提规则也可有条件。
 
 ## 分行证明
 
@@ -58,19 +58,19 @@ proof Example in Choice : [[B]] {
 |---|---|
 | `by Start;` | 使用零前提规则或公理 |
 | `by MP from 1,2;` | 依次引用较早两行，可写 by rule MP |
-| `by R from 1 with x := a, y := b;` | 在匹配之外提供参数，必须与结论和前提一致 |
+| `by R from 1 with $x := $a, $y := $b;` | 在匹配之外提供参数，必须与结论和前提一致 |
 | `by proof S.Name;` | 引用本系统或直接父系统已核验的证明 |
-| `by proof H.Id([[P]]);` | 实例化此前的证明模板 |
+| `by proof H.Id(P);` | 实例化此前的证明模板 |
 
 程序先匹配结论，再逐个匹配前提，重复参数要求结构相同。没有搜索或自动补全缺失前提。核验后比较末行与标题。`print S.Name;` 显示具体证明的结论。
 
-`proof schema Id(a:Fm) in H : a → a { ... }` 定义有限模板。保存时检查语法、类别、引用及行次等，使用时按顺序代入具体表达式并核验。未使用的模板没有获得一般正确性证书。参见[第三课](textbook/lessons/03.dml)。
+`proof schema Id($a:Fm) in H : $a → $a { ... }` 定义有限模板。保存时检查语法、类别、引用及行次等，使用时按顺序代入具体表达式并核验。未使用的模板没有获得一般正确性证书。参见[第三课](textbook/lessons/03.dml)。
 
 ## 侧条件
 
-可就地实现，也可在系统内写 `condition even(w:Word);`，在系统外写 `implement Pairs.even { ... }`。实现沿用声明中的形参。缺少实现时依赖它的核验失败。禁止重复实现。完整实例见[第四课](textbook/lessons/04.dml)。
+可就地实现，也可在系统内写 `condition even($w:Word);`，在系统外写 `implement Pairs.even { ... }`。实现沿用声明中的形参。缺少实现时依赖它的核验失败。禁止重复实现。完整实例见[第四课](textbook/lessons/04.dml)。
 
-实现体先写可选的 `private tail(t:Word)->Word { ... }` 等私有辅助计算，最后写一个表达式或 match。辅助计算允许返回对象表达式或 Bool。可用 true、false、结构比较 eq、构造子、形参、递归与本条件内的辅助计算。match 按顺序匹配，小写模式名绑定子树，重复名要求相同，_ 通配，@x 匹配固定对象名。没有分支命中会报错。条件须返回 Bool。没有终止保证。顶层 fn 已移除。
+实现体先写可选的 `private tail($t:Word)->Word { ... }` 等私有辅助计算，最后写一个表达式或 match。辅助计算允许返回对象表达式或 Bool。可用 true、false、结构比较 eq、构造子、形参、递归与本条件内的辅助计算。match 按顺序匹配，带 $ 的模式名绑定子树，重复名要求相同，_ 通配，裸名 x 匹配固定对象名。没有分支命中会报错。条件须返回 Bool。没有终止保证。顶层 fn 已移除。
 
 ## 系统与语言扩张
 
@@ -84,6 +84,8 @@ proof Example in Choice : [[B]] {
 
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 
-## 0.5 兼容
+## 兼容模式
+
+0.6 双括号文件用 `delta --v06 文件...`。迁移时只在元变量前加 $，然后移除引用括号。若原来是整个公式的实参，按优先级补圆括号。
 
 旧脚本使用 `delta --legacy 文件...`。旧版的 judgment、顶层 fn、let、assert、手写 Step 和 lift 不属于新证明语法。两个模式不共享进程中的声明。

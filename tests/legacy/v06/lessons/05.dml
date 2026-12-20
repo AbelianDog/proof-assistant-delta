@@ -1,0 +1,17 @@
+language L { Fm ::= P | Q; }
+system Base using L {
+    axiom Start: [[P]];
+}
+proof First in Base : [[P]] {
+    1. [[P]] by Start;
+}
+system More extends Base {
+    rule Next() {
+        premise [[P]];
+        conclude [[Q]];
+    }
+}
+proof Second in More : [[Q]] {
+    1. [[P]] by proof Base.First;
+    2. [[Q]] by Next from 1;
+}

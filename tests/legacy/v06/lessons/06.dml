@@ -1,0 +1,22 @@
+language Pure scoped {
+    Term ::= identifier(x);
+    Fm ::= Eq(Term,Term) | Imp(Fm,Fm);
+}
+system A using Pure {
+    derive Pure.Fm;
+    axiom Id(a:Pure.Fm): Imp(a,a);
+}
+language Plus extends Pure { Fm += P(Term); }
+system B using Plus {
+    derive Plus.Fm;
+    import A Id as Old;
+    import A Id as Wide reinstantiate;
+}
+expr f : Plus.Fm = [[Eq(x,x)]];
+expr g : Plus.Fm = [[P(x)]];
+proof Narrow in B : Imp(f,f) {
+    1. Imp(f,f) by Old;
+}
+proof Broad in B : Imp(g,g) {
+    1. Imp(g,g) by Wide;
+}

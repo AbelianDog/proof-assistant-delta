@@ -217,4 +217,36 @@ ok schema condition checked on instance
 ok tutorial solution 1
 ok tutorial solution 2
 ok tutorial solution 3
-219 tests passed
+ok 0.7 lesson 1
+ok 0.7 lesson 2
+ok 0.7 lesson 3
+ok 0.7 lesson 4
+ok 0.7 lesson 5
+ok 0.7 lesson 6
+ok 0.7 lesson 7
+ok 0.7 IPC
+ok 0.7 scoped conditions
+ok explicit expr sigil
+ok explicit parameter sigil
+ok unknown meta
+ok bare name is never meta
+ok wrong goal despite same spelling
+ok repeated parameter mismatch
+ok old literal requires compatibility
+ok binder requires name
+ok binder uses meta
+ok nested binder keeps raw names
+ok same spelled object and meta
+ok abbreviation names
+ok ordered proof lines
+ok schema reuse
+ok condition local pattern
+ok no private access
+ok narrow imported rule
+ok explicit meta and fixed pattern
+ok object pattern cannot bind
+ok explicit binding sigil
+ok solution 1
+ok solution 2
+ok solution 3
+251 tests passed
