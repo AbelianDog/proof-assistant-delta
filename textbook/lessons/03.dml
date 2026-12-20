@@ -2,22 +2,25 @@ language Logic {
     Fm ::= P | Q | Fm "→" Fm as Imp right 20;
 }
 system H using Logic {
-    axiom K(a:Fm,b:Fm): a → (b → a);
+    axiom K(a:Fm,b:Fm): Imp(a,Imp(b,a));
     axiom S(a:Fm,b:Fm,c:Fm):
-        (a → (b → c)) → ((a → b) → (a → c));
+        Imp(Imp(a,Imp(b,c)),Imp(Imp(a,b),Imp(a,c)));
     rule MP(a:Fm,b:Fm) {
-        premise a → b;
+        premise Imp(a,b);
         premise a;
         conclude b;
     }
 }
-proof schema Id(a:Fm) in H : a → a {
-    1. a → ((a → a) → a) by K;
-    2. a → (a → a) by K;
-    3. (a → ((a → a) → a)) →
-       ((a → (a → a)) → (a → a)) by S;
-    4. (a → (a → a)) → (a → a) by MP from 3,1;
-    5. a → a by MP from 4,2;
+proof schema Id(a:Fm) in H : Imp(a,a) {
+    1. Imp(a,Imp(Imp(a,a),a)) by K;
+    2. Imp(a,Imp(a,a)) by K;
+    3. Imp(Imp(a,Imp(Imp(a,a),a)),
+           Imp(Imp(a,Imp(a,a)),Imp(a,a))) by S;
+    4. Imp(Imp(a,Imp(a,a)),Imp(a,a)) by MP from 3,1;
+    5. Imp(a,a) by MP from 4,2;
+}
+proof Simple in H : [[Q → Q]] {
+    1. [[Q → Q]] by proof H.Id([[Q]]);
 }
 proof Instance in H : [[(P → Q) → (P → Q)]] {
     1. [[(P → Q) → (P → Q)]] by proof H.Id([[P → Q]]);

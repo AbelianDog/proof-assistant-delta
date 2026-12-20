@@ -61,4 +61,4 @@
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 214 项，含 textbook 七课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 219 项，含 textbook 七课及错误练习。Visual Studio 构建仍待验证。

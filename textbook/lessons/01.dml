@@ -6,7 +6,7 @@ system S using Prop {
     axiom Given: [[P]];
     axiom Link: [[P → Q]];
     rule MP(a:Fm,b:Fm) {
-        premise a → b;
+        premise Imp(a,b);
         premise a;
         conclude b;
     }

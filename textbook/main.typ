@@ -1,101 +1,188 @@
-#import "typst-template/template.typ": *
+﻿#import "typst-template/template.typ": *
 #import "typst-template/callout.typ": *
 #import "@preview/zh-format:0.1.0": *
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.6.0 · DML 教程与使用手册 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.6.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
-#set par(leading: 0.65em)
+#set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
   set text(size: 10pt)
   Code(s.trim(),label: label)
 }
-#let lesson(n) = code(read("lessons/"+n+".dml"), n+".dml")
+#let src(n) = read("lessons/"+n+".dml").trim().replace("\r","")
+#let lesson(n) = code(src(n),n+".dml")
+#let part(n,start,end) = code(src(n).split("\n").slice(start - 1,end).join("\n"), n+".dml · 第 "+str(start)+"–"+str(end)+" 行")
+#let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-给定 P 和 P → Q，怎样推出 Q？在纸上写三行就够了。在 Delta 中也写三行，但要先说明 P 和 Q 怎样写，哪两条是公理，以及允许使用什么规则。第一课会把整个文件写出来。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面六课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+
+你需要一个纯文本编辑器和 Delta 0.6.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #outline(title: [目录],depth: 1)
-== 开始前
-打开项目根目录。若已有 0.6 的可执行文件，直接运行下框第二行。否则先安装支持 C++17 的 g++。在 Windows PowerShell 中运行：
-#code("g++ -std=c++17 -O2 src/main.cpp -o delta.exe\n./delta.exe textbook/lessons/01.dml","编译一次，运行第一课")
-Linux 下将两行中的 delta.exe 都换成 delta。看到 `PASS S.Result = Q` 就可以开始。每课都是独立文件，单独运行。读到第三课时把命令里的 01 换成 03 即可。
-#Remark[练习时复制一份到项目根目录，命名为 `work.dml`，用 UTF-8 无 BOM 保存。每次改完运行 `./delta.exe work.dml`。左侧灰色行号不用抄，证明中带点的步骤号必须写。]
+== 第一次运行
+在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
+#code("g++ -std=c++17 -O2 src/main.cpp -o delta.exe\n./delta.exe textbook/lessons/01.dml","Windows · Linux 下把 delta.exe 换成 delta")
+#output("PASS S.Result = Q")
+每课单独运行，把文件名换成相应的编号即可。动手改代码时，先把课程文件复制到根目录，取名 `work.dml`。保存为 UTF-8 无 BOM，再运行 `./delta.exe work.dml`。书中灰色行号不用抄，证明里带点的步骤号要保留。
 
-#chapter[第一课　从两个公理推出 Q]
-#lesson("01")
-从最后四行读起。`Result` 是证明名，`S` 是所用系统，冒号后是目标 Q。第 1 步用 Link 得到 P → Q，第 2 步用 Given 得到 P，第 3 步用 MP 从前两步推出 Q。`from 1,2` 指向证明步骤，和文件行号无关。
+#chapter[第一课　写出从 P 和 P → Q 到 Q 的三步证明]
+== 先规定可以写什么
+#part("01",1,3)
+`language` 给语言起名。`Fm` 是我们给公式取的类别名。`::=` 后面列出三种写法，用竖线分隔。P 是公式，Q 也是公式。把两个公式用箭头连接，仍然得到公式。
 
-回看 MP。它有两个公式参数 a、b。第一条前提是 a → b，第二条是 a，结论是 b。把第一步的 P → Q 和第一条前提对齐，就得到 a = P、b = Q。第二步正好给出 P，所以第三步可以写 Q。Delta 会自己完成这个匹配。
+`as Imp` 给箭头取了一个便于程序处理的名字。同一条公式可以写成 `[[P → Q]]` 或 `[[Imp(P,Q)]]`。`right 20` 指定向右结合、优先级为 20，所以 P → Q → P 读作 P → (Q → P)。
+== 再规定哪些公式可以推出
+#part("01",4,13)
+`system S using Prop` 让系统 S 使用刚才的语言。`derive Fm` 规定结论必须是公式。两条 `axiom` 分别允许直接写下 P 和 P → Q。Given 和 Link 是我们给它们取的名字。
 
-再看开头。`Fm` 是我们给“公式”取的类别名。竖线分开三种写法。P 和 Q 各自就是公式，两个公式中间写箭头仍是公式。`derive Fm` 把这套系统的结论限制为公式。`[[...]]` 引用对象语言里的原文。
-#Exercise[把末行改成 `3. [[Q]] by MP from 2,1;`。先想想第一条前提需要什么形状，再运行。恢复顺序后，只把证明标题里的目标 Q 改成 P。两次报错相同吗？]
+`rule MP(a:Fm,b:Fm)` 中的 a 和 b 可以各填一条公式。`premise` 列出需要的前提，`conclude` 写出得到的结论。这里的 `Imp(a,b)` 用两个参数构造箭头公式。
+#align(center)[#table(columns: (auto,auto,auto),inset: 5pt,
+[规则位置],[写在规则里的式子],[填入 a = P、b = Q 后],
+[第一前提],[`Imp(a,b)`],[P → Q],
+[第二前提],[`a`],[P],
+[结论],[`b`],[Q])]
+到这里，Delta 已经知道有哪些写法和规则。还差一件事，告诉它这次证明用了哪几条规则。
 
-#chapter[第二课　区别脚本里的名字和公式里的符号]
-#lesson("02")
-`Name` 允许 x、y 以及 x0、y12 这样的名字。`In` 是属于号的内部写法，`All` 是量词的内部写法。第 6 行有两个 x 的位置需要区分。左侧的 x 是脚本给表达式起的名字。以后单写 x，取到的是 y。写 `[[x]]` 才取到公式里的 x。
-#code("@y\nIn(@x, @y)\nAll(@x, In(@x, @y))\nPASS Demo.Test = In(@y, @y)","四行输出")
-输出中的 @ 标出对象名。第 8 行把 p 放到量词下面。p 原来写的是 x ∈ y，所以现在得到 ∀x(x ∈ y)。这里直接插入，没有把量词改成别的名字。
+#chapter[第一课续　写证明、读输出、改错]
+把下面几行接在上一页的系统声明之后。文件 `01.dml` 已经包含这三段代码。
+#part("01",15,19)
+`proof Result in S` 把证明取名为 Result，并指定使用系统 S。冒号后面的 `[[Q]]` 是你打算证明的目标。双括号让 Delta 按 Prop 的语法读其中的公式。
 
-第 13 行的 x 是 Self 的形参，只在这条公理模式里生效。第 16 行回到了外面，两个 x 都取第 6 行保存的 y。核验时 Self 的参数也就取 y。
-#Exercise[把第 16 行改为 `1. [[x ∈ x]] by Self;`。这一行本身能否通过？如果想让整份证明通过，还要改哪里？]
++ 第 1 步引用公理 Link，得到 P → Q。
++ 第 2 步引用公理 Given，得到 P。
++ 第 3 步引用规则 MP。`from 1,2` 把第 1 步交给第一条前提，把第 2 步交给第二条前提。Delta 从这些式子里确定 a 和 b 的值。
 
-#chapter[第三课　把五步证明写一次，多次使用]
-这次要证明 a → a。先把 a 当作任意一条给定公式。读到第 3 步时，把整条公式最外层的箭头找出来。它的左边正是第 1 步，右边正是第 4 步。
+每一步都通过后，Delta 比较最后一行和标题里的目标。成功时打印证明的全名和结论。
+#output("PASS S.Result = Q")
+#Exercise[练习一　保留下面两行的顺序，只补第三行，使整份证明仍然推出 Q。]
+#code("1. [[P]] by Given;\n2. [[P → Q]] by Link;\n3. [[Q]] by MP from …;","替换原证明中的三行")
+== 如果程序报错
+假如写成 `from 1,2`，第一条前提收到的是 P。它没有箭头，无法和 Imp(a,b) 匹配，所以报 `premise mismatch MP`。错误信息里可能同时出现文件位置和证明行的位置。先找带有 MP 的那一行。
+
+如果前三步都写对，却把标题改成 `[[P]]`，会报 `final goal mismatch`。这次推导已经得到 Q，问题出在目标。
+
+#chapter[第二课　公式中的 x 和脚本中的 x]
+有时你想原样写下一个公式，有时想用已经保存的公式组成更长的式子。这两种写法在本课会得到同一结果。
+#part("02",1,13)
+`Name` 包括 x、y 及带数字后缀的名字。`In` 构造属于式，`All` 构造全称式。`binder` 允许把 `All(x,In(x,y))` 写成 `∀x, x ∈ y`。这里还没有引入任何集合论公理。
+
+`expr x : Name = [[y]];` 表示“把对象名 y 保存到脚本名字 x 中”。冒号后的 Name 是类别，Delta 在保存前会检查它。
+#output("@y\nIn(@x, @y)\nAll(@x, In(@x, @y))\nAll(@x, In(@x, @y))")
+输出中的 @ 标出对象名。对照后三行，p 保存了 x ∈ y，q 和 built 都是 ∀x(x ∈ y)。
+#Definition[什么时候写双括号？][
+要把整个公式写出来，用 `[[∀x, x ∈ y]]`。要复用脚本里保存的 p，用 `All([[x]], p)`。其中 `[[x]]` 指对象名 x，裸写的 p 取出它保存的公式。拼接时不会自动改名。
+]
+为什么这里不能写 `[[∀x, p]]`？双括号中的 p 也会当作对象语言的符号。当前文法只给出了 x、y 等名字，并没有把 p 声明成公式。脚本恰好保存过一个同名的 p，也不会改变这条文法。
+
+#chapter[第二课续　从具体公理到公理模式]
+接着读 `02.dml` 的末尾。我们在自己定义的 Demo 中约定，每个名字 t 都允许写出 t ∈ t。这是一条为演示匹配而自定的公理模式。
+#part("02",14,19)
+Self 中的 t 是局部参数。用 Self 时，两个位置必须填入同一个名字。`In(x,x)` 中的两个 x 则引用前面保存的表达式。因为脚本中的 x 保存的是 y，本行得到 y ∈ y。
+#output("PASS Demo.Test = In(@y, @y)")
+#Exercise[练习二　保留 Demo 不动，另写一份名为 Other 的证明，目标是 x ∈ x。你需要引用脚本变量 x 吗？]
+== 如果只改证明行
+将原来的 `In(x,x)` 改成 `[[x ∈ x]]`。Self 可以推出这条公式，但标题还要求 y ∈ y，因此最后的比较会失败。
+== 如果改成 x ∈ y
+即使把标题和证明行都改成 `[[x ∈ y]]`，Self 也不适用。第一个位置已经要求 t 取 x，第二个位置却要求 t 取 y。规则匹配要求两次取值完全相同。
+#Remark[0.6 的解析器在双括号外也接受部分对象记号。为避免混淆，本书把完整的数学写法放在双括号内，组合元变量时写明构造子。这里没有改动解释器。]
+
+#chapter[第三课　把证明写成可重复使用的模板]
+第一课里的系统把 P 当成公理。现在换一个系统 H，只用 K、S 和 MP，分别证明 Q → Q 和 (P → Q) → (P → Q)。
 #lesson("03")
-`axiom K` 给出一族可以直接使用的公理。`proof schema Id` 保存一份需要参数的证明。最后三行把 P → Q 当作一个整体传给 Id。Delta 把它代入五步证明，逐步核验，最后检查结果是否正好是标题所写的目标。
+先看最后两份证明。`H.Id([[Q]])` 把 Q 填到模板的 a 处。第二次把 P → Q 整体填进去。`by proof` 后面要写所属系统和模板名。
+#output("PASS H.Simple = Imp(Q, Q)\nPASS H.Instance = Imp(Imp(P, Q), Imp(P, Q))")
 
-只保存模板，不会得到一条对所有参数都核验过的定理。要试另一个实例，把最后三行换成下面的写法。
-#code("proof Test in H : [[Q → Q]] {\n    1. [[Q → Q]] by proof H.Id([[Q]]);\n}","第二个实例")
+#chapter[第三课续　把五步证明拆开看]
+读长公式时，先找最外层的箭头。为了看清第 3 步，暂时把前两行分别叫作 X 和 Y，把目标叫作 Z。这三个字母只在本页解释中使用。
+#align(center)[#table(columns: (auto,1fr,auto),inset: 7pt,
+[简称],[公式],[来自],
+[X],[a → ((a → a) → a)],[第 1 步],
+[Y],[a → (a → a)],[第 2 步],
+[Z],[a → a],[目标])]
+== 前两步怎么想到的？
+把 K 读作“u → (v → u)”。第 1 步取 u 为 a，v 为 a → a。第 2 步仍取 u 为 a，v 改成 a。两次都直接使用公理模式，无须引用前面的行。
+== 第 3 步为什么可以用 S？
+S 的三个参数依次填入 a、a → a、a，得到 X → (Y → Z)。这里可以拿纸把每个位置展开，与源码第 3 步逐项核对。
+#align(center)[#table(columns: (auto,1fr,1fr),inset: 7pt,
+[步骤],[需要的前提],[得到],
+[4],[第 3 步 X → (Y → Z)，第 1 步 X],[Y → Z],
+[5],[第 4 步 Y → Z，第 2 步 Y],[Z])]
+所以第 4 步用 `from 3,1`，第 5 步用 `from 4,2`。如果忘记前提顺序，回到 MP 的声明，看哪一个位置需要箭头公式。
+#Remark[`proof schema` 保存一份带参数的模板。Delta 在调用时展开并核验具体实例。所以这里有两条 PASS。仅仅保存 Id 还没有证明它的每个实例都能通过。]
 
-#chapter[第四课　只让满足条件的实例通过]
-这一课的系统只接受偶数个 Dot。End 表示零个，Dot(End) 表示一个。先看规则 Accept，结论 w 能否使用取决于 `even(w)`。
+#chapter[第四课　给规则加一个条件]
+现在换一种语言。End 表示空串，Dot 给它包上一层。我们规定只有 Dot 的个数为偶数时，规则 Accept 才能直接推出这个串。
 #lesson("04")
-`condition` 在系统中声明条件，`implement` 给出检查方法。`match` 从上往下尝试。零个返回 true，一个返回 false，至少两个就用私有的 tail 去掉两层，再检查剩余部分。因此当前输入经过一次递归就到 End。
+`condition` 声明需要检查什么，`where` 指定在哪条规则里检查，`implement` 写出检查方法。这里没有 premise，所以使用 Accept 无须给前提行号。
+#output("PASS Pairs.Two = Dot(Dot(End))")
+`match` 从上往下试。空串返回 true，单个点返回 false。输入两个点时，`Dot(rest)` 取到的 rest 是 Dot(End)。私有辅助计算 tail 再去掉一个点，剩下 End，递归调用 even 得到 true。
+#Remark[把证明中两处 `Dot(Dot(End))` 都改成 `Dot(End)`，会得到 `condition rejected`。单点是合式的 Word，但这条规则不接受它。]
 
-去掉 `derive` 时，本语言的任何类别都可以出现在结论处。这里直接推出一个 Word。若只需要无条件起点，可写 `axiom Start: [[End]];`。只要有 where，就必须写 rule。
-#Exercise[把证明最后两处 Dot(Dot(End)) 都改成 Dot(End)，观察条件失败。只改标题则会得到另一种错误。]
-
-#chapter[第五课　引用另一个系统中已经证明的结果]
+#chapter[第五课　引用已有证明]
+已经在 Base 证明了 P。现在想在 More 中使用这个结果，再多走一步得到 Q。
 #lesson("05")
-Base 允许直接得到 P。More 保留 Base 的规则，又加了一条从 P 得到 Q 的规则。第 15 行写 `by proof Base.First`，明确指向 Base 里已经核验的 First。若只写 `by First`，Delta 会去找名为 First 的规则。
+#output("PASS Base.First = P\nPASS More.Second = Q")
+`extends` 让 More 保留 Base 的规则。`by proof Base.First` 指定了证明的出处。Delta 会把这份证明的每一步放到 More 中重新检查。当前版本只允许这样引用本系统或直接父系统的证明。
+== 三种容易混淆的引用
+- `by Start` 直接使用公理。More 继承了它。
+- `by proof Base.First` 使用一份已核验的证明。如果写 `by First`，Delta 会去找名为 First 的规则。
+- `by Next from 1` 把本证明的第 1 步交给 Next。Next 后面的空括号表示没有形参。它仍要求一条前提。
+#Exercise[练习三　给 More 增加一条规则，允许从 Q 推出 P。再写一份新证明，先引用 More.Second，最后用新规则得到 P。]
 
-Delta 取出 First 的记录，把其中每一步的系统名改成 More，按 More 的规则重新核验，再与这一行的 P 比较。原记录保持不变。这个过程也适用于含许多步骤的证明。
-
-`Next()` 没有参数，但有一个前提。因此仍须写 `from 1`。第一课的 MP 则有两个参数和两个前提。参数填什么与引用哪几行是两个问题。
-#Remark[当前允许引用本系统和直接父系统的证明。两个系统即便碰巧有相同的规则，也不能凭这个理由互相引用。跨多级祖先的自动引用暂未开放。]
-
-#chapter[第六课　加一个谓词，旧公理能用吗？]
+#chapter[第六课　给语言增加一个谓词]
+上一课增加了推导规则。这次给语言本身增加一种公式 P(x)，再比较同一条公理模式的两种用法。
 #lesson("06")
-`scoped` 让类别带上语言名。`Pure.Fm` 和 `Plus.Fm` 可以同时存在。`Plus extends Pure` 在新语言中重建原文法，再加一元谓词 P。这个动作没有给原语言增加 P。
+`scoped` 让类别名带上语言前缀。Plus 继承 Pure 的写法，`Fm += P(Term)` 再允许一种原子式。B 引入 Id 两次，分别叫作 Old 和 Wide。
+#output("PASS B.Narrow = Plus.Imp(Plus.Eq(@Plus.x, @Plus.x),\n                         Plus.Eq(@Plus.x, @Plus.x))\nPASS B.Broad = Plus.Imp(Plus.P(@Plus.x), Plus.P(@Plus.x))")
+上面第一条输出为排版折行。Old 要求实参在原文法里也能写出，Eq(x,x) 符合要求。Wide 用 `reinstantiate` 把参数范围扩大到 Plus.Fm，所以 P(x) 也可以。
+#Remark[把最后的 `by Wide` 改成 `by Old`。错误信息会提到 Pure.P，因为检查原参数范围时，Delta 回到 Pure 的文法里找这个符号。]
 
-系统 B 两次引入同一条公理。Old 要求实参换回 Pure 的名字后仍符合原文法。Wide 使用扩张后的文法。Eq(x,x) 两边都有，P(x) 只有 Plus 能写。
-#Exercise[把最后一行的 Wide 换成 Old。失败信息里为什么出现 Pure.P？再把最后一份证明里的 g 全换成 f 试试。]
-
-#chapter[第七课　把证明编码成一个数词]
-S 只有两条无参数公理。我们约定用 Zero 编码第一条，用 Next(Zero) 编码第二条。另一个程序把数词放进公式 Is(x, …) 中。
+#chapter[第七课　给一份证明编号]
+源系统 S 只有两条公理。我们用 Zero 代表使用 First 的证明，用 Next(Zero) 代表使用 Second 的证明。看看同一个输入怎样得到两种输出。
 #lesson("07")
-`lastRule(d)` 读取最后一步的规则名。在这个系统里，每份推导恰好只有一步。若有多步推导，仅看末步通常无法区分两份记录。这里得到 Zero 和 Is(\@x, Zero)。目标系统 T 连一条公理都没有，我们仍然能构造它的语言中的公式。
-#Exercise[在源证明的标题和正文里把 A 改成 B，把 First 改成 Second。两次打印各会得到什么？]
+#output("PASS S.Example = A\nZero\nIs(@x, Zero)")
+`map number` 接受一份证明，读取它最后使用的规则名，返回数词。`map formula` 把数词放进 Is 的第二个位置。这里 `@x` 是翻译程序中指定固定对象名的写法。
 
-#chapter[速查　写法、报错和练习答案]
+本例每份推导都只有一步，末步足以区分两份记录。一般的多步证明可能有相同的末步。目标系统 T 没有规则，打印出的公式只说明构造成功。
 
+#chapter[练习答案　把修改放回原文件运行]
+== 一　交换公理的使用顺序
+保留第一课的 language 和 system，替换整个 proof。MP 的第一条前提需要 P → Q，它现在位于第 2 步。
+#code("proof Result in S : [[Q]] {\n    1. [[P]] by Given;\n    2. [[P → Q]] by Link;\n    3. [[Q]] by MP from 2,1;\n}","替换 01.dml 的证明")
+#output("PASS S.Result = Q")
+== 二　引用对象名 x
+两处都直接写目标公式。这里没有调用脚本里的 x。
+#code("proof Other in Demo : [[x ∈ x]] {\n    1. [[x ∈ x]] by Self;\n}","追加到 02.dml 末尾")
+#output("PASS Demo.Other = In(@x, @x)")
+== 三　加一条规则，并引用 More.Second
+第一段要放在 More 的右花括号之前。第二段追加到已有证明之后，保证引用时 Second 已经通过核验。
+#code("rule Back() {\n    premise [[Q]];\n    conclude [[P]];\n}","加入 05.dml 的 More 系统")
+#code("proof Return in More : [[P]] {\n    1. [[Q]] by proof More.Second;\n    2. [[P]] by Back from 1;\n}","追加到 05.dml 末尾")
+#output("PASS More.Return = P")
+
+#chapter[使用手册　从报错找到要改的位置]
 #set text(size: 11pt)
+== 常用写法
 #table(columns: (auto,1fr),inset: 6pt,stroke: .4pt + luma(175),
-[写法],[用途],
-[`expr p : Fm = [[P]];`],[保存并检查表达式。后面用 p，公式中的字面符号写在双括号内。],
-[`axiom A: ...;`],[无前提、无条件。名字后可写形参表。],
-[`rule R(x:T) { ... }`],[依次写 premise、where 和唯一的 conclude。前两种可省略或重复。],
-[`by R from 1,2`],[按声明顺序引用本证明前面的行。没有前提时省略 from。],
-[`by R with x := [[P]]`],[若参数只在条件中出现，无法从公式推断，就显式填写。with 放在 from 后面。],
-[`by proof S.Name`],[引用已核验证明。若为模板，在名字后写实参表。],
-[`print S.Name;`],[输出具体证明的结论。],
-)
-== 我该检查哪一行？
-- `premise mismatch`　比较所引用行和规则前提，尤其检查顺序和多次出现的同一个参数。
-- `conclusion mismatch`　当前行写的结果无法匹配这条规则的结论。
-- `final goal mismatch`　检查证明最后一行与标题是否一致。
-- `condition rejected`　条件返回了假。`Incomplete` 只说明资源不足，不能推断条件的真假。
-
-== 练习答案
-第一课交换顺序会让 MP 的第一条前提遇到 P。只改标题时，三步仍然成立，最后的 Q 与目标 P 不同。第二课新写的行可以用 Self 推出，还要把目标改成 x ∈ x。第四课只改标题会导致最后的目标不符。第六课检查 Old 时，解释器尝试在 Pure 中查 P。换成 f 就可以通过。第七课输出 Next(Zero) 和 Is(\@x, Next(Zero))。
+[写法],[作用],
+[`expr p : Fm = [[P]];`],[保存表达式并检查类别，后面用 p 引用它。],
+[`derive Fm;`],[限定结论类别。省略时允许本语言任何合式表达式作结论。],
+[`axiom Given: [[P]];`],[给出无条件起点。可声明形参，不能加前提或侧条件。],
+[`rule R(a:Fm)`],[后接花括号。依次写 premise、where 和唯一的 conclude。前两种可省略或重复。],
+[`by R from 1,2`],[按前提顺序引用较早的证明行。],
+[`by R with x := [[P]]`],[参数无法从目标和前提推得时，显式填写。with 放在 from 后面。],
+[`by proof H.Id([[Q]])`],[将 Q 代入 H 中的证明模板 Id。普通证明省略参数表。],
+[`print S.Result;`],[打印具体证明的结论。])
+== 按检查顺序排错
+#table(columns: (auto,1fr),inset: 6pt,stroke: .4pt + luma(175),
+[消息片段],[先检查什么],
+[`unknown object`],[双括号中是否写了脚本名字？对象语言是否声明了它？],
+[`expected earlier line`],[引用的步骤号必须小于当前步骤号。],
+[`conclusion mismatch`],[规则的结论能否匹配当前行写的公式？],
+[`premise mismatch`],[前提顺序和重复参数的取值是否一致？],
+[`condition rejected`],[检查 where 的实参以及条件返回值。],
+[`final goal mismatch`],[比较最后一行和证明标题，尤其注意括号。],
+[`Incomplete`],[这次运行资源不足。不能据此判定公式不可推导。])
+命令行退出码 0 表示脚本完成，1 表示出错，2 表示资源不足。读旧版 0.5 文件时，把 `--legacy` 放在第一个参数位置。详细语法见项目根目录的 DML.md。

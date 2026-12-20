@@ -15,7 +15,7 @@ implement Pairs.even {
     match w {
         End => true,
         Dot(End) => false,
-        Dot(Dot(t)) => even(tail(tail(w)))
+        Dot(rest) => even(tail(rest))
     }
 }
 proof Two in Pairs : [[Dot(Dot(End))]] {

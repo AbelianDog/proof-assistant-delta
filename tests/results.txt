@@ -183,6 +183,8 @@ ok derive restricts rules
 ok derive permits other premises
 ok expr category
 ok literal does not read expr
+ok 0.6 operator parsing compatibility
+ok same formula by construction and quotation
 ok schema argument type
 ok schema checked on use
 ok schema needs argument
@@ -212,4 +214,7 @@ ok 0.6 IPC proof
 ok IPC still excludes classical
 ok IPC disjunction introduction direction
 ok schema condition checked on instance
-214 tests passed
+ok tutorial solution 1
+ok tutorial solution 2
+ok tutorial solution 3
+219 tests passed

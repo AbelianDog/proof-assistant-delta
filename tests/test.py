@@ -345,7 +345,9 @@ run('derive restricts axiom',names+'system R using Sets { derive Fm; axiom X: [[
 run('derive restricts rules',names+'system R using Sets { derive Fm; rule X(t:Name){ conclude t; } }',1,'outside derive')
 run('derive permits other premises',names+'system R using Sets { derive Fm; rule X(t:Name){ premise t; conclude t ∈ t; } }')
 mutation('expr category',names,'p : Fm','p : Name','expected Name')
-mutation('literal does not read expr',names,'∀[[x]], p','∀[[x]], [[p]]','unknown object')
+mutation('literal does not read expr',names,'[[∀x, x ∈ y]]','[[∀x, p]]','unknown object')
+run('0.6 operator parsing compatibility',names.replace('All([[x]], p)','∀[[x]], p'),0,'All(@x, In(@x, @y))\nAll(@x, In(@x, @y))')
+run('same formula by construction and quotation',names,0,'All(@x, In(@x, @y))\nAll(@x, In(@x, @y))')
 mutation('schema argument type',names,'proof Test','proof schema Id(t:Name) in Demo : t ∈ t { 1. t ∈ t by Self; } proof Bad in Demo : p { 1. p by proof Demo.Id(p); } proof Test','expected Name')
 mutation('schema checked on use',hilbert,'from 3,1','from 1,3','premise mismatch')
 mutation('schema needs argument',hilbert,'H.Id([[P → Q]])','H.Id','proof arity')
@@ -355,7 +357,7 @@ run('no automatic grandparent',inherit+'system Third extends More {} proof T in 
 mutation('proof citation result',inherit,'[[P]] by proof','[[Q]] by proof','line goal mismatch')
 mutation('condition rejects odd',even,'Dot(Dot(End))]] by','Dot(End)]] by','condition rejected')
 run('no private access',even+'print Pairs.even.tail();',1,'expected expression')
-mutation('unlinked helper',even,'tail(tail(w))','foreign(w)','invalid condition expression')
+mutation('unlinked helper',even,'tail(rest)','foreign(w)','invalid condition expression')
 mutation('no undeclared condition',even,'where even','where other','undeclared condition')
 mutation('condition implementation once',even,'proof Two','implement Pairs.even { true } proof Two','implemented condition')
 run('missing implementation',even.split('implement')[0]+'proof T in Pairs : [[End]] { 1. [[End]] by Accept; }',1,'missing condition implementation')
@@ -395,4 +397,13 @@ proof schema Choose(v:T) in S : [[B]] { 1. [[B]] by Pick with x := v; }
 proof Good in S : [[B]] { 1. [[B]] by proof S.Choose([[A]]); }
 proof Bad in S : [[B]] { 1. [[B]] by proof S.Choose([[B]]); }
 ''',1,'condition rejected')
+run('tutorial solution 1',first.replace('[[P → Q]] by Link;\n    2. [[P]] by Given;',
+    '[[P]] by Given;\n    2. [[P → Q]] by Link;').replace('from 1,2','from 2,1'),0,'PASS S.Result = Q')
+run('tutorial solution 2',names+'\nproof Other in Demo : [[x ∈ x]] { 1. [[x ∈ x]] by Self; }',0,'PASS Demo.Other = In(@x, @x)')
+run('tutorial solution 3',inherit.replace('system More extends Base {',
+    'system More extends Base { rule Back() { premise [[Q]]; conclude [[P]]; }')+'''
+proof Return in More : [[P]] {
+    1. [[Q]] by proof More.Second;
+    2. [[P]] by Back from 1;
+}''',0,'PASS More.Return = P')
 print(count,'tests passed')

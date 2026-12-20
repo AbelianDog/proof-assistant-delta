@@ -17,8 +17,10 @@ language Sets scoped {
 }
 expr x : Sets.Name = [[y]];
 expr p : Sets.Fm = [[x ∈ y]];
-expr q : Sets.Fm = ∀[[x]], p;
+expr q : Sets.Fm = [[∀x, x ∈ y]];
+expr built : Sets.Fm = All([[x]], p);
 print q;
+print built;
 ```
 
 - `identifier(a,b)` 枚举精确名字，`indexed(x,y)` 还允许数字后缀。类别用 `|` 组合，用 `+=` 追加生成式。已声明类别作为分支表示包含，例如 Name 可以直接作为 Term。构造子大写起首。递归可引用当前类别，禁止类别包含环。

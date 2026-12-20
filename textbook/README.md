@@ -2,6 +2,8 @@
 
 [阅读 PDF](Delta.pdf) · [Typst 源稿](main.typ) · [语言手册](../DML.md)
 
+第一次写证明先读第 2–3 页。第 4–5 页对照整式引用和构造子拼接，第 6–7 页逐步推演证明模板。三道练习的答案在第 12 页，语法和报错速查在第 13 页。
+
 每一课都是完整文件。请在项目根目录单独运行，每次只传一课。Windows 用 `./delta.exe textbook/lessons/01.dml`，Linux 用 `./delta textbook/lessons/01.dml`。
 
 | 文件 | 练习 |
