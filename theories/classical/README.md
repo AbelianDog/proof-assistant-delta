@@ -8,7 +8,33 @@
 ./delta --fuel=50000000 theories/classical/hilbert.dml theories/classical/first_order.dml theories/classical/quantifiers.dml theories/classical/hypotheses.dml theories/classical/metatheorems.dml theories/classical/translation.dml theories/classical/instance.dml
 ```
 
-应依次看到 Pure.Soundness、Pure.Completeness、Pure.Equivalence、CPL.Identity 和 Pure.Instance 通过。输出会展开缩写，阅读时可直接看 [条件与结论](hypotheses.dml) 和 [逐行推导](metatheorems.dml)。
+除了各引理，还应看到 Pure.Soundness、Pure.Completeness、Pure.Equivalence、CPL.Identity 和 Pure.Instance 通过。输出会展开缩写，阅读时可直接看 [条件与结论](hypotheses.dml) 和 [逐行推导](metatheorems.dml)。
+
+## 先读哪几段证明
+
+先从文件末尾的 Equivalence 往前读。九行中只引用了两个定理。分别找到它们的标题，再按需要展开下表中的引理。每个 proof 独立编号。
+
+| 主证明 | 引用的结论 | 在这里做了什么 |
+|---|---|---|
+| Soundness（21 步） | TruthClosed | 第 6 行引用任意赋值的真式类封闭性。第 8 行才将它代入最小性，第 19 行推广赋值 |
+| Completeness（18 步） | GroundComplete、CombineBranches | 第 9、10 行给出归纳基础和归纳步。第 11 行取 Sufficient 为归纳对象，第 13 行得出所有式子都是成员 |
+| GroundComplete | DecideGround、Soundness | 在无字母公式的两个决定结果中，排除恒真式的否定可证 |
+| DecideGround | DecideFalse、DecideArrow | 对无字母公式做结构归纳 |
+| TruthClosed | 前六个引理 | 只用 $sem，逐一验证五类公理和 MP。$least 不参与这部分推理 |
+
+Valid(x) 展开为对赋值的全称量化。TrueAt(v,x) 表示 x 属于 v 的真式类，需用 $truthSet 才能与 E(v,x) 互推。Dec、Suf 也只是成员关系的缩写，不能仅靠缩写展开得到成员性质。
+
+## 单独核验一次推导的翻译
+
+[replay.dml](replay.dml) 不加载一般定理。可在仓库根目录独立运行。
+
+```sh
+./delta --fuel=1000000 theories/classical/hilbert.dml theories/classical/first_order.dml theories/classical/quantifiers.dml theories/classical/hypotheses.dml theories/classical/translation.dml theories/classical/replay.dml
+```
+
+令 T 为 F → F。源证明从 T 和 T → (p₁ → T) 分离出 p₁ → T。Quote.proved 依次把三份证明的结论译为三个断言。目标证明 Replay 的第 3、7 行从公理封闭推出前两个断言，第 11 行实例化 MP 封闭条件，最后两次 Apply 得到第三个断言。最终前件只有 $dClosed。把第三份输入换成同样合法的 CPL.Base，源证明仍通过，但第 11 行不再是合法实例。
+
+这里手工写出了目标推导。要把这种方法用于 Identity 的 Split 步，还差一条对应关系。例如把 p₀ → p₀ 中的字母换成真后，译文为 Arr(N(FalseCode),N(FalseCode))。而 $dBranch 中相应项是 Hi(Arr(Letter(Zero),Letter(Zero)),Zero)。两棵树不同，当前一阶签名没有等号，也没有让 Hi 自动执行的规则。赋值替换律仅谈 E，无法直接替换 D 内的项。一般的证明翻译仍须解决这个问题。
 
 ## 从一个命题到两个一阶公式
 

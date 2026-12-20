@@ -487,7 +487,17 @@ proof Specialize in Pure : $equivalence ⇒ Iff($provable,$valid) {
 run('specialize at translated term',specialize)
 mutation('alter translated satisfaction',specialize,'All(v,E(v,Quote.formula($p)))',
          'All(v,E(v,FalseCode))','condition rejected')
+replay=bridge+classical('hypotheses')+classical('replay')
+run('replay Hilbert MP from closure alone',replay,0,'PASS Pure.Replay',fuel=1000000)
+run('replay rejects a different checked conclusion',
+    replay.replace('Quote.proved(CPL.Result)','Quote.proved(CPL.Base)'),
+    1,'condition rejected',fuel=1000000)
+run('replay rejects exchanged MP inputs',replay.replace('from 12,3','from 12,7'),
+    1,'premise mismatch',fuel=1000000)
+meta=classical('metatheorems')
+run('truth closure without minimality',pure+classical('hypotheses')+
+    meta.split('proof Soundness in')[0],0,'PASS Pure.TruthClosed',fuel=50000000,timeout=120)
 run('conditional Hilbert soundness completeness and instance',
-    bridge+classical('hypotheses')+classical('metatheorems')+instance,
+    bridge+classical('hypotheses')+meta+instance,
     0,'PASS Pure.Instance',fuel=50000000,timeout=120)
 print(count,'tests passed')

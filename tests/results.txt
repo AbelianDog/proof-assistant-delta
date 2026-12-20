@@ -258,5 +258,9 @@ ok no generalization over free assumption
 ok no capture in instantiation
 ok specialize at translated term
 ok alter translated satisfaction
+ok replay Hilbert MP from closure alone
+ok replay rejects a different checked conclusion
+ok replay rejects exchanged MP inputs
+ok truth closure without minimality
 ok conditional Hilbert soundness completeness and instance
-261 tests passed
+265 tests passed

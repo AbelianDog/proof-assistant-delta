@@ -93,6 +93,8 @@ print $image;
 
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 
+在 [Replay](theories/classical/replay.dml) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
+
 ## 兼容模式
 
 0.6 双括号文件用 `delta --v06 文件...`。迁移时只在元变量前加 $，然后移除引用括号。若原来是整个公式的实参，按优先级补圆括号。

@@ -1,0 +1,43 @@
+// 只用公理封闭与 MP 封闭。这里不加载可靠性或完全性证明。
+expr $letter : Prop = Atom(Succ(Z));
+expr $top : Prop = F → F;
+expr $goal : Prop = $letter → $top;
+proof Base in CPL : $top {
+    1. $top by Truth;
+}
+proof Link in CPL : $top → $goal {
+    1. $top → $goal by Consequent;
+}
+proof Result in CPL : $goal {
+    1. $top → $goal by proof CPL.Link;
+    2. $top by proof CPL.Base;
+    3. $goal by MP from 1,2;
+}
+
+// 每个译文都只是一个待证断言。前两项由公理封闭给出，最后一项由 MP 得到。
+expr $letterCode : Term = translate Quote.formula($letter);
+expr $topCode : Term = translate Quote.formula($top);
+expr $goalCode : Term = translate Quote.formula($goal);
+expr $baseClaim : Formula = translate Quote.proved(CPL.Base);
+expr $linkClaim : Formula = translate Quote.proved(CPL.Link);
+expr $resultClaim : Formula = translate Quote.proved(CPL.Result);
+
+proof Replay in Pure : $dClosed ⇒ $resultClaim {
+    1. $dClosed ⇒ $dClosed by Id;
+    2. $dClosed ⇒ ($dBase ∧ ($dCons ∧ $dVac)) by Left from 1;
+    3. $dClosed ⇒ $baseClaim by Left from 2;
+
+    4. $dClosed ⇒ ($dCons ∧ $dVac) by Right from 2;
+    5. $dClosed ⇒ $dCons by Left from 4;
+    6. $dClosed ⇒ (∀b, D(Conseq($letterCode,b))) by Inst from 5 with $t := $letterCode;
+    7. $dClosed ⇒ $linkClaim by Inst from 6 with $t := $topCode;
+
+    8. $dClosed ⇒ (($dRef ∧ $dBranch) ∧ $dMP) by Right from 1;
+    9. $dClosed ⇒ $dMP by Right from 8;
+    10. $dClosed ⇒ (∀z, D(Arr($topCode,z)) ⇒ (D($topCode) ⇒ D(z)))
+        by Inst from 9 with $t := $topCode;
+    11. $dClosed ⇒ ($linkClaim ⇒ ($baseClaim ⇒ $resultClaim))
+        by Inst from 10 with $t := $goalCode;
+    12. $dClosed ⇒ ($baseClaim ⇒ $resultClaim) by Apply from 11,7;
+    13. $dClosed ⇒ $resultClaim by Apply from 12,3;
+}
