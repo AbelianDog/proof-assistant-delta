@@ -1,7 +1,17 @@
-system More extends Pairs {
-    rule Single() { conclude Even(Dot(End)); }
+language L { Fm ::= P | Q; }
+system Base using L {
+    axiom Start: [[P]];
 }
-let old = lift(Pairs, More, p);
-assert check(More, old, Even(two));
-let extra = Step(More, Single, Args, From);
-assert check(More, extra, Even(one));
+proof First in Base : [[P]] {
+    1. [[P]] by Start;
+}
+system More extends Base {
+    rule Next() {
+        premise [[P]];
+        conclude [[Q]];
+    }
+}
+proof Second in More : [[Q]] {
+    1. [[P]] by proof Base.First;
+    2. [[Q]] by Next from 1;
+}

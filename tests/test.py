@@ -7,12 +7,13 @@ tt=source('examples/tt.dml')
 h=source('std/hoare.dml')
 fold=source('examples/fold.dml')
 count=0
+mode=['--legacy']
 def run(title,src,status=0,contains='',fuel=100000):
     global count
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/'test.dml'
         p.write_text(src)
-        r=subprocess.run([exe,'--fuel='+str(fuel),p],capture_output=True,text=True,timeout=5)
+        r=subprocess.run([exe,*mode,'--fuel='+str(fuel),p],capture_output=True,text=True,timeout=5)
         if r.returncode!=status or contains not in r.stdout+r.stderr:
             raise RuntimeError(title+'\n'+r.stdout+r.stderr)
         print('ok',title)
@@ -136,7 +137,7 @@ for label in ('Ext','EmptySet','Pair','Union','Power','Infinity','Foundation','C
     with tempfile.TemporaryDirectory() as tmp:
         f=Path(tmp)/'closed.dml'
         f.write_text(sets+f'print infer(ZFCI,Step(ZFCI,{label},Args,From));')
-        output=subprocess.check_output([exe,f],text=True,timeout=5)
+        output=subprocess.check_output([exe,*mode,f],text=True,timeout=5)
     stream=iter(re.findall(r'@?[a-zA-Z0-9_]+',output))
     def walk(bound):
         head=next(stream)
@@ -191,7 +192,7 @@ def quoted_system(path):
     with tempfile.TemporaryDirectory() as d:
         f=Path(d)/'quote.dml'
         f.write_text('print system_code(ZFCI);')
-        return subprocess.check_output([exe,root/'theories/sets.dml',root/'theories/fol.dml',root/path,f],timeout=5)
+        return subprocess.check_output([exe,*mode,root/'theories/sets.dml',root/'theories/fol.dml',root/path,f],timeout=5)
 if quoted_system('theories/zf.dml')!=quoted_system('tests/legacy/zf03.dml'):
     raise RuntimeError('ZFCI expansion changed')
 count+=1
@@ -300,7 +301,7 @@ system T using M {
 assert check(T,Step(T,Wide,Args(M.Two),From),K(M.Two));
 print infer(T,Step(T,Narrow,Args(M.Two),From));
 ''',1,'outside original sort L.A')
-lessons=[source(f'textbook/lessons/{i:02}.dml') for i in range(1,8)]
+lessons=[source(f'tests/legacy/lessons/{i:02}.dml') for i in range(1,8)]
 course='\n'.join(lessons)
 run('textbook complete course',course,0,'All(@x0, Imp(In(@x0, @z), In(@x0, @y)))')
 run('textbook wrong premise',course.replace('Args(two), From(p)','Args(two), From(z)'),1,'premise mismatch')
@@ -308,14 +309,90 @@ run('textbook wrong goal',course.replace('q, Even(Dot(Dot(two)))','q, Even(two)'
 run('textbook false condition',course.replace('Test, Args(two)','Test, Args(one)'),1,'condition rejected')
 run('textbook wrong image',course.replace('Test, Args(w)','Test, Args(End)'),1,'goal mismatch')
 run('textbook shadowed name',course.replace('print Sub(@z,y)','print Sub(z,y)'),1,'unknown constructor or parameter Step')
-manual=source('textbook/lessons/manual.dml')
+manual=source('tests/legacy/lessons/manual.dml')
 run('two judgment heads',manual)
 run('ordered evidence',manual.replace('From(a,b)','From(b,a)'),1,'premise mismatch')
 core='\n'.join(lessons[i] for i in (0,1,2,4))
-inspect=source('textbook/lessons/inspect.dml')
-migrate=source('textbook/lessons/migrate.dml')
+inspect=source('tests/legacy/lessons/inspect.dml')
+migrate=source('tests/legacy/lessons/migrate.dml')
 run('manual without functions',core+inspect+migrate,0,'Step(More, AddTwo, Args(End), From(Step(More, Zero, Args, From)))')
 run('candidate is unchecked',core+inspect+'\nprint infer(Pairs,bad);',1,'premise mismatch')
 run('lift must retag leaf',core+'\nprint infer(More,Step(More,AddTwo,Args(End),From(z)));',1,'bad system')
 run('lift cannot run backwards',core+'\nprint lift(More,Pairs,old);',1,'not an extension')
+# Default 0.6 syntax. The preceding 162 compatibility checks use --legacy.
+mode=[]
+first,names,hilbert,even,inherit,extension,encode=[
+    source(f'textbook/lessons/{i:02}.dml') for i in range(1,8)]
+for i,(src,result) in enumerate(zip([first,names,hilbert,even,inherit,extension,encode],
+        ['PASS S.Result = Q','All(@x, In(@x, @y))','PASS H.Instance','PASS Pairs.Two',
+         'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
+    run(f'0.6 lesson {i}',src,0,result)
+def mutation(title,src,old,new,error):
+    assert old in src
+    run(title,src.replace(old,new,1),1,error)
+mutation('ordered MP',first,'from 1,2','from 2,1','premise mismatch')
+mutation('no forward line',first,'from 1,2','from 1,3','earlier line')
+mutation('proof target',first,'in S : [[Q]]','in S : [[P]]','final goal mismatch')
+mutation('wrong conclusion',first,'[[Q]] by MP','[[P]] by MP','premise mismatch')
+mutation('no missing line',first,'2. [[P]]','4. [[P]]','consecutive')
+mutation('axiom excludes where',first,'Given:','Given where ok();','expected :')
+mutation('axiom excludes premise',first,'Given:','Given { premise [[P]]; }','expected :')
+mutation('judgment removed',first,'axiom Given','judgment Th(Fm); axiom Given','judgment removed')
+run('no top level function','fn f()->Bool { true }',1,'top-level fn removed')
+run('no meta step','print Step(S,R,Args,From);',1,'expected expression')
+run('derive optional',names+'system Free using Sets { axiom X: [[x]]; } proof V in Free : [[x]] { 1. [[x]] by X; }')
+run('derive restricts axiom',names+'system R using Sets { derive Fm; axiom X: [[x]]; }',1,'outside derive')
+run('derive restricts rules',names+'system R using Sets { derive Fm; rule X(t:Name){ conclude t; } }',1,'outside derive')
+run('derive permits other premises',names+'system R using Sets { derive Fm; rule X(t:Name){ premise t; conclude t ∈ t; } }')
+mutation('expr category',names,'p : Fm','p : Name','expected Name')
+mutation('literal does not read expr',names,'∀[[x]], p','∀[[x]], [[p]]','unknown object')
+mutation('schema argument type',names,'proof Test','proof schema Id(t:Name) in Demo : t ∈ t { 1. t ∈ t by Self; } proof Bad in Demo : p { 1. p by proof Demo.Id(p); } proof Test','expected Name')
+mutation('schema checked on use',hilbert,'from 3,1','from 1,3','premise mismatch')
+mutation('schema needs argument',hilbert,'H.Id([[P → Q]])','H.Id','proof arity')
+mutation('proof name qualified',inherit,'Base.First','First','unknown qualified proof')
+mutation('unrelated proof',inherit,'More extends Base','More using L','not a direct parent')
+run('no automatic grandparent',inherit+'system Third extends More {} proof T in Third : [[P]] { 1. [[P]] by proof Base.First; }',1,'not a direct parent')
+mutation('proof citation result',inherit,'[[P]] by proof','[[Q]] by proof','line goal mismatch')
+mutation('condition rejects odd',even,'Dot(Dot(End))]] by','Dot(End)]] by','condition rejected')
+run('no private access',even+'print Pairs.even.tail();',1,'expected expression')
+mutation('unlinked helper',even,'tail(tail(w))','foreign(w)','invalid condition expression')
+mutation('no undeclared condition',even,'where even','where other','undeclared condition')
+mutation('condition implementation once',even,'proof Two','implement Pairs.even { true } proof Two','implemented condition')
+run('missing implementation',even.split('implement')[0]+'proof T in Pairs : [[End]] { 1. [[End]] by Accept; }',1,'missing condition implementation')
+run('recursive condition incomplete',even.split('implement')[0]+'''
+implement Pairs.even { even(w) }
+proof T in Pairs : [[End]] { 1. [[End]] by Accept; }''',2,'Incomplete',80)
+explicit='''
+language L { T ::= A | B; }
+system S using L {
+    condition ok(x:T) { eq(x,A) }
+    rule Pick(x:T) { where ok(x); conclude [[B]]; }
+}
+proof T in S : [[B]] { 1. [[B]] by Pick with x := [[A]]; }
+'''
+run('explicit argument and inline condition',explicit)
+mutation('unbound rule argument',explicit,' with x := [[A]]','','missing parameter')
+mutation('explicit condition argument',explicit,'with x := [[A]]','with x := [[B]]','condition rejected')
+mutation('preserved domain',extension,'by Wide','by Old','unknown constructor')
+mutation('translation needs evidence',encode,'number(S.Example)','number(Step(S,First,Args,From))','qualified proof')
+run('legacy syntax alone never enables legacy mode',tt,1,'judgment removed')
+conditions=source('examples/conditions.dml')
+run('new import scoped conditions',conditions,0,'PASS T.Added')
+mutation('reinstantiation checks new guard',conditions,'[[New]] by NewCase','[[x]] by NewCase','condition rejected')
+mutation('preserved original guard',conditions,'[[x]] by Original','[[y]] by Original','condition rejected')
+mutation('wrong source system',encode,'Encode: S','Encode: T','wrong translation source')
+run('declared zero argument condition','''
+language L { T ::= A; }
+system S using L { condition ok() { true } rule Yes(){ where ok(); conclude [[A]]; } }
+proof One in S : [[A]] { 1. [[A]] by Yes; }
+''')
+ipc06=source('theories/ipc06.dml')+'\n'+source('examples/ipc06.dml')
+run('0.6 IPC proof',ipc06,0,'PASS IPC.Result = Or(Imp(P(Z), P(Z)), Bot)')
+mutation('IPC still excludes classical',ipc06,'by InL','by Classical','unknown rule')
+mutation('IPC disjunction introduction direction',ipc06,'by InL','by InR','conclusion mismatch')
+run('schema condition checked on instance',explicit.split('proof T')[0]+'''
+proof schema Choose(v:T) in S : [[B]] { 1. [[B]] by Pick with x := v; }
+proof Good in S : [[B]] { 1. [[B]] by proof S.Choose([[A]]); }
+proof Bad in S : [[B]] { 1. [[B]] by proof S.Choose([[B]]); }
+''',1,'condition rejected')
 print(count,'tests passed')

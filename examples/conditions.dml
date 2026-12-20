@@ -1,0 +1,16 @@
+language Letters scoped { T ::= identifier(x,y); }
+system S using Letters {
+    condition allowed(v:Letters.T) { eq(v,[[x]]) }
+    rule Pick(v:Letters.T) {
+        where allowed(v);
+        conclude v;
+    }
+}
+language More extends Letters { T += New; }
+system T using More {
+    condition extended(v:More.T) { eq(v,[[New]]) }
+    import S Pick as Original;
+    import S Pick as NewCase reinstantiate with(extended);
+}
+proof Old in T : [[x]] { 1. [[x]] by Original; }
+proof Added in T : [[New]] { 1. [[New]] by NewCase; }

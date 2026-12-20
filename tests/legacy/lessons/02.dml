@@ -1,0 +1,12 @@
+system Pairs using Marks {
+    judgment Even(Word);
+    rule Zero() {
+        conclude Even(End);
+    }
+    rule AddTwo(w:Word) {
+        premise Even(w);
+        conclude Even(Dot(Dot(w)));
+    }
+}
+let z = Step(Pairs, Zero, Args, From);
+print infer(Pairs, z);

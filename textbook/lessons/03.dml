@@ -1,5 +1,24 @@
-let p = Step(Pairs, AddTwo, Args(End), From(z));
-print infer(Pairs, p);
-assert check(Pairs, p, Even(two));
-let q = Step(Pairs, AddTwo, Args(two), From(p));
-assert check(Pairs, q, Even(Dot(Dot(two))));
+language Logic {
+    Fm ::= P | Q | Fm "→" Fm as Imp right 20;
+}
+system H using Logic {
+    axiom K(a:Fm,b:Fm): a → (b → a);
+    axiom S(a:Fm,b:Fm,c:Fm):
+        (a → (b → c)) → ((a → b) → (a → c));
+    rule MP(a:Fm,b:Fm) {
+        premise a → b;
+        premise a;
+        conclude b;
+    }
+}
+proof schema Id(a:Fm) in H : a → a {
+    1. a → ((a → a) → a) by K;
+    2. a → (a → a) by K;
+    3. (a → ((a → a) → a)) →
+       ((a → (a → a)) → (a → a)) by S;
+    4. (a → (a → a)) → (a → a) by MP from 3,1;
+    5. a → a by MP from 4,2;
+}
+proof Instance in H : [[(P → Q) → (P → Q)]] {
+    1. [[(P → Q) → (P → Q)]] by proof H.Id([[P → Q]]);
+}

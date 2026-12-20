@@ -1,12 +1,17 @@
-system Pairs using Marks {
-    judgment Even(Word);
-    rule Zero() {
-        conclude Even(End);
-    }
-    rule AddTwo(w:Word) {
-        premise Even(w);
-        conclude Even(Dot(Dot(w)));
-    }
+language Sets {
+    Name ::= indexed(x,y);
+    Fm ::= Name "∈" Name as In non 60
+         | "∀" Name Fm as All binder;
 }
-let z = Step(Pairs, Zero, Args, From);
-print infer(Pairs, z);
+expr x : Name = [[y]];
+expr p : Fm = [[x ∈ y]];
+expr q : Fm = ∀[[x]], p;
+print x;
+print p;
+print q;
+system Demo using Sets {
+    axiom Self(x:Name): x ∈ x;
+}
+proof Test in Demo : [[y ∈ y]] {
+    1. x ∈ x by Self;
+}

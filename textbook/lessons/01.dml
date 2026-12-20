@@ -1,7 +1,19 @@
-language Marks {
-    Word ::= End | Dot(Word);
+language Prop {
+    Fm ::= P | Q | Fm "→" Fm as Imp right 20;
 }
-let one = Dot(End);
-let two = Dot(one);
-print two;
-assert eq(two, Dot(Dot(End)));
+system S using Prop {
+    derive Fm;
+    axiom Given: [[P]];
+    axiom Link: [[P → Q]];
+    rule MP(a:Fm,b:Fm) {
+        premise a → b;
+        premise a;
+        conclude b;
+    }
+}
+
+proof Result in S : [[Q]] {
+    1. [[P → Q]] by Link;
+    2. [[P]] by Given;
+    3. [[Q]] by MP from 1,2;
+}

@@ -1,0 +1,5 @@
+let p = Step(Pairs, AddTwo, Args(End), From(z));
+print infer(Pairs, p);
+assert check(Pairs, p, Even(two));
+let q = Step(Pairs, AddTwo, Args(two), From(p));
+assert check(Pairs, q, Even(Dot(Dot(two))));

@@ -25,7 +25,7 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
     require(rule.args.size()==5,"import the original rule directly");
     p.expect("as");rule.args[0]=Tree(p.name());
     map<string,string> judgments;
-    while(p.take("map")){
+    while(legacy&&p.take("map")){
         auto old=p.name();p.expect("to");auto dest=p.name();
         require(judgments.emplace(old,dest).second,"duplicate judgment mapping");
         require(signature.count(dest)&&owner.at(dest)==scope,"unknown target judgment "+dest);
@@ -45,6 +45,7 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
         vars[v.tag]=v.args[0].tag;
     }
     auto translate=[&](Tree& j){
+        if(!legacy){j=changeLanguage(move(j),from,lang);return;}
         require(judgments.count(j.tag),"missing judgment mapping "+j.tag);
         j.tag=judgments.at(j.tag);
         for(auto& a:j.args)a=changeLanguage(move(a),from,lang);
@@ -60,6 +61,12 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
         size_t i=0;
         for(auto& c:fields[3].args){
             c.tag=replacements[i++];
+            if(!legacy){
+                c.tag=conditionName(scope,c.tag);
+                for(auto& arg:c.args)arg=changeLanguage(move(arg),from,lang);
+                validateCall(c,vars);
+                continue;
+            }
             require(functions.count(c.tag),"unknown condition "+c.tag);
             auto& f=functions.at(c.tag).args;
             require(f[2].tag=="Bool"&&f[1].args.size()==c.args.size(),"condition signature");

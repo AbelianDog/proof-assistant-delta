@@ -1,12 +1,27 @@
-language Sets {
-    Name ::= indexed(x,y,z);
-    Fm ::= Name "∈" Name as In non 60
-         | Fm "→" Fm as Imp right 20
-         | "∀" Name Fm as All binder;
+language Source { Fm ::= A | B; }
+system S using Source {
+    axiom First: [[A]];
+    axiom Second: [[B]];
 }
-abbr Sub(a:Name,b:Name):Fm =
-    ∀z, z ∈ a → z ∈ b;
-print Sub(x,y);
-print Sub(@z,y);
-assert eq(Sub(@z,y),
-    All(x0,Imp(In(x0,@z),In(x0,y))));
+proof Example in S : [[A]] {
+    1. [[A]] by First;
+}
+language Target {
+    Num ::= Zero | Next(Num);
+    Var ::= identifier(x);
+    Formula ::= Is(Var,Num);
+}
+system T using Target {}
+translation Encode: S -> T {
+    map number(d:Proof)->Num {
+        match lastRule(d) {
+            First => Zero,
+            Second => Next(Zero)
+        }
+    }
+    map formula(d:Proof)->Formula {
+        Is(@x,Encode.number(d))
+    }
+}
+print Encode.number(S.Example);
+print Encode.formula(S.Example);

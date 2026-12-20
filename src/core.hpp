@@ -116,6 +116,10 @@ struct Parser{
         return ops[symbol]={ctor,kind,power};
     }
     Tree primary(){
+        if(take("[")){
+            expect("[");auto body=expr();expect("]");expect("]");
+            return {"#literal",{move(body)}};
+        }
         if(take("(")){auto t=expr();expect(")");return t;}
         if(take("@"))return Tree("@"+name());
         if(take("$"))return Tree("$"+name());
@@ -126,6 +130,7 @@ struct Parser{
             vector<Tree> ids;
             do{
                 require(ids.size()<128,"too many binders");
+                if(peek()=="["){ids.push_back(primary());continue;}
                 bool explicitName=take("@");
                 ids.emplace_back((explicitName?"@":"")+name());
             }while(!take(","));

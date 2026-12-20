@@ -1,18 +1,23 @@
-fn even(w:Word)->Bool {
+language Words {
+    Word ::= End | Dot(Word);
+}
+system Pairs using Words {
+    condition even(w:Word);
+    rule Accept(w:Word) {
+        where even(w);
+        conclude w;
+    }
+}
+implement Pairs.even {
+    private tail(t:Word)->Word {
+        match t { Dot(u) => u }
+    }
     match w {
         End => true,
         Dot(End) => false,
-        Dot(Dot(t)) => even(t)
+        Dot(Dot(t)) => even(tail(tail(w)))
     }
 }
-assert eq(even(one), false);
-assert even(two);
-system ByTest using Marks {
-    judgment Pass(Word);
-    rule Test(w:Word) {
-        where even(w);
-        conclude Pass(w);
-    }
+proof Two in Pairs : [[Dot(Dot(End))]] {
+    1. [[Dot(Dot(End))]] by Accept;
 }
-let t = Step(ByTest, Test, Args(two), From);
-assert check(ByTest, t, Pass(two));

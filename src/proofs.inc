@@ -1,0 +1,144 @@
+// Runtime members for DML 0.6. Object construction never calls the evaluator.
+using Types=map<string,string>;
+Types domains;
+Env expressions, declarations;
+map<string,string> conditionLanguages;
+
+string langOf(const string& s)const{
+    require(systems.count(s),"unknown system "+s);
+    return systems.at(s).args[1].args[0].tag;
+}
+Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
+    Frame frame(depth);tick();
+    if(t.tag=="#literal")return syntax(move(t.args.at(0)),l,vars,true);
+    require(t.tag[0]!='$'&&t.tag[0]!='@',"use [[...]] for object names");
+    if(!literal&&t.args.empty()){
+        if(vars.count(t.tag))return t;
+        if(expressions.count(t.tag))return expressions.at(t.tag);
+    }
+    if(literal&&t.args.empty()){
+        auto name=localOps.count(l)&&t.tag.find('.')==string::npos?l+"."+t.tag:t.tag;
+        if(!category(name).empty())return Tree("@"+name);
+    }
+    for(auto& a:t.args)a=syntax(move(a),l,vars,literal);
+    if(macros.count(t.tag))return expand(t.tag,t.args,vars,false);
+    if(localOps.count(l)&&t.tag.find('.')==string::npos)t.tag=l+"."+t.tag;
+    require(signature.count(t.tag),"unknown object or metavariable "+t.tag);
+    return t;
+}
+Tree object(Parser& p,const string& l,const Types& vars){
+    auto t=syntax(p.expr(),l,vars);
+    auto ty=sortOf(t,vars,l,l);
+    require(sorts.count(ty)&&sorts.at(ty)==l,"expected object expression");
+    return t;
+}
+void expressionDef(Parser& p){
+    auto name=p.name();p.expect(":");auto ty=p.name();p.expect("=");
+    require(islower((unsigned char)name[0])&&name.find('.')==string::npos&&!expressions.count(name),"invalid or duplicate expr "+name);
+    require(sorts.count(ty),"unknown sort "+ty);
+    auto l=sorts.at(ty);
+    if(localOps.count(l))p.ops=localOps.at(l);
+    auto t=object(p,l,{});p.expect(";");p.ops=ops;
+    typed(t,ty);expressions[name]=t;
+}
+void validateDomain(const string& s,const Tree& t,const Types& vars){
+    if(!domains[s].empty())
+        require(accepts(sortOf(t,vars),domains[s]),"conclusion outside derive "+domains[s]);
+}
+void validateImported(const Tree& r,const string& l,const string& s){
+    Types vars;
+    for(auto& v:r.args[1].args)vars[v.tag]=v.args[0].tag;
+    for(auto& a:r.args[2].args)sortOf(a,vars,l,l);
+    sortOf(r.args[4],vars,l,l);
+    validateDomain(s,r.args[4],vars);
+}
+Types parameters(const Tree& pars,const string& l,bool allowBool=false){
+    Types vars;
+    for(auto& v:pars.args){
+        auto ty=v.args.at(0).tag;
+        require(islower((unsigned char)v.tag[0])&&v.tag!="true"&&v.tag!="false"&&
+            ((allowBool&&ty=="Bool")||(sorts.count(ty)&&sorts.at(ty)==l)),"invalid parameter "+v.tag);
+        vars[v.tag]=ty;
+    }
+    return vars;
+}
+string conditionName(string s,const string& name){
+    for(;;){
+        auto id="#"+s+"."+name;
+        if(declarations.count(id))return id;
+        if(!parent.count(s))break;
+        s=parent.at(s);
+    }
+    throw runtime_error("undeclared condition "+name);
+}
+void validateCall(const Tree& call,const Types& vars){
+    auto& pars=declarations.at(call.tag).args[1].args;
+    require(pars.size()==call.args.size(),"condition arity "+call.tag);
+    for(size_t i=0;i<pars.size();++i)
+        require(accepts(sortOf(call.args[i],vars),pars[i].args[0].tag),"condition argument "+call.tag);
+}
+void condition(Parser& p,const string& s,const string& l,Tree& def){
+    auto name=p.name(),id="#"+s+"."+name;
+    require(name.find('.')==string::npos&&name!="eq"&&!declarations.count(id),"duplicate or invalid condition "+name);
+    auto pars=p.params();parameters(pars,l);
+    declarations[id]=Tree("Function",{Tree(id),pars,Tree("Bool")});
+    conditionLanguages[id]=l;
+    def.args.push_back(Tree("Condition",{Tree(id),pars}));
+    if(!p.take(";"))implement(p,s+"."+name);
+}
+// Private calls are lexically linked to unspellable internal names. No
+// translation, proof operation or external helper can enter a condition.
+void linkBody(Tree& t,const Types& links,const Types& vars,const string& l){
+    Frame frame(depth);tick();
+    if(t.tag=="#literal"){
+        t=syntax(move(t),l,{});
+        sortOf(t,{},l,l);
+        return;
+    }
+    if(t.args.empty()&&vars.count(t.tag))return;
+    if(links.count(t.tag))t.tag=links.at(t.tag);
+    else if(t.tag[0]=='@'){
+        sortOf(t,{},l,l);
+    }else require(t.tag=="eq"||t.tag=="true"||t.tag=="false"||
+        (owner.count(t.tag)&&owner.at(t.tag)==l),"invalid condition expression "+t.tag);
+    for(auto& child:t.args)linkBody(child,links,vars,l);
+}
+void implement(Parser& p,string name){
+    auto id="#"+name;
+    require(declarations.count(id)&&!functions.count(id),"unknown or implemented condition "+name);
+    auto l=conditionLanguages.at(id);
+    auto saved=p.ops;
+    if(localOps.count(l))p.ops=localOps.at(l);
+    p.expect("{");
+    Types links{{name.substr(name.rfind('.')+1),id}};
+    vector<Tree> bodies;
+    while(p.take("private")){
+        auto h=p.name(),key=id+"."+h;
+        require(h.find('.')==string::npos&&h!="eq"&&links.emplace(h,key).second,"duplicate private helper");
+        auto pars=p.params();parameters(pars,l,true);
+        p.expect("->");auto ty=p.name();
+        require(ty=="Bool"||(sorts.count(ty)&&sorts.at(ty)==l),"invalid helper result");
+        Tree f("Function",{Tree(key),pars,Tree(ty)});
+        p.expect("{");functionBody(p,f);bodies.push_back(move(f));
+    }
+    bodies.push_back(declarations.at(id));
+    functionBody(p,bodies.back());
+    for(auto& f:bodies){
+        auto& a=f.args;auto vars=parameters(a[1],l,true);
+        if(a[3].tag!="Unit"||!a[3].args.empty())linkBody(a[3],links,vars,l);
+        for(size_t i=4;i<a.size();++i){
+            Types local=vars;
+            vector<const Tree*> todo{&a[i].args[0]};
+            while(!todo.empty()){
+                auto& pat=*todo.back();todo.pop_back();
+                if(pat.args.empty()&&islower((unsigned char)pat.tag[0]))local[pat.tag]="Ast";
+                for(auto& child:pat.args)todo.push_back(&child);
+            }
+            linkBody(a[i].args[1],links,local,l);
+        }
+        auto key=a[0].tag;functions[key]=move(f);
+    }
+    p.ops=saved;
+}
+
+#include "lines.inc"

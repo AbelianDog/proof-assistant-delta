@@ -1,4 +1,4 @@
-# Delta 0.5.0 实现地图
+# Delta 0.6.0 实现地图
 
 ## 一次运行如何发生
 
@@ -23,7 +23,17 @@ Runtime::language 保存 scoped 文法块的词元。扩张时在新前缀下重
 
 src/imports.inc 在 Runtime 内实现 importRule 和 changeLanguage。导出时扩张语言多一个 Extends 节点。普通规则保持五字段，引入规则追加第六字段 Preserve 或 Reinstantiate，记录源语言、目标语言、源系统和源规则。Preserve 的条件保留原语言树，check 在源语言重新检查实参及类别包含，再用换回前缀的实参执行条件。前提和结论始终在目标系统核验。导出仍需外部源语言环境才能重放。
 
-## 从表面公式到一次推导
+## 默认模式的证据路径
+
+src/proofs.inc 处理对象引用、形参、侧条件。syntax 在双括号内只按对象文法解析名字，外部先查形参和 expr。object 调用 sortOf 检查语言归属与类别。拼接保留原树，不扫描自由变量。axiom 展开成无前提、无条件的 Rule。规则的前提和结论直接是原语言树，Derive 只限制结论。旧接口的 Judgment 节点只在 --legacy 中出现。
+
+src/lines.inc 把 proof 解析为有序行。replay 匹配结论和有序前提，并将推得的实参、显式补参和子记录交给 Runtime::check 复核。保存的 Script 保留引用来源，内部记录仍为 Step。子证明可能被复制并重复核验，较深的证明受资源限制。模板登记时只检查语法、名字、类别和引用等静态要求，实例化时再核验。引用直接父系统的已核验证明会重标并复核全部节点。
+
+condition 属于声明系统。私有辅助计算用源码不能拼写的内部名字链接，linkBody 限制调用范围。where 执行时信任通用求值器，不保证终止。Translation 的 map 使用同一求值器，不能从条件调用。lastRule 只读记录的末步标签。输出数词或公式不构成目标证明。system_code 仍按名收集依赖，不能充当独立重放包。
+
+## 0.5 兼容模式的推导路径
+
+下文的 ZF、TT、Fold 与手写 Step 均使用 --legacy。
 
 以 theories/zf.dml 的 Ext 为例。
 
