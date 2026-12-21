@@ -11,6 +11,7 @@ struct Script {
     string system;
     Tree params,goal,record;
     vector<Line> lines;
+    size_t premises=0;
 };
 map<string,Script> scripts;
 const Tree& ruleOf(const string& s,const string& name)const{
@@ -23,30 +24,46 @@ size_t number(Parser& p){
     require(!n.empty()&&isdigit((unsigned char)n[0]),"expected line number");
     ++p.pos;return stoul(n);
 }
-Tree replay(const Script& script,const Env& args){
+Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supplied={},
+            const string& target=""){
     Frame frame(depth);tick();
-    auto& s=script.system;
+    const auto& s=target.empty()?script.system:target;
+    require(supplied.size()==script.premises,"wrong schema premise count");
     vector<Tree> records,goals;
     for(auto& line:script.lines){
         try{
             auto goal=replace_vars(line.goal,args);
             Tree record;
-            if(line.citation){
+            if(records.size()<script.premises){
+                record=*supplied[records.size()];
+            }else if(line.citation){
                 auto& src=scripts.at(line.reason);
                 if(src.params.args.empty())record=src.record;
                 else{
                     Env bindings;
+                    for(auto& v:line.given)bindings[v.first]=replace_vars(v.second,args);
                     for(size_t i=0;i<line.actual.size();++i){
                         auto& v=src.params.args[i];
                         auto actual=replace_vars(line.actual[i],args);
-                        typed(actual,v.args[0].tag);bindings[v.tag]=move(actual);
+                        bindings[v.tag]=move(actual);
                     }
-                    record=replay(src,bindings);
+                    vector<const Tree*> evidence;
+                    if(src.premises){
+                        require(match(src.goal,goal,bindings,true),"schema conclusion mismatch "+line.reason);
+                        for(size_t i=0;i<src.premises;++i){
+                            auto index=line.refs[i];
+                            require(match(src.lines[i].goal,goals[index],bindings,true),
+                                    "schema premise mismatch "+line.reason);
+                            evidence.push_back(&records[index]);
+                        }
+                    }
+                    for(auto& v:src.params.args){
+                        require(bindings.count(v.tag),"cannot infer schema parameter "+v.tag);
+                        typed(bindings.at(v.tag),v.args[0].tag);
+                    }
+                    record=replay(src,bindings,evidence,src.premises?s:src.system);
                 }
-                if(s!=src.system){
-                    require(parent.count(s)&&parent.at(s)==src.system,"not a direct parent proof");
-                    retag(record,Tree(s));
-                }
+                if(s!=src.system&&!src.premises)retag(record,Tree(s));
             }else{
                 auto& r=ruleOf(s,line.reason).args;
                 Env bindings;
@@ -95,6 +112,14 @@ size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const T
     script.lines.push_back(move(line));
     return script.lines.size()-1;
 }
+void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const Types& vars){
+    if(p.take("with"))do{
+        auto v=p.metaName();p.expect(":");p.expect("=");
+        bool found=false;
+        for(auto& param:params.args)found|=param.tag==v;
+        require(found&&line.given.emplace(v,object(p,l,vars)).second,"invalid explicit parameter "+v);
+    }while(p.take(","));
+}
 void proofDef(Parser& p){
     bool schema=p.take("schema");
     auto name=p.name();Script script;
@@ -113,7 +138,16 @@ void proofDef(Parser& p){
     while(!p.take("}")){
         Line line;line.at=p.location();
         require(number(p)==written.size()+1,"expected consecutive proof lines");
-        p.expect(".");line.goal=object(p,l,vars);validateDomain(s,line.goal,vars);
+        p.expect(".");
+        if(sigils&&schema&&p.peek()=="premise"&&!p.ops.count("premise")){
+            ++p.pos;
+            require(script.lines.size()==script.premises,"schema premises must come first");
+            line.goal=object(p,l,vars);validateDomain(s,line.goal,vars);
+            p.expect(";");written.push_back(script.lines.size());
+            script.lines.push_back(move(line));++script.premises;
+            continue;
+        }
+        line.goal=object(p,l,vars);validateDomain(s,line.goal,vars);
         p.expect("by");line.citation=p.take("proof");
         if(!line.citation)p.take("rule");
         line.reason=p.name();
@@ -121,20 +155,24 @@ void proofDef(Parser& p){
             require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
             auto& src=scripts.at(line.reason);
             require(src.system==s||(parent.count(s)&&parent.at(s)==src.system),"not a direct parent proof");
-            if(p.peek()=="(")line.actual=p.list([&]{return object(p,l,vars);});
-            require(src.params.args.size()==line.actual.size(),"proof arity");
+            bool explicitArgs=p.peek()=="(";
+            if(explicitArgs)line.actual=p.list([&]{return object(p,l,vars);});
+            if(explicitArgs||!src.premises)
+                require(src.params.args.size()==line.actual.size(),"proof arity");
+            if(src.premises){
+                if(p.take("from"))do{
+                    line.refs.push_back(premiseRef(p,script,written,vars));
+                }while(p.take(","));
+                require(line.refs.size()==src.premises,"wrong schema premise count");
+                if(!explicitArgs)lineBindings(p,line,src.params,l,vars);
+            }
         }else{
             auto& r=ruleOf(s,line.reason).args;
             if(p.take("from"))do{
                 line.refs.push_back(premiseRef(p,script,written,vars));
             }while(p.take(","));
             require(line.refs.size()==r[2].args.size(),"wrong premise count");
-            if(p.take("with"))do{
-                auto v=p.metaName();p.expect(":");p.expect("=");
-                bool found=false;
-                for(auto& param:r[1].args)found|=param.tag==v;
-                require(found&&line.given.emplace(v,object(p,l,vars)).second,"invalid explicit parameter "+v);
-            }while(p.take(","));
+            lineBindings(p,line,r[1],l,vars);
         }
         p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
     }

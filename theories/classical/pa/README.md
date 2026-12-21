@@ -8,7 +8,7 @@
 ./delta --brief theories/classical/pa/hilbert.dml theories/classical/pa/logic.dml theories/classical/pa/substitution.dml theories/classical/pa/pa.dml theories/classical/pa/addition.dml theories/classical/pa/encoding.dml theories/classical/pa/example.dml
 ```
 
-应看到 PA.ZeroPlus、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。
+应看到 PA.ZeroPlus、PA.SuccPlus、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。
 
 ## 两个独立的系统
 
@@ -22,7 +22,9 @@
 P(0) ⇒ ((∀x, P(x) ⇒ P(S(x))) ⇒ (∀x, P(x)))
 ```
 
-[addition.dml](addition.dml) 取 P(x) 为 0+x=x。加法公理递归于第二个参数，只直接给出 x+0=x。第 2 行把 0+S(x) 写成 S(0+x)，第 3 行用等号替换将归纳假设作用在后继内部。第 6 行得到归纳步，第 8 行核验归纳模式，第 9 行完成两次分离。可以单独运行这份算术证明。
+[addition.dml](addition.dml) 取 P(x) 为 0+x=x。加法公理递归于第二个参数，只直接给出 x+0=x。第 2 行把 0+S(x) 写成 S(0+x)，第 3 行用等号替换将归纳假设作用在后继内部。第 4 行用 FOL.ApplyUnder 得到归纳步。第 5 行把基例与归纳步交给 PA.Induct，展开后依次检查推广、归纳公理和两次分离。
+
+SuccPlus 证明 S(x)+y=S(x+y)。先固定 x，对 y 归纳，最后再对 x 推广。第 10 行用 FOL.Rewrite 改写蕴涵的右边，给出的公式中 z 标出要替换的位置。FOL.Symmetry 也通过 Rewrite 证明。可以单独运行这份算术证明。
 
 ```sh
 ./delta theories/classical/pa/logic.dml theories/classical/pa/substitution.dml theories/classical/pa/pa.dml theories/classical/pa/addition.dml

@@ -13,3 +13,11 @@ system PA extends FOL {
         conclude $base ⇒ ((∀$x, $p ⇒ $step) ⇒ (∀$x, $p));
     }
 }
+
+proof schema Induct($x:Var,$p:Formula,$base:Formula,$next:Formula) in PA : ∀$x, $p {
+    1. premise $base;
+    2. premise $p ⇒ $next;
+    3. ∀$x, $p ⇒ $next by Gen from 2;
+    4. $base ⇒ ((∀$x, $p ⇒ $next) ⇒ (∀$x, $p)) by Induction;
+    5. ∀$x, $p by MP from MP(4,1),3;
+}

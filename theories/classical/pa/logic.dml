@@ -40,3 +40,40 @@ system FOL using Arithmetic {
         conclude ($a = $b) ⇒ ($u ⇒ $v);
     }
 }
+
+// These templates supply derivations, without extending FOL's rule list.
+proof schema ApplyUnder($p:Formula,$q:Formula,$r:Formula) in FOL : $p ⇒ $r {
+    1. premise $p ⇒ ($q ⇒ $r);
+    2. premise $q;
+    3. $q ⇒ ($p ⇒ $q) by K;
+    4. ($p ⇒ ($q ⇒ $r)) ⇒ (($p ⇒ $q) ⇒ ($p ⇒ $r)) by Compose;
+    5. $p ⇒ $r by MP from MP(4,1),MP(3,2);
+}
+
+proof schema Chain($p:Formula,$q:Formula,$r:Formula) in FOL : $p ⇒ $r {
+    1. premise $p ⇒ $q;
+    2. premise $q ⇒ $r;
+    3. ($q ⇒ $r) ⇒ ($p ⇒ ($q ⇒ $r)) by K;
+    4. ($p ⇒ ($q ⇒ $r)) ⇒ (($p ⇒ $q) ⇒ ($p ⇒ $r)) by Compose;
+    5. $p ⇒ $r by MP from MP(4,MP(3,2)),1;
+}
+
+proof schema Specialize($x:Var,$p:Formula,$t:Term,$q:Formula) in FOL : $q {
+    1. premise ∀$x, $p;
+    2. (∀$x, $p) ⇒ $q by Universal with $t := $t;
+    3. $q by MP from 2,1;
+}
+
+// Rewrite inside the formula p at the free occurrences of x.
+proof schema Rewrite($x:Var,$p:Formula,$a:Term,$b:Term,$u:Formula,$v:Formula) in FOL : $v {
+    1. premise $a = $b;
+    2. premise $u;
+    3. ($a = $b) ⇒ ($u ⇒ $v) by Replace with $x := $x, $p := $p;
+    4. $v by MP from MP(3,1),2;
+}
+
+proof schema Symmetry($a:Term,$b:Term,$x:Var) in FOL : $b = $a {
+    1. premise $a = $b;
+    2. $a = $a by Refl;
+    3. $b = $a by proof FOL.Rewrite from 1,2 with $x := $x, $p := $x = $a;
+}

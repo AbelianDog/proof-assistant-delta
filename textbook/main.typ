@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.10.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.11.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面七课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.10.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.11.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #outline(title: [目录],depth: 1)
 == 第一次运行
 在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
@@ -176,6 +176,16 @@ S 的三个参数依次填入 a、a → a、a，得到 X → (Y → Z)。这里�
 观察最后一行输出。FromHome(y) 已经展开成 Edge(Home,y)，所以左右相同，可以用 Id。Edge 仍留在树里。声明它没有告诉我们图里真的存在任何边。
 
 练习：在文件末尾加入一个只接收一个项的关系 Visit，并写出 Visit(Home)。可用 `symbol Visit : Relation(1);` 和 `expr $q : Fm = Visit(Home);`。试加第二个参数，检查器会报告元数不符。
+
+#chapter[第九课　把两次 MP 合成一步]
+手里有 A、A → B 和 B → C。先推出 B，再推出 C。如果经常这样推理，可以把这两步写成模板 Twice。
+#lesson("09")
+#output("PASS S.Result = C")
+先看最下面的 Result。前三行各自证明一个公式。第 4 行把这三份证明按顺序交给 Twice。模板里的行号从 1 重新开始。
+
+模板开头的 premise 列出需要的输入。把 A 填入 `$p`，从 A → B 读出 `$q` 是 B，从 B → C 读出 `$r` 是 C。模板第 4 行用第 2、1 行推出 B，第 5 行用第 3、4 行推出 C。Delta 会逐步检查这两次 MP。
+
+练习：把 Result 末行改为 `from 1,3,2;`。第二个输入现在是 B → C，但模板需要一个以 A 开头的蕴涵，所以匹配失败。恢复原顺序，再试着显式写出 `S.Twice(A,B,C)`。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

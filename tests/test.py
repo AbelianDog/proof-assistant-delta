@@ -592,10 +592,14 @@ run('PA distinguishes implication and first letter',project,0,'PASS PA.IdentityN
 mutation('PA rejects collapsed letter index',project,'S(S(Code.letter($j)))','Code.letter($j)','condition rejected')
 mutation('PA rejects erased implication',project,'S(S(S(S(Zero)) × Code.pair(Code.formula($a),Code.formula($b))))',
          'Code.formula($a)','condition rejected')
-induction=addition.split('    9. ∀x, $left')[0]+'}'
-mutation('PA rejects wrong induction base',induction,'8. Zero + Zero = Zero','8. x + Zero = x','condition rejected')
-mutation('PA rejects mismatched induction step',induction,'8. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next)',
-         '8. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $left)','condition rejected')
+induction=addition.split('proof ZeroPlus')[0]+'''
+proof Instance in PA : Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) {
+    1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) by Induction;
+}'''
+run('PA raw induction instance',induction)
+mutation('PA rejects wrong induction base',induction,'1. Zero + Zero = Zero','1. x + Zero = x','condition rejected')
+mutation('PA rejects mismatched induction step',induction,'1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next)',
+         '1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $left)','condition rejected')
 mutation('PA rejects false equality replacement',addition,'$p := Zero + S(x) = S(y)',
          '$p := Zero + S(x) = y','condition rejected')
 names='symbol x, y, z : Var;\n'
@@ -616,4 +620,32 @@ proof Parameter in PA :
     Zero × y = z ⇒ ((∀x, x × y = z ⇒ S(x) × y = z) ⇒ (∀x, x × y = z)) {
     1. Zero × y = z ⇒ ((∀x, x × y = z ⇒ S(x) × y = z) ⇒ (∀x, x × y = z)) by Induction;
 }''')
+derived=source('textbook/lessons/09.dml')
+run('derived rule with inferred parameters',derived,0,'PASS S.Result = C')
+run('explicit derived arguments',derived.replace('S.Twice from','S.Twice(A,B,C) from'))
+mutation('missing derived premise',derived,'from 1,2,3','from 1,2','wrong schema premise count')
+mutation('ordered derived premises',derived,'from 1,2,3','from 1,3,2','schema premise mismatch')
+mutation('derived result mismatch',derived,'4. C by','4. B by','schema premise mismatch')
+mutation('conflicting named binding',derived,'from 1,2,3','from 1,2,3 with $q := A','schema premise mismatch')
+mutation('cannot use later evidence',derived,'from 1,2,3','from 1,2,4','expected earlier line')
+mutation('no late schema premises',derived,'5. $r by MP from 3,4','5. premise $r','premises must come first')
+mutation('derived proof cannot bypass MP',derived,'from 2,1','from 1,2','premise mismatch')
+mutation('specialization needs missing term',project,'Specialize from 1 with $t := $p',
+         'Specialize from 1','cannot infer schema parameter')
+mutation('specialization checks substitution',project,'Specialize from 1 with $t := $p',
+         'Specialize from 1 with $t := Zero','condition rejected')
+run('child supplies its own proofs to parent template',derived.split('proof Result')[0]+'''
+system Child extends S { axiom Last: B → C; }
+proof Example in Child : C {
+    1. C by proof S.Twice from Start(),First(),Last();
+}''')
+run('PA successor addition with nested rewrites',addition,0,'PASS PA.SuccPlus')
+mutation('nested rewrite checks predicate',addition,'$p := S(x) + Zero = S(z)',
+         '$p := S(x) + Zero = z','condition rejected')
+run('translation sees original MP after expansion',derived+'''
+translation Inspect: S -> S {
+    map result($d:Proof)->Fm { match lastRule($d) { MP => C } }
+}
+print Inspect.result(S.Result);
+''',0,'\nC\n')
 print(count,'tests passed')

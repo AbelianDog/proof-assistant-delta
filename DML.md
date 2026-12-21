@@ -1,4 +1,4 @@
-# DML 0.10.0 使用手册
+# DML 0.11.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -95,6 +95,32 @@ proof Example in Choice : B {
 程序先匹配结论，再逐个匹配前提，重复参数要求结构相同。没有搜索或自动补全缺失前提。核验后比较末行与标题。`print S.Name;` 显示具体证明的结论。
 
 `proof schema Id($a:Fm) in H : $a → $a { ... }` 定义有限模板。保存时检查语法、类别、引用及行次等，使用时按顺序代入具体表达式并核验。未使用的模板没有获得一般正确性证书。参见[第三课](textbook/lessons/03.dml)。
+
+### 把几步推理写成可复用的模板
+
+[第九课](textbook/lessons/09.dml)中，Twice 先用前两条输入得到中间结论，再用第三条输入得到目标。
+
+```dml
+proof schema Twice($p:Fm,$q:Fm,$r:Fm) in S : $r {
+    1. premise $p;
+    2. premise $p → $q;
+    3. premise $q → $r;
+    4. $q by MP from 2,1;
+    5. $r by MP from 3,4;
+}
+```
+
+若第 1–3 行已证明 A、A → B、B → C，可任选一种写法。
+
+```dml
+4. C by proof S.Twice from 1,2,3;
+4. C by proof S.Twice(A,B,C) from 1,2,3;
+4. C by proof S.Twice from 1,2,3 with $q := B;
+```
+
+只有 proof schema 可以在开头连续列出编号的 premise。调用时必须按顺序提供全部证明，可用已有行或行内规则。省略位置参数时，先匹配目标，再匹配各前提。无法确定的参数用 with 指定。位置参数和 with 不能混用。
+
+前提是已证明的输入，没有引入或解除临时假设。直接子系统可用自己的证明调用父模板。每次调用都要核验展开的步骤及其侧条件。无前提模板仍按原方式传入全部参数。
 
 ## 侧条件
 

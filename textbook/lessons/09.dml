@@ -1,0 +1,22 @@
+language Steps { Fm ::= A | B | C | Fm "→" Fm as Imp right 20; }
+system S using Steps {
+    axiom Start: A;
+    axiom First: A → B;
+    axiom Second: B → C;
+    rule MP($p:Fm,$q:Fm) {
+        premise $p → $q; premise $p; conclude $q;
+    }
+}
+proof schema Twice($p:Fm,$q:Fm,$r:Fm) in S : $r {
+    1. premise $p;
+    2. premise $p → $q;
+    3. premise $q → $r;
+    4. $q by MP from 2,1;
+    5. $r by MP from 3,4;
+}
+proof Result in S : C {
+    1. A by Start;
+    2. A → B by First;
+    3. B → C by Second;
+    4. C by proof S.Twice from 1,2,3;
+}

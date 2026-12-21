@@ -7,11 +7,28 @@ proof ZeroPlus in PA : ∀x, $left {
     2. Zero + S(x) = S(Zero + x) by AddSucc;
     3. $left ⇒ (Zero + S(x) = S(Zero + x) ⇒ $next)
        by Replace with $x := y, $p := Zero + S(x) = S(y);
-    4. Zero + S(x) = S(Zero + x) ⇒ ($left ⇒ Zero + S(x) = S(Zero + x)) by K;
-    5. ($left ⇒ (Zero + S(x) = S(Zero + x) ⇒ $next)) ⇒
-       (($left ⇒ Zero + S(x) = S(Zero + x)) ⇒ ($left ⇒ $next)) by Compose;
-    6. $left ⇒ $next by MP from MP(5,3),MP(4,2);
-    7. ∀x, $left ⇒ $next by Gen from 6;
-    8. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) by Induction;
-    9. ∀x, $left by MP from MP(8,1),7;
+    4. $left ⇒ $next by proof FOL.ApplyUnder from 3,2;
+    5. ∀x, $left by proof PA.Induct from 1,4;
+}
+
+// Induct on the right argument, keeping x as a parameter.
+expr $succ : Formula = S(x) + y = S(x + y);
+expr $succNext : Formula = S(x) + S(y) = S(x + S(y));
+proof SuccPlus in PA : ∀x y, $succ {
+    1. x + Zero = x by AddZero;
+    2. x = x + Zero by proof FOL.Symmetry from 1 with $x := z;
+    3. S(x) + Zero = S(x) by AddZero;
+    4. S(x) + Zero = S(x + Zero) by proof FOL.Rewrite from 2,3
+       with $x := z, $p := S(x) + Zero = S(z);
+
+    5. S(x) + S(y) = S(S(x) + y) by AddSucc;
+    6. $succ ⇒ (S(x) + S(y) = S(S(x) + y) ⇒ S(x) + S(y) = S(S(x + y)))
+       by Replace with $x := z, $p := S(x) + S(y) = S(z);
+    7. $succ ⇒ S(x) + S(y) = S(S(x + y)) by proof FOL.ApplyUnder from 6,5;
+    8. x + S(y) = S(x + y) by AddSucc;
+    9. S(x + y) = x + S(y) by proof FOL.Symmetry from 8 with $x := z;
+    10. $succ ⇒ $succNext by proof FOL.Rewrite from 9,7
+       with $x := z, $p := $succ ⇒ S(x) + S(y) = S(z);
+    11. ∀y, $succ by proof PA.Induct from 4,10;
+    12. ∀x y, $succ by Gen from 11;
 }

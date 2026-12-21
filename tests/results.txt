@@ -298,6 +298,7 @@ ok PA distinguishes actual letter codes
 ok PA distinguishes implication and first letter
 ok PA rejects collapsed letter index
 ok PA rejects erased implication
+ok PA raw induction instance
 ok PA rejects wrong induction base
 ok PA rejects mismatched induction step
 ok PA rejects false equality replacement
@@ -305,4 +306,19 @@ ok arithmetic quantifier shadowing
 ok arithmetic quantifier rejects capture
 ok arithmetic distribution rejects free parameter
 ok PA induction allows free parameters
-307 tests passed
+ok derived rule with inferred parameters
+ok explicit derived arguments
+ok missing derived premise
+ok ordered derived premises
+ok derived result mismatch
+ok conflicting named binding
+ok cannot use later evidence
+ok no late schema premises
+ok derived proof cannot bypass MP
+ok specialization needs missing term
+ok specialization checks substitution
+ok child supplies its own proofs to parent template
+ok PA successor addition with nested rewrites
+ok nested rewrite checks predicate
+ok translation sees original MP after expansion
+323 tests passed
