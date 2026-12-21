@@ -1,0 +1,19 @@
+language One { X ::= A | B; }
+language Two { Y ::= C | D; }
+
+system Start using One { derive X; axiom First: A; }
+system End using Two { derive Y; axiom Last: C; axiom Other: D; }
+proof Input in Start : A { 1. A by First; }
+proof Output in End : C { 1. C by Last; }
+proof Wrong in End : D { 1. D by Other; }
+
+translation Send: Start -> End {
+    fold convert: X -> Y {
+        A => C;
+        B => D;
+    }
+    proofmap move via convert { First => End.Output; }
+}
+
+translate Send { proof Copy = move(Start.Input); }
+proof Again in End : C { 1. C by proof End.Copy; }

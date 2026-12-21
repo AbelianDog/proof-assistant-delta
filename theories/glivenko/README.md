@@ -46,11 +46,21 @@ G(A → B) 是 ¬¬(A → B)，与 G(A) → G(B) 的句法不同。IPC.NNMP 解�
 
 取 E = p ∨ ¬p，A = ¬¬E，B = E。CPL.Excluded 用两条已证前提 ¬¬E → E 与 ¬¬E 推出 E。IPC.ExcludedViaMP 分别取两条前提的真实译文，证明它们，再用 NNMP 得到 G(E)。可把最后一行改为 `4. $em by MP from 1,3;`，观察前提匹配失败。CPL.Recover 演示反方向，先引用 IPC 的译文证明，再用经典消去。
 
+## 自动翻译整份证明
+
+```sh
+./delta --brief --fuel=30000000 theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta theories/glivenko/automatic.delta
+```
+
+在 [example.delta](example.delta) 中，proofmap lift via formula 指定要证明的结论。共同公理交给 Intro，消去公理交给 NNElimination，MP 的两条前提翻译后交给 NNMP。[automatic.delta](automatic.delta) 仅指定输入证明和结果名。最后 CheckImage 用生成的 IPC.AutoPeirce 证明已有的译文。可以在末尾追加 `translate Glivenko { proof Another = lift(CPL.Minor); }`。
+
+自动版本逐步重建展开后的源推导，比手写的直接证明耗费更多预算。默认预算下可能得到 Incomplete。去掉最后一个文件即可运行较短的手写对照。
+
 ## 一般结论与核验范围
 
 对本项目的无前提演算，有 CPL ⊢ A 当且仅当 IPC ⊢ ¬¬A。正向按有限推导归纳。IPC 自身公理用 Intro，新增的消去公理用 NNElimination，唯一推理规则 MP 用 NNMP。反向利用 IPC 的每条规则均为 CPL 的规则，再在 CPL 中消去两次否定。
 
-这段归纳是外部数学证明。Delta 实际核验了上表中的具体源定理、译文、一次 MP 的模拟和一次反向恢复。模板在调用时才核验实例。项目未实现任意证明的自动转换，也未在另一个形式系统中证明一般结论。
+这段归纳是外部数学证明。Delta 实际核验了上表中的具体源定理、译文、一次 MP 的模拟和一次反向恢复。模板在调用时才核验实例。程序可尝试转换本演算中任意已核验的具体证明。尚未在另一个形式系统中证明它对所有输入都成功。
 
 ## 参照工作
 

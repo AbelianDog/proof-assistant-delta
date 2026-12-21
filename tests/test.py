@@ -589,9 +589,9 @@ project=arithmetic('hilbert')+addition+arithmetic('encoding','example')
 run('PA proves left zero by induction',addition,0,'PASS PA.ZeroPlus')
 run('PA distinguishes actual letter codes',project,0,'PASS PA.Distinct')
 run('PA distinguishes implication and first letter',project,0,'PASS PA.IdentityNotFirst')
-mutation('PA rejects collapsed letter index',project,'S(S(Code.letter($j)))','Code.letter($j)','condition rejected')
-mutation('PA rejects erased implication',project,'S(S(S(S(Zero)) × Code.pair(Code.formula($a),Code.formula($b))))',
-         'Code.formula($a)','condition rejected')
+mutation('PA rejects collapsed letter index',project,'S(S($j))','$j','condition rejected')
+mutation('PA rejects erased implication',project,'S(S(S(S(Zero)) × PairCode($a,$b)))',
+         '$a','condition rejected')
 induction=addition.split('proof ZeroPlus')[0]+'''
 proof Instance in PA : Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) {
     1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) by Induction;
@@ -863,4 +863,31 @@ expr $t:L.Term = Num($n);
 print $t;''',0,'L.Num(42)')
 run('numeric shape cannot bind','language L { V ::= nat | ident::SmallLetter; T ::= V | "∀" V T as All binder; }',1,'binder needs')
 run('nat id is not a formula',theory('ipc')+'expr $bad:Prop = 1;',1,'expected Prop')
+auto=glivenko+source('theories/glivenko/automatic.delta')
+run('automatic Glivenko proof trees',auto,0,'PASS IPC.CheckImage',fuel=30000000,timeout=60)
+run('automatic proof budget',auto,2,'Incomplete')
+run('quoted proof plan includes used scripts',glivenko+'print reify(Glivenko.lift);',0,'Script(IPC.NNMP')
+mutation('missing MP case',glivenko,'MP => IPC.NNMP;','','missing proof case MP')
+mutation('duplicate MP case',glivenko,'MP => IPC.NNMP;','MP => IPC.NNMP; MP => IPC.NNMP;','duplicate case')
+mutation('missing shared cases',glivenko,'shared axioms => IPC.Intro;','','missing proof case')
+mutation('wrong target template',glivenko,'IPC.NNMP;','CPL.X;','expected target proof')
+simple=source('textbook/lessons/11.delta')
+run('proof map quotes abbreviation body',glivenko+'print reify(Glivenko.lift);',0,'Abbreviation(NN,')
+run('proof map reflects changed template',simple.replace('=> End.Output','=> End.Wrong').split('translate Send')[0]+
+    'print reify(Send.move);',0,'Case(First, End.Wrong)')
+run('independent proof map',simple,0,'PASS End.Again')
+mutation('valid proof of wrong conclusion',simple,'=> End.Output','=> End.Wrong','translated conclusion mismatch')
+mutation('wrong proof endpoint',simple,'move(Start.Input)','move(End.Output)','expected concrete source proof')
+mutation('fold missing constructor',simple,'B => D;','','missing fold case B')
+mutation('fold repeats constructor',simple,'B => D;','A => D;','duplicate fold case')
+mutation('fold foreign target',simple,'A => C;','A => B;','foreign constructor')
+run('reject open fold',simple.replace('X ::= A','X ::= ident::SmallLetter | A'),1,'open fold sort')
+run('fold compiled recursive call',project+'print reify(Code.formula);',0,'Code.letter($i)')
+oldEncoding=source('tests/legacy/encoding015.delta').replace('Code','Previous')
+run('old and new PA encoding agree on nested formula',project+oldEncoding+"""
+expr $nested : Prop = ($identity → F) → ($second → $first);
+expr $old : Term = translate Previous.formula($nested);
+expr $new : Term = translate Code.formula($nested);
+proof Compare in PA : $old = $new { 1. $old = $new by Refl; }
+""",0,'PASS PA.Compare',fuel=1000000)
 print(count,'tests passed')

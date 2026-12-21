@@ -409,4 +409,22 @@ ok suffix conflicts with indexed
 ok scoped nat and literal matching
 ok numeric shape cannot bind
 ok nat id is not a formula
-411 tests passed
+ok automatic Glivenko proof trees
+ok automatic proof budget
+ok quoted proof plan includes used scripts
+ok missing MP case
+ok duplicate MP case
+ok missing shared cases
+ok wrong target template
+ok proof map quotes abbreviation body
+ok proof map reflects changed template
+ok independent proof map
+ok valid proof of wrong conclusion
+ok wrong proof endpoint
+ok fold missing constructor
+ok fold repeats constructor
+ok fold foreign target
+ok reject open fold
+ok fold compiled recursive call
+ok old and new PA encoding agree on nested formula
+429 tests passed

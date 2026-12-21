@@ -496,6 +496,7 @@ struct Runtime {
     }
     void function(Parser&p,string prefix=""){
         string n=prefix+p.name();
+        require(!plans.count(n),"duplicate proof map");
         if(!legacy)require(n.find('.',prefix.size())==string::npos,"expected local map name");
         checkFunctionConflict(n,signature.count(n));
         require(!macros.count(n)&&!functions.count(n)&&n!="infer"&&n!="lift"&&n!="eq"&&n!="check"&&n!="split"&&n!="to_ast"&&n!="isBinder"&&n!="reify"&&n!="system_code"&&n!="endpoints","duplicate function "+n);
@@ -549,6 +550,7 @@ struct Runtime {
         if(h=="reify"||h=="system_code"){
             require(t.args.size()==1&&t.args[0].args.empty(),"quote name expected");
             auto&defs=h=="reify"?functions:systems;
+            if(h=="reify"&&plans.count(t.args[0].tag))return quotePlan(t.args[0].tag);
             require(defs.count(t.args[0].tag),"unknown definition");
             return bundle(defs.at(t.args[0].tag));
         }
@@ -624,7 +626,12 @@ struct Runtime {
                 require((systems.count(s)||s=="DML.Syntax")&&systems.count(d),"unknown endpoint");
                 require(!endpoints.count(n),"duplicate translation");
                 endpoints[n]=Tree("Endpoints",{Tree(s),Tree(d)});
-                p.expect("{");while(!p.take("}")){p.expect(legacy?"fn":"map");function(p,n+".");}
+                p.expect("{");
+                while(!p.take("}")){
+                    if(sigils&&p.take("proofmap"))proofMap(p,n,s,d);
+                    else if(sigils&&p.take("fold"))foldMap(p,n,s,d);
+                    else{p.expect(legacy?"fn":"map");function(p,n+".");}
+                }
             }else if(!legacy){
                 require(p.peek()=="print","expected declaration or print (use --legacy for 0.5 files)");
                 p.expect("print");

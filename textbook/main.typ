@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.15.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.16.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,11 +17,11 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面九课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.15.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.16.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
-  #set text(size: 10.5pt)
+  #set text(size: 10pt)
   #set par(leading: 0.55em)
   #outline(title: [目录],depth: 1)
 ]
@@ -246,6 +246,18 @@ BigWord 也接受单个大写字母，所以原证明仍然能通过。再试着
 #code("./delta --brief theories/hoare.delta examples/hoare.delta","运行")
 #output("PASS Hoare.CopyNext\nPASS Hoare.Reset\nPASS Hoare.Countdown")
 练习：只把第 1 行前提改成 `S(x) = x`，再运行。检查器会拒绝，因为右边的 x 也必须替换。后两份证明分别处理条件分支和循环。循环只保证程序退出时满足后置条件。
+
+#chapter[第十一课　翻译一份证明]
+Start 只有一条公理，能推出 A。我们约定 A 译成 C，B 译成 D。在 End 中，C 和 D 都有证明。能否随便挑一个交给翻译程序？
+#lesson("11")
+#output("PASS Start.Input = A\nPASS End.Output = C\nPASS End.Wrong = D\nSend : Start -> End\nPASS End.Copy from Start.Input via Send.move\nPASS End.Again = C")
+先看 fold。它列出每个构造子的像。尽管 Start 目前只证明了 A，B 也是合法公式，因此也要给出 B 的译文。
+
+再看 proofmap。via convert 要求目标证明的结论与 convert 给出的译文相同。Start.Input 只用了 First，程序便查找 First 这一行，取出 End.Output。核验通过后得到 End.Copy，最后一行可以像平常一样引用它。
+
+练习：把 First 右边的 End.Output 换成 End.Wrong。后者确实证明了 D，但 A 的译文是 C，所以会看到 translated conclusion mismatch。改回原名，删掉 B 的翻译分支，再观察 missing fold case。
+
+多步推导的例子见 theories/glivenko/automatic.delta。程序先翻译前提的证明，再按当前规则选用目标证明模板。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

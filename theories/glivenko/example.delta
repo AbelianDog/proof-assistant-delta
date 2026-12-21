@@ -4,6 +4,11 @@ system CPL extends IPC {
 }
 translation Glivenko: CPL -> IPC {
     map formula($a:Prop)->Prop { NN($a) }
+    proofmap lift via formula {
+        shared axioms => IPC.Intro;
+        Eliminate => IPC.NNElimination;
+        MP => IPC.NNMP;
+    }
 }
 
 expr $p : Prop = P(0);

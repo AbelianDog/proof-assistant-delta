@@ -288,6 +288,7 @@ string surface(const Tree& t,bool nested=false)const{
     for(size_t i=0;i<t.args.size();++i)value+=(i?", ":"")+surface(t.args[i]);
     return value+")";
 }
+#include "translation.inc"
 void translateBlock(Parser& p){
     auto group=p.name();
     require(endpoints.count(group),"unknown translation "+group);
@@ -296,6 +297,7 @@ void translateBlock(Parser& p){
     p.expect("{");
     cout<<group<<" : "<<ends[0].tag<<" -> "<<ends[1].tag<<"\n";
     while(!p.take("}")){
+        if(p.take("proof")){translatedProof(p,group);continue;}
         auto name=p.metaName();p.expect("=");
         require(!expressions.count(name),"duplicate expr "+name);
         auto mapName=p.name(),key=group+"."+mapName;

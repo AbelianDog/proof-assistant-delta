@@ -1,20 +1,14 @@
-// F = 0, atom i = 2i+1, implication a → b = 2(1+pair(a,b)).
-// The result is a closed arithmetic term. PA does not have a Pair symbol.
+// Children in a fold already denote their images.
+abbr PairCode($a:Term,$b:Term):Term = ($a + $b) × ($a + $b) + $a;
 translation Code: CPL -> PA {
-    map letter($i:Index)->Term {
-        match $i {
-            Z => S(Zero),
-            Next($j) => S(S(Code.letter($j)))
-        }
+    fold letter: Index -> Term {
+        Z => S(Zero);
+        Next($j) => S(S($j));
     }
-    map pair($a:Term,$b:Term)->Term {
-        ($a + $b) × ($a + $b) + $a
-    }
-    map formula($p:Prop)->Term {
-        match $p {
-            F => Zero,
-            Atom($i) => Code.letter($i),
-            $a → $b => S(S(S(S(Zero)) × Code.pair(Code.formula($a),Code.formula($b))))
-        }
+    map pair($a:Term,$b:Term)->Term { PairCode($a,$b) }
+    fold formula: Prop -> Term {
+        F => Zero;
+        Atom($i) => $i;
+        $a → $b => S(S(S(S(Zero)) × PairCode($a,$b)));
     }
 }

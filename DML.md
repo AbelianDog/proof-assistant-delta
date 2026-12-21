@@ -1,4 +1,4 @@
-# DML 0.15.0 使用手册
+# DML 0.16.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -233,6 +233,42 @@ print $image;
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 
 在 [Replay](theories/classical/replay.delta) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
+
+### fold 按构造子翻译
+
+在 [PA 编码](theories/classical/pa/encoding.delta) 中，先用 fold letter 将 Index 译成 Term，再写
+
+```delta
+fold formula: Prop -> Term {
+    F => Zero;
+    Atom($i) => $i;
+    $a → $b => S(S(S(S(Zero)) × PairCode($a,$b)));
+}
+```
+
+每个构造子出现一次，只拆一层，孩子必须用互异的元变量。右侧写目标对象表达式。$i 是编号的译文，$a 和 $b 是已经翻译的子公式。同类别递归，其他类别用本组先前声明的 fold，nat 原样传递。每组每个输入类别只允许一个 fold。含开放符号、标识符、类别包含的输入类别暂用普通 map。调用和引用与 map 相同。
+
+### proofmap 由一份证明构造另一份证明
+
+在 translation 中，先写单参数的公式映射，再用它规定各步的目标。
+
+```delta
+proofmap lift via formula {
+    shared axioms => IPC.Intro;
+    Eliminate => IPC.NNElimination;
+    MP => IPC.NNMP;
+}
+```
+
+显式分支按源规则名选择目标系统中的证明或模板，前提数与顺序对应。未列出的无条件公理若在两边定义完全相同，可用 shared axioms 指定统一模板，模板接收这条目标公理的证明。所有源规则都须覆盖。参数从目标结论及已翻译的前提推断。无法推断时该实例失败。普通 map 不受这些限制。
+
+```delta
+translate Glivenko {
+    proof AutoEM = lift(CPL.Excluded);
+}
+```
+
+输入必须是源系统的具体证明。输出登记为 IPC.AutoEM，可用 by proof IPC.AutoEM 引用。执行时检查每步的目标证明与指定译文，失败时不会登记该证明。用 print reify(Glivenko.lift) 查看翻译表及相关定义。运行命令和预算见 [Glivenko 实验](theories/glivenko/README.md)。[第十一课](textbook/lessons/11.delta) 可独立运行。
 
 ## 兼容模式
 

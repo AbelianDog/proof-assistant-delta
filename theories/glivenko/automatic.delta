@@ -1,0 +1,9 @@
+// Run after example.delta. Translate the actual expanded CPL proof trees.
+translate Glivenko {
+    proof AutoDNE = lift(CPL.Elimination);
+    proof AutoEM = lift(CPL.Excluded);
+    proof AutoPeirce = lift(CPL.PeirceLaw);
+}
+proof CheckImage in IPC : $peirce {
+    1. $peirce by proof IPC.AutoPeirce;
+}

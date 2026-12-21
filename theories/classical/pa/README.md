@@ -34,6 +34,8 @@ Forward 顺用等式，Backward 逆用等式，IfEqual 把等式留作蕴涵的�
 
 ## 翻译的选择与代价
 
+fold formula 的右侧直接使用孩子的译文。Atom 中的编号由前面的 fold letter 翻译，蕴涵的两个子公式由 formula 递归翻译。PairCode 是算术缩写。回归使用[旧程序](../../../tests/legacy/encoding015.delta)比较一条嵌套公式的实际结果，尚未证明所有输入上的等价性。
+
 [encoding.delta](encoding.delta) 把一条命题公式译为闭算术项。以下用通常的自然数运算说明其预期值，a、b 表示左右子公式的编码值。
 
 | 公式 | 编码值 |

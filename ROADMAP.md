@@ -1,6 +1,10 @@
 # Delta 开发状态与待决问题
 
-基线为 0.15.0。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+基线为 0.16.0。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+
+## 0.16 已交付
+
+[五阶段计划](TRANSLATION.md)的前两项已有可运行片段。fold 处理封闭构造子类别，proofmap 用规则分支和目标模板翻译具体证明。下一步评估重复子树的成本、显式传递源规则参数、翻译复合与依赖封闭。没有得到一般正确性证书。
 
 ## 当前主线：形式系统之间的翻译
 
@@ -50,7 +54,7 @@
 
 ## 翻译与元理论的设计讨论
 
-[Glivenko 实验](theories/glivenko/README.md)已核验三个定理的译文、一次 MP 模拟和反向恢复。下一步可研究按源推导自动组合 Intro、NNElimination 和 NNMP 的证明。
+[Glivenko 实验](theories/glivenko/README.md)已核验三个定理的译文、一次 MP 模拟和反向恢复。automatic.delta 已能沿源推导自动组合 Intro、NNElimination 和 NNMP。
 
 见[在元理论中自然地研究对象理论](DESIGN-TRANSLATION.md)。以有限文字赋值的真值引理为比较案例，考察具体编码、非逻辑符号的取用、目标系统独立性及推导展开。候选接口尚未定案。评价时同时检查数学正文能否直接阅读，以及所用元理论依据能否完整追溯。
 
@@ -75,7 +79,7 @@
 
 ## 0.6 已交付
 
-默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的十个独立文件和 examples/conditions.delta 使用新语法。theories/ipc.delta 与 examples/ipc.delta 提供首个迁移的理论和分行证明。
+默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的十一个独立文件和 examples/conditions.delta 使用新语法。theories/ipc.delta 与 examples/ipc.delta 提供首个迁移的理论和分行证明。
 
 一阶签名复用和理论迁移已在 0.14 验证。后续可研究 Fitch 假设块及证明依赖管理。Translation 已展示证明到数词和公式的两种输出，调用接口仍属实验。未实现多源系统、动态系统构造、封闭依赖重放或一般正确性证书。
 
@@ -130,4 +134,4 @@
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 411 项，含 textbook 十课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 429 项，含 textbook 十一课及错误练习。Visual Studio 构建仍待验证。
