@@ -1,10 +1,14 @@
 # Delta 开发状态与待决问题
 
-基线为 0.12.0。0.12 引入 via context，支持从两个表达式提取替换位置。重放复用已核验的行结论，最终完整复查。PA.AddComm 已在默认预算下通过。下一步建议按[PA 证明计划](theories/classical/pa/PLAN.md)验证有限序列的读写和公式编码保真。PA 内的编码保真、可靠性和完全性仍未完成。
+基线为 0.13.0。0.12 引入 via context，支持从两个表达式提取替换位置。重放复用已核验的行结论，最终完整复查。PA.AddComm 已在默认预算下通过。下一步建议按[PA 证明计划](theories/classical/pa/PLAN.md)验证有限序列的读写和公式编码保真。PA 内的编码保真、可靠性和完全性仍未完成。
 
 下列优先级是交接建议。用户尚未确定下一版范围，示意接口名不代表已发布语法。
 
 见 [0.6 设计讨论记录](DESIGN-0.6.md)。多重继承、菱形继承及跨多级祖先的自动证明引用列入后续计划，本轮暂缓。
+
+## 0.13 已交付
+
+支持六种 ident 类别、固定名字与开放类别混写、名称排他检查及扩张时的标识符快照。见[第十课](textbook/lessons/10.dml)。Representation 仍在设计阶段，拟先对无程序化侧条件的文法和规则验证自动表示。见[设计记录](DESIGN-TRANSLATION.md#representation-的边界)。
 
 ## 0.10 已交付
 
@@ -38,7 +42,7 @@
 
 ## 0.6 已交付
 
-默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的九个独立文件和 examples/conditions.dml 使用新语法。theories/ipc06.dml 与 examples/ipc06.dml 提供首个迁移的理论和分行证明。
+默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的十个独立文件和 examples/conditions.dml 使用新语法。theories/ipc06.dml 与 examples/ipc06.dml 提供首个迁移的理论和分行证明。
 
 下一步优先验证 0.6 的一阶签名复用和理论迁移，研究 Fitch 假设块及证明依赖管理。Translation 已展示证明到数词和公式的两种输出，调用接口仍属实验。未实现多源系统、动态系统构造、封闭依赖重放或一般正确性证书。
 
@@ -93,4 +97,4 @@
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 332 项，含 textbook 九课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 367 项，含 textbook 十课及错误练习。Visual Studio 构建仍待验证。

@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.12.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.13.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面九课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.12.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.13.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #outline(title: [目录],depth: 1)
 == 第一次运行
 在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
@@ -208,6 +208,21 @@ Zero + y = slot","原式、目标、提取出的公式")
 PASS PA.SuccPlus
 PASS PA.AddComm")
 练习：把第 4 行的 Backward 改成 Forward。此时要求把 y + Zero 换成 y，方向与目标相反。恢复 Backward 后再运行一次。
+
+#chapter[第十课　规定名字的写法]
+我们想让命题字母可以用 p、q，也可以用任选的单个大写字母。另有一类人名，允许用大写首字母或 Alice 这样的名字。
+#lesson("10")
+#output("PASS Logic.Example = Imp(@P, Imp(@q, @P))")
+为什么证明里能直接写 q，P 却要先登记？第 2 行已经列出了 p 和 q。竖线表示另一个选择。`ident::BigLetter` 规定以后可以登记哪种名字。第 6 行才选定 P 和 Q。删去其中的 P 再运行，检查器就找不到证明里的 P 了。
+
+Atom 和 Name 都允许单个大写字母。把第 7 行的 X 换成 P，运行后会看到 `overlapping identifier`。第 6 行已将 P 登记为命题字母。恢复 X 后，两类名字就能分清了。
+
+== 练习　允许 PA 当作命题字母
+先把第 6 行改成 `symbol P, Q, PA : Atom;`。PA 有两个字母，所以不符合 BigLetter。要允许任意长度的全大写单词，把第 2 行改为
+#code("Atom ::= p | q | ident::BigWord;","替换第 2 行")
+BigWord 也接受单个大写字母，所以原证明仍然能通过。再试着把证明中的 P 全部换成 PA。
+
+小写字母和全小写单词分别用 SmallLetter 和 SmallWord。Capitalized 接受 Alice，拒绝 ALICE 和 A。Any 允许字母起首，后面可以带数字和下划线。使用时都要加上 `ident::`。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

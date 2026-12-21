@@ -1,0 +1,15 @@
+language Letters {
+    Atom ::= p | q | ident::BigLetter;
+    Name ::= ident::BigLetter | ident::Capitalized;
+    Fm ::= Atom | Fm "→" Fm as Imp right 20;
+}
+symbol P, Q : Atom;
+symbol X, Alice : Name;
+
+system Logic using Letters {
+    derive Fm;
+    axiom K($a:Fm,$b:Fm): $a → ($b → $a);
+}
+proof Example in Logic : P → (q → P) {
+    1. P → (q → P) by K;
+}

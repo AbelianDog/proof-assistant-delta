@@ -1,8 +1,10 @@
-# Delta 0.12.0
+# Delta 0.13.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
-**[读教程 PDF](textbook/Delta.pdf)** · [九个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+**[读教程 PDF](textbook/Delta.pdf)** · [十个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.13 支持 `Atom ::= p | q | ident::BigLetter;`。固定名字可以直接使用，符合类别的新名字用 symbol 登记。见[第十课](textbook/lessons/10.dml)。
 
 0.12 可以从改写前后的表达式提取替换位置。见 [PA 加法交换律](theories/classical/pa/addition.dml)和[无前提可靠性与完全性的证明计划](theories/classical/pa/PLAN.md)。
 

@@ -63,7 +63,7 @@ struct Runtime {
     }
     void add(string h,string type,vector<string> args,string scope){
         checkFunctionConflict(h,functions.count(h));
-        require(!macros.count(h)&&!signature.count(h)&&isupper((unsigned char)h[0]),"duplicate or invalid constructor "+h);
+        require(category(h).empty()&&!macros.count(h)&&!signature.count(h)&&isupper((unsigned char)h[0]),"duplicate or invalid constructor "+h);
         signature[h]={type,args};owner[h]=scope;
     }
     string sortOf(const Tree&t,const map<string,string>&vars={},string scope="",string lang=""){
@@ -97,7 +97,24 @@ struct Runtime {
     map<string,map<string,Parser::Op>> localOps;
     map<string,vector<pair<string,int>>> grammar;
     map<string,string> languageParent;
-    set<string> openNames;
+    // A class constrains later declarations. Only names and series confer membership.
+    map<string,set<string>> openNames;
+    using NameTest=bool (*)(const string&);
+    static bool small(char c){return c>='a'&&c<='z';}
+    static bool big(char c){return c>='A'&&c<='Z';}
+    const map<string,NameTest> nameTests={
+        {"SmallLetter",[](const string& n){return n.size()==1&&small(n[0]);}},
+        {"BigLetter",[](const string& n){return n.size()==1&&big(n[0]);}},
+        {"SmallWord",[](const string& n){return all_of(n.begin(),n.end(),small);}},
+        {"BigWord",[](const string& n){return all_of(n.begin(),n.end(),big);}},
+        {"Capitalized",[](const string& n){return n.size()>1&&big(n[0])&&all_of(n.begin()+1,n.end(),small);}},
+        {"Any",[](const string& n){return small(n[0])||big(n[0]);}}
+    };
+    bool allowsName(const string& sort,const string& id)const{
+        for(auto& key:openNames.at(sort))
+            if(key.empty()?small(id[0]):nameTests.at(key)(id))return true;
+        return false;
+    }
     struct Family {string input,result;};
     map<string,Family> families;
     #include "imports.inc"
@@ -183,7 +200,7 @@ struct Runtime {
                         for(auto& v:a)v=qualify(v);
                         op.ctor=qualify(op.ctor);
                         p.ops[symbol]=op;
-                        require(scoped||category(symbol).empty(),"operator shadows identifier");
+                        require(category(scoped?l+"."+symbol:symbol).empty(),"operator shadows identifier");
                         if(op.kind=="binder"){
                             require(a[1]==s,"binder must bind its result category");
                             binders.insert(op.ctor);
@@ -191,20 +208,27 @@ struct Runtime {
                         ctor(op.ctor,s,a);
                         if(!scoped)ops=p.ops;
                     }else if(sigils&&h=="identifier"&&p.peek()!="("){
-                        require(openNames.insert(s).second,"duplicate open identifier "+s);
+                        require(openNames[s].insert("").second,"duplicate open identifier "+s);
                         def.args.emplace_back("OpenIdentifier",vector<Tree>{Tree(s)});
-                    }else if(h=="identifier"||h=="indexed"){
-                        auto entries=p.list([&]{return p.name();});
+                    }else if(sigils&&h=="ident"&&p.take(":")){
+                        p.expect(":");auto key=p.name();
+                        require(nameTests.count(key),"unknown identifier class ident::"+key);
+                        require(openNames[s].insert(key).second,"duplicate identifier class "+key);
+                        def.args.emplace_back("IdentifierClass",vector<Tree>{Tree(s),Tree(key)});
+                    }else if(h=="identifier"||h=="indexed"||
+                             (sigils&&small(h[0])&&p.peek()!="("&&!sorts.count(qualify(h)))){
+                        auto entries=(h=="identifier"||h=="indexed")?
+                            p.list([&]{return p.name();}):vector<string>{h};
                         require(!entries.empty(),"empty identifier class");
                         for(auto& n:entries){
                             bool seq=h=="indexed";
-                            require(islower((unsigned char)n[0])&&n.find('.')==string::npos&&
+                            require((small(n[0])||(sigils&&!seq&&big(n[0])))&&n.find('.')==string::npos&&
                                 n!="true"&&n!="false"&&(!seq||!isdigit((unsigned char)n.back())),
                                 "invalid identifier "+n);
                             n=qualify(n);
-                            require(category(n).empty(),"overlapping identifier "+n);
-                            for(auto& item:ops){
-                                string r=item.first;
+                            require(category(n).empty()&&!signature.count(n)&&!macros.count(n),"overlapping identifier "+n);
+                            for(auto& item:p.ops){
+                                string r=scoped?l+"."+item.first:item.first;
                                 if(seq)while(!r.empty()&&isdigit((unsigned char)r.back()))r.pop_back();
                                 require(r!=n,"identifier shadows operator");
                             }
@@ -243,7 +267,7 @@ struct Runtime {
             bool inhabited=false;
             for(auto& v:names)inhabited|=accepts(v.second,ty);
             for(auto& v:series)inhabited|=accepts(v.second,ty);
-            for(auto& v:openNames)inhabited|=accepts(v,ty);
+            for(auto& v:openNames)inhabited|=accepts(v.first,ty);
             require(inhabited,"binder needs an identifier category");
             for(auto& c:signature)require(!accepts(c.second.first,ty),"compound binder category");
             for(auto& f:families)require(!accepts(f.second.result,ty),"compound binder category");
@@ -278,8 +302,14 @@ struct Runtime {
                     "invalid symbol "+id);
             auto name=scoped?lang+"."+id:id;
             if(variable){
-                require(islower((unsigned char)id[0])&&category(name).empty()&&!functions.count(name),
+                require(allowsName(kind,id),"identifier "+id+" does not match "+kind);
+                require(category(name).empty()&&!functions.count(name)&&!signature.count(name)&&!macros.count(name),
                         "invalid or overlapping identifier "+name);
+                // Extensions replay a snapshot, including names declared before extends.
+                if(scoped){
+                    for(auto& token:vector<string>{kind.substr(lang.size()+1),"+","=","identifier","(",id,")",";"})
+                        grammar.at(lang).emplace_back(token,0);
+                }
                 names[name]=kind;
                 langs.at(lang).args.emplace_back("Identifier",vector<Tree>{Tree(kind),Tree(name)});
             }else{
@@ -468,7 +498,9 @@ struct Runtime {
         if(p.take("match")){
             def.args.push_back(p.expr());p.expect("{");
             while(!p.take("}")){
-                auto pat=p.expr();if(sigils)patternNames(pat,lang);
+                auto pat=p.expr();
+                // lastRule returns a rule tag even when an object has the same spelling.
+                if(sigils&&def.args[3].tag!="lastRule")patternNames(pat,lang);
                 p.expect("=>");auto rhs=p.expr();
                 def.args.emplace_back("Case",vector<Tree>{pat,rhs});
                 if(!p.take(",")){p.expect("}");break;}

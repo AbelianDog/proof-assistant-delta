@@ -1,4 +1,4 @@
-# DML 0.12.0 使用手册
+# DML 0.13.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -29,8 +29,34 @@ expr $p : Fm = R(Next(x),Zero);
 
 - 裸 identifier 允许补充小写开头的对象名。identifier(x,y) 仅列举已有名，indexed(x) 提供编号系列。未声明的名字不会自动创建。
 - 族写在相关类别之后。Term* 表示由具体声明给出参数个数，每个位置接受 Term。元数为非负整数，声明后固定。无参数族如 Constant 直接取名。构造子以大写字母开头。族名由语言作者选择。
-- symbol 在当前进程的后续文件中有效，可写在 system 之前或之后。对于 scoped 语言 L，写 `symbol x : L.Var;` 或 `symbol R : L.Predicate(2);`。派生语言继承文法，各自登记所用的名字。尚不支持 proof 内局部声明。
+- symbol 在当前进程的后续文件中有效，可写在 system 之前或之后。对于 scoped 语言 L，写 `symbol x : L.Var;` 或 `symbol R : L.Predicate(2);`。派生语言继承文法和扩张时已有的标识符，后续登记各自独立。符号族的具体构造子仍须各自登记。尚不支持 proof 内局部声明。
 - symbol 增加的名字保留在树中，不附加公理。abbr 给已有表达式起简写，使用时展开。原始谓词可作为公式的构造子，目前不能把谓词头单独传给证明模板。
+
+### 限定标识符的拼写
+
+```dml
+language Letters {
+    Atom ::= p | q | ident::BigLetter;
+    Name ::= ident::BigLetter | ident::Capitalized;
+}
+symbol P, Q : Atom;
+symbol X, Alice : Name;
+```
+
+p 和 q 已可使用。P 和 Q 必须先由 symbol 登记。用 `|` 合并多个分支，或用 `Atom += ident::BigWord;` 追加类别。一个名字只需符合其中一项。完整证明见[第十课](textbook/lessons/10.dml)。
+
+| 分支 | ASCII 拼写 | 示例 |
+|---|---|---|
+| `ident::SmallLetter` | 一个小写字母 | x |
+| `ident::BigLetter` | 一个大写字母 | P |
+| `ident::SmallWord` | 一个或多个小写字母 | x、alpha |
+| `ident::BigWord` | 一个或多个大写字母 | P、PA |
+| `ident::Capitalized` | 一个大写字母后接至少一个小写字母 | Alice |
+| `ident::Any` | 字母起首，后接任意个字母、数字或下划线 | X_12 |
+
+true 和 false 保留。已声明的范畴名作为分支表示包含。其他小写起首的普通名字可直接列举。大写 P 单独作分支仍是构造子，要列举固定的大写标识符用 `identifier(P)`。旧版 identifier、identifier(x,y) 和 indexed(x) 仍可用。
+
+范围重叠不冲突，但同一命名空间内具体名字只能登记一次。上例再写 `symbol P : Name;` 会报 overlapping identifier。用 scoped 让独立语言复用名字。扩张时已登记的标识符会被继承，旧脚本若在扩张后重复登记同一名字需删去重复声明。system_code 同时保留类别限制和实际声明。
 
 ## 语言与表达式
 

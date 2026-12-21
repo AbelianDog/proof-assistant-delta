@@ -693,4 +693,62 @@ proof Result in S : A {
     1. A by Start;
 '''+''.join(f'    {i}. A by Join from {i-1},{i-1};\n' for i in range(2,16))+
 '    16. A by Start; }',2,'Incomplete',fuel=500)
+letters=source('textbook/lessons/10.dml')
+run('mixed literal and open identifiers',letters,0,'PASS Logic.Example = Imp(@P, Imp(@q, @P))')
+for kind,good,bad in [
+    ('SmallLetter','x','xx'),('BigLetter','X','x'),('SmallWord','alpha','aB'),
+    ('BigWord','PA','Pa'),('Capitalized','Group','GRoup'),('Any','X_12','_')]:
+    grammar=f'language L {{ T ::= ident::{kind}; }}'
+    run('accept '+kind,grammar+f'symbol {good} : T; expr $a:T = {good}; print $a;',0,'@'+good)
+    run('reject '+kind,grammar+f'symbol {bad} : T;',1,'does not match')
+run('quoted name constraint',letters+'print system_code(Logic);',0,'IdentifierClass(Atom, BigLetter)')
+run('quoted actual identifier',letters+'print system_code(Logic);',0,'Identifier(Atom, P)')
+mutation('no implicit declaration',letters,'symbol P, Q','symbol Q','unknown object')
+run('same class distinct sorts',letters+'symbol P : Name;',1,'overlapping identifier')
+run('different overlapping classes','language L { V ::= ident::SmallWord; C ::= ident::SmallLetter; } symbol a : V; symbol a : C;',1,'overlapping identifier')
+run('literal claimed before open name','language L { V ::= x; C ::= ident::SmallLetter; } symbol x : C;',1,'overlapping identifier')
+run('constructor claimed before name','language L { V ::= A | ident::BigLetter; } symbol A : V;',1,'overlapping identifier')
+run('name claimed before constructor','language L { V ::= ident::BigLetter; symbol Op : V; } symbol A : V; symbol A : Op;',1,'invalid constructor')
+run('unknown class','language L { V ::= ident::Unknown; }',1,'unknown identifier class')
+run('duplicate class','language L { V ::= ident::Any | ident::Any; }',1,'duplicate identifier class')
+run('protected boolean','language L { V ::= ident::Any; } symbol true : V;',1,'invalid symbol')
+scopedNames='''
+language A scoped { V ::= ident::BigWord; W ::= ident::Any; }
+symbol P : A.V;
+language B extends A {}
+language C scoped { V ::= ident::BigLetter; }
+symbol P : C.V;
+symbol Q : A.V;
+symbol Q : B.W;
+expr $p : B.V = P;
+print $p;
+'''
+run('scoped name snapshot and reuse',scopedNames,0,'@B.P')
+run('inherited name occupied',scopedNames+'symbol P : B.W;',1,'overlapping identifier')
+run('uppercase binder names','''
+language L { V ::= ident::BigLetter; F ::= R(V,V) | "∀" V F as All binder; }
+symbol X, Y : V;
+abbr Bind($p:F):F = ∀X, $p;
+expr $q:F = Bind(R(X,X));
+print $q;''',0,'All(@Y, R(@X, @X))')
+run('translation matches uppercase identifier',letters+'''
+expr $letter:Atom = P;
+translation Rename: Logic -> Logic {
+    map rename($a:Atom)->Atom { match $a { P => Q, _ => p } }
+}
+print Rename.rename($letter);''',0,'@Q')
+run('rule and identifier have independent names',letters+'''
+symbol K : Atom;
+translation Inspect: Logic -> Logic {
+    map last($d:Proof)->Atom { match lastRule($d) { K => P, _ => q } }
+}
+print Inspect.last(Logic.Example);''',0,'\n@P\n')
+run('uppercase explicit identifier','language L { T ::= identifier(P); } expr $x:T = P; print $x;',0,'@P')
+run('uppercase identifier blocks abbreviation',letters+'abbr P($a:Atom):Atom = $a;',1,'invalid abbreviation')
+run('capitalized needs suffix','language L { T ::= ident::Capitalized; } symbol P : T;',1,'does not match')
+run('class union via extension','language L { V ::= ident::SmallLetter; V += ident::BigLetter; } symbol x, X : V;')
+exercise=letters.replace('P, Q : Atom','P, Q, PA : Atom')
+run('lesson ten rejects long letter',exercise,1,'does not match Atom')
+run('lesson ten accepts capital words',exercise.replace('BigLetter','BigWord',1)
+    .replace('P → (q → P)','PA → (q → PA)'),0,'Imp(@PA, Imp(@q, @PA))')
 print(count,'tests passed')

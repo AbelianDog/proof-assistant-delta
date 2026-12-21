@@ -22,7 +22,7 @@ void inspectTemplate(const Tree& t,set<string> bound,bool& binds){
 
 void abbreviation(Parser& p){
     auto n=p.name();
-    require(isupper((unsigned char)n[0])&&!macros.count(n)&&!functions.count(n)&&
+    require(category(n).empty()&&isupper((unsigned char)n[0])&&!macros.count(n)&&!functions.count(n)&&
             !signature.count(n),"invalid abbreviation "+n);
     auto params=p.params();
     require(!params.args.empty(),"abbreviation needs a parameter");

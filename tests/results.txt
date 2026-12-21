@@ -330,4 +330,39 @@ ok context cannot capture a variable
 ok unused invalid proof line still checked
 ok translation sees original MP after expansion
 ok unused expanded branch is budgeted
-332 tests passed
+ok mixed literal and open identifiers
+ok accept SmallLetter
+ok reject SmallLetter
+ok accept BigLetter
+ok reject BigLetter
+ok accept SmallWord
+ok reject SmallWord
+ok accept BigWord
+ok reject BigWord
+ok accept Capitalized
+ok reject Capitalized
+ok accept Any
+ok reject Any
+ok quoted name constraint
+ok quoted actual identifier
+ok no implicit declaration
+ok same class distinct sorts
+ok different overlapping classes
+ok literal claimed before open name
+ok constructor claimed before name
+ok name claimed before constructor
+ok unknown class
+ok duplicate class
+ok protected boolean
+ok scoped name snapshot and reuse
+ok inherited name occupied
+ok uppercase binder names
+ok translation matches uppercase identifier
+ok rule and identifier have independent names
+ok uppercase explicit identifier
+ok uppercase identifier blocks abbreviation
+ok capitalized needs suffix
+ok class union via extension
+ok lesson ten rejects long letter
+ok lesson ten accepts capital words
+367 tests passed
