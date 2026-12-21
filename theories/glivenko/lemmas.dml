@@ -1,0 +1,97 @@
+// Load after theories/ipc06.dml. All auxiliary proofs live in IPC.
+abbr Not($a:Prop):Prop = $a → Bot;
+abbr NN($a:Prop):Prop = Not(Not($a));
+abbr DNE($a:Prop):Prop = NN($a) → $a;
+abbr EM($a:Prop):Prop = $a ∨ Not($a);
+abbr Peirce($a:Prop,$b:Prop):Prop = (($a → $b) → $a) → $a;
+
+proof schema Id($a:Prop) in IPC : $a → $a {
+    1. $a → (($a → $a) → $a) by A;
+    2. $a → ($a → $a) by A;
+    3. ($a → (($a → $a) → $a)) → (($a → ($a → $a)) → ($a → $a)) by B;
+    4. $a → $a by MP from MP(3,1),2;
+}
+
+// Postcompose with a known implication.
+proof schema Post($a:Prop,$b:Prop,$c:Prop) in IPC : ($c → $a) → ($c → $b) {
+    1. premise $a → $b;
+    2. ($a → $b) → ($c → ($a → $b)) by A;
+    3. ($c → ($a → $b)) → (($c → $a) → ($c → $b)) by B;
+    4. ($c → $a) → ($c → $b) by MP from 3,MP(2,1);
+}
+proof schema Chain($a:Prop,$b:Prop,$c:Prop) in IPC : $a → $c {
+    1. premise $a → $b;
+    2. premise $b → $c;
+    3. ($a → $b) → ($a → $c) by proof IPC.Post from 2;
+    4. $a → $c by MP from 3,1;
+}
+
+// Applying a function to its argument. For b = Bot this introduces NN.
+proof schema Eval($a:Prop,$b:Prop) in IPC : $a → (($a → $b) → $b) {
+    1. ($a → $b) → ($a → $b) by proof IPC.Id($a → $b);
+    2. (($a → $b) → ($a → $b)) → ((($a → $b) → $a) → (($a → $b) → $b)) by B;
+    3. $a → (($a → $b) → $a) by A;
+    4. $a → (($a → $b) → $b) by proof IPC.Chain from 3,MP(2,1);
+}
+proof schema Contra($a:Prop,$b:Prop) in IPC : Not($b) → Not($a) {
+    1. premise $a → $b;
+    2. Not($b) → ($a → Not($b)) by A;
+    3. ($a → Not($b)) → (($a → $b) → Not($a)) by B;
+    4. Not($b) → (($a → $b) → Not($a)) by proof IPC.Chain from 2,3;
+    5. ($a → $b) → (Not($b) → ($a → $b)) by A;
+    6. (Not($b) → (($a → $b) → Not($a))) →
+       ((Not($b) → ($a → $b)) → (Not($b) → Not($a))) by B;
+    7. Not($b) → Not($a) by MP from MP(6,4),MP(5,1);
+}
+
+// Both cases imply c. Refuting c would give both Not(a) and NN(a).
+proof schema Split($a:Prop,$c:Prop) in IPC : NN($c) {
+    1. premise $a → $c;
+    2. premise Not($a) → $c;
+    3. Not($c) → Not($a) by proof IPC.Contra from 1;
+    4. Not($c) → NN($a) by proof IPC.Contra from 2;
+    5. (Not($c) → NN($a)) → ((Not($c) → Not($a)) → NN($c)) by B;
+    6. NN($c) by MP from MP(5,4),3;
+}
+
+proof schema NNExcluded($a:Prop) in IPC : NN(EM($a)) {
+    1. $a → EM($a) by InL;
+    2. Not($a) → EM($a) by InR;
+    3. NN(EM($a)) by proof IPC.Split from 1,2;
+}
+proof schema NNElimination($a:Prop) in IPC : NN(DNE($a)) {
+    1. $a → DNE($a) by A;
+    2. Not($a) → Not(NN($a)) by proof IPC.Eval(Not($a),Bot);
+    3. Bot → $a by Absurd;
+    4. Not(NN($a)) → DNE($a) by proof IPC.Post from 3;
+    5. Not($a) → DNE($a) by proof IPC.Chain from 2,4;
+    6. NN(DNE($a)) by proof IPC.Split from 1,5;
+}
+proof schema NNPeirce($a:Prop,$b:Prop) in IPC : NN(Peirce($a,$b)) {
+    1. $a → Peirce($a,$b) by A;
+    2. Bot → $b by Absurd;
+    3. Not($a) → ($a → $b) by proof IPC.Post from 2;
+    4. ($a → $b) → Peirce($a,$b) by proof IPC.Eval($a → $b,$a);
+    5. Not($a) → Peirce($a,$b) by proof IPC.Chain from 3,4;
+    6. NN(Peirce($a,$b)) by proof IPC.Split from 1,5;
+}
+
+// A theorem of IPC can always be wrapped in two negations.
+proof schema Intro($a:Prop) in IPC : NN($a) {
+    1. premise $a;
+    2. $a → NN($a) by proof IPC.Eval($a,Bot);
+    3. NN($a) by MP from 2,1;
+}
+
+// Under Not(b), any a → b would give Not(a), contradicting line 2.
+proof schema NNMP($a:Prop,$b:Prop) in IPC : NN($b) {
+    1. premise NN($a → $b);
+    2. premise NN($a);
+    3. Not($b) → ($a → Not($b)) by A;
+    4. ($a → Not($b)) → (($a → $b) → Not($a)) by B;
+    5. Not($b) → (($a → $b) → Not($a)) by proof IPC.Chain from 3,4;
+    6. (($a → $b) → Not($a)) → Not($a → $b) by proof IPC.Post from 2;
+    7. Not($b) → Not($a → $b) by proof IPC.Chain from 5,6;
+    8. NN($a → $b) → NN($b) by proof IPC.Contra from 7;
+    9. NN($b) by MP from 8,1;
+}

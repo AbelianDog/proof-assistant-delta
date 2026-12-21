@@ -19,6 +19,8 @@
 
 ## 翻译与元理论的设计讨论
 
+[Glivenko 实验](theories/glivenko/README.md)已核验三个定理的译文、一次 MP 模拟和反向恢复。下一步可研究按源推导自动组合 Intro、NNElimination 和 NNMP 的证明。
+
 见[在元理论中自然地研究对象理论](DESIGN-TRANSLATION.md)。以有限文字赋值的真值引理为比较案例，考察具体编码、非逻辑符号的取用、目标系统独立性及推导展开。候选接口尚未定案。评价时同时检查数学正文能否直接阅读，以及所用元理论依据能否完整追溯。
 
 ## 0.9 已交付
@@ -97,4 +99,4 @@
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 367 项，含 textbook 十课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 373 项，含 textbook 十课及错误练习。Visual Studio 构建仍待验证。

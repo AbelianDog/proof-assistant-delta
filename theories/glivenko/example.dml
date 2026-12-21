@@ -1,0 +1,70 @@
+// Same grammar, different proof systems. No classical rule is available to IPC.
+system CPL extends IPC {
+    axiom Eliminate($a:Prop): DNE($a);
+}
+translation Glivenko: CPL -> IPC {
+    map formula($a:Prop)->Prop { NN($a) }
+}
+
+expr $p : Prop = P(Z);
+expr $q : Prop = P(S(Z));
+
+proof Major in CPL : DNE(EM($p)) {
+    1. DNE(EM($p)) by Eliminate;
+}
+proof Minor in CPL : NN(EM($p)) {
+    1. NN(EM($p)) by proof IPC.NNExcluded($p);
+}
+proof Excluded in CPL : EM($p) {
+    1. DNE(EM($p)) by proof CPL.Major;
+    2. NN(EM($p)) by proof CPL.Minor;
+    3. EM($p) by MP from 1,2;
+}
+proof Elimination in CPL : DNE($p) {
+    1. DNE($p) by Eliminate;
+}
+proof PeirceLaw in CPL : Peirce($p,$q) {
+    1. EM($p) by proof CPL.Excluded;
+    2. $p → Peirce($p,$q) by A;
+    3. Bot → $q by Absurd;
+    4. Not($p) → ($p → $q) by proof IPC.Post from 3;
+    5. ($p → $q) → Peirce($p,$q) by proof IPC.Eval($p → $q,$p);
+    6. Not($p) → Peirce($p,$q) by proof IPC.Chain from 4,5;
+    7. ($p → Peirce($p,$q)) → ((Not($p) → Peirce($p,$q)) →
+       (EM($p) → Peirce($p,$q))) by Cases;
+    8. Peirce($p,$q) by MP from MP(MP(7,2),6),1;
+}
+
+translate Glivenko {
+    $em = formula(CPL.Excluded);
+    $dne = formula(CPL.Elimination);
+    $peirce = formula(CPL.PeirceLaw);
+}
+proof ExcludedImage in IPC : $em {
+    1. $em by proof IPC.NNExcluded($p);
+}
+proof EliminationImage in IPC : $dne {
+    1. $dne by proof IPC.NNElimination($p);
+}
+proof PeirceImage in IPC : $peirce {
+    1. $peirce by proof IPC.NNPeirce($p,$q);
+}
+
+// Replay the last inference of CPL.Excluded on its actual translated inputs.
+translate Glivenko {
+    $major = formula(CPL.Major);
+    $minor = formula(CPL.Minor);
+}
+proof ExcludedViaMP in IPC : $em {
+    1. $major by proof IPC.NNElimination(EM($p));
+    2. NN(EM($p)) by proof IPC.NNExcluded($p);
+    3. $minor by proof IPC.Intro from 2;
+    4. $em by proof IPC.NNMP from 1,3;
+}
+
+// The reverse direction uses classical elimination, never an IPC rule.
+proof Recover in CPL : EM($p) {
+    1. $em by proof IPC.ExcludedImage;
+    2. $em → EM($p) by Eliminate;
+    3. EM($p) by MP from 2,1;
+}

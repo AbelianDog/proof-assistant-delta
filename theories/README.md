@@ -1,3 +1,7 @@
+## 经典到直觉主义的翻译
+
+[Glivenko 双重否定翻译](glivenko/README.md)复用 IPC，演示公式翻译与推导模拟的区别。
+
 ## 0.6 直觉主义命题逻辑
 
 从项目根目录运行 `./delta theories/ipc06.dml examples/ipc06.dml`。以下保留旧理论的使用说明。

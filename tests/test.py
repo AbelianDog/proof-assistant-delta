@@ -751,4 +751,16 @@ exercise=letters.replace('P, Q : Atom','P, Q, PA : Atom')
 run('lesson ten rejects long letter',exercise,1,'does not match Atom')
 run('lesson ten accepts capital words',exercise.replace('BigLetter','BigWord',1)
     .replace('P → (q → P)','PA → (q → PA)'),0,'Imp(@PA, Imp(@q, @PA))')
+glivenko='\n'.join(source(f) for f in ('theories/ipc06.dml',
+    'theories/glivenko/lemmas.dml','theories/glivenko/example.dml'))
+run('Glivenko three images, MP and recovery',glivenko,0,'PASS CPL.Recover')
+mutation('Glivenko rejects identity map',glivenko,'{ NN($a) }','{ $a }','line goal mismatch')
+mutation('Glivenko rejects wrong source theorem',glivenko,'formula(CPL.PeirceLaw)',
+         'formula(CPL.Excluded)','line goal mismatch')
+mutation('Glivenko translated premises need NNMP',glivenko,'by proof IPC.NNMP from 1,3',
+         'by MP from 1,3','premise mismatch MP')
+mutation('Glivenko translated premises ordered',glivenko,'by proof IPC.NNMP from 1,3',
+         'by proof IPC.NNMP from 3,1','schema premise mismatch')
+mutation('Glivenko cannot import classical elimination into IPC',glivenko,
+         '$dne by proof IPC.NNElimination($p)','$dne by Eliminate','unknown rule Eliminate')
 print(count,'tests passed')

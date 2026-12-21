@@ -365,4 +365,10 @@ ok capitalized needs suffix
 ok class union via extension
 ok lesson ten rejects long letter
 ok lesson ten accepts capital words
-367 tests passed
+ok Glivenko three images, MP and recovery
+ok Glivenko rejects identity map
+ok Glivenko rejects wrong source theorem
+ok Glivenko translated premises need NNMP
+ok Glivenko translated premises ordered
+ok Glivenko cannot import classical elimination into IPC
+373 tests passed
