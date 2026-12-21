@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.16.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.17.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.16.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.17.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 10pt)
   #set par(leading: 0.55em)
@@ -257,7 +257,7 @@ Start 只有一条公理，能推出 A。我们约定 A 译成 C，B 译成 D。
 
 练习：把 First 右边的 End.Output 换成 End.Wrong。后者确实证明了 D，但 A 的译文是 C，所以会看到 translated conclusion mismatch。改回原名，删掉 B 的翻译分支，再观察 missing fold case。
 
-多步推导的例子见 theories/glivenko/automatic.delta。程序先翻译前提的证明，再按当前规则选用目标证明模板。
+另一个练习：运行 `./delta examples/witness.delta`。Item(7) 译成 Exists，模板却要用 7 构造 Mark(7)。`with $w := $index` 把源规则的编号交给目标模板。删去这段再运行，看看为什么仅凭 Exists 推不出编号。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

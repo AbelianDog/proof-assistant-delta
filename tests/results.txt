@@ -427,4 +427,18 @@ ok fold foreign target
 ok reject open fold
 ok fold compiled recursive call
 ok old and new PA encoding agree on nested formula
-429 tests passed
+ok proof map binds a hidden witness
+ok missing witness cannot be inferred
+ok unknown source field
+ok unknown target field
+ok duplicate witness
+ok unknown argument map
+ok mapped witness matches checked condition
+ok mapped witness tamper
+ok mapped witness type
+ok plan includes witness program
+ok plan includes witness binding
+ok translated projection returns supplied proof
+ok binding cannot override goal
+ok Glivenko replay with reduced budget
+443 tests passed

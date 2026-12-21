@@ -59,14 +59,17 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
     const auto& s=target.empty()?script.system:target;
     require(supplied.size()==script.premises,"wrong schema premise count");
     vector<Tree> records,goals;
+    // Supplied premises live in the caller throughout this synchronous replay.
+    auto evidenceAt=[&](size_t i)->const Tree&{
+        return i<supplied.size()?*supplied[i]:records.at(i);
+    };
     for(auto& line:script.lines){
         try{
             auto goal=replace_vars(line.goal,args);
             Tree record;
             if(records.size()<script.premises){
                 // Caller matched this instantiated premise against an earlier checked line.
-                chargeProof(*supplied[records.size()]);
-                record=*supplied[records.size()];
+                // Keep only the line number until a primitive step needs a copy.
             }else if(line.citation){
                 auto& src=scripts.at(line.reason);
                 if(src.params.args.empty()){
@@ -87,7 +90,7 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
                             auto index=line.refs[i];
                             require(match(src.lines[i].goal,goals[index],bindings,true),
                                     "schema premise mismatch "+line.reason);
-                            evidence.push_back(&records[index]);
+                            evidence.push_back(&evidenceAt(index));
                         }
                     }
                     for(auto& v:src.params.args){
@@ -110,8 +113,8 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
                 for(size_t i=0;i<line.refs.size();++i){
                     auto index=line.refs[i];
                     require(match(r[2].args[i],goals[index],bindings,sigils),"premise mismatch "+line.reason);
-                    chargeProof(records[index]);
-                    from.args.push_back(records[index]);
+                    chargeProof(evidenceAt(index));
+                    from.args.push_back(evidenceAt(index));
                     known.push_back(&goals[index]);
                 }
                 for(auto& v:r[1].args){
@@ -126,6 +129,10 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
         }catch(const runtime_error& e){throw runtime_error(line.at+" "+e.what());}
     }
     require(goals.back()==replace_vars(script.goal,args),"final goal mismatch");
+    if(records.size()==supplied.size()){
+        chargeProof(*supplied.back());
+        return *supplied.back();
+    }
     return move(records.back());
 }
 // Elaborate R(1,S(2)) into ordinary lines. Only written lines get numbers.

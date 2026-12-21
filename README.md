@@ -1,8 +1,10 @@
-# Delta 0.16.0
+# Delta 0.17.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [十一个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.17 的 proofmap 可以把源规则的实例参数传给目标证明模板。见[隐藏见证的例子](examples/witness.delta)。Glivenko 自动翻译减少了反复复制和核验。
 
 0.16 新增 fold 和 proofmap。[第十一课](textbook/lessons/11.delta)展示如何检查证明的译文。[Glivenko 实验](theories/glivenko/README.md)自动构造 IPC 推导。后续目标见[五阶段研究计划](TRANSLATION.md)。
 

@@ -49,7 +49,7 @@ G(A → B) 是 ¬¬(A → B)，与 G(A) → G(B) 的句法不同。IPC.NNMP 解�
 ## 自动翻译整份证明
 
 ```sh
-./delta --brief --fuel=30000000 theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta theories/glivenko/automatic.delta
+./delta --brief --fuel=2000000 theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta theories/glivenko/automatic.delta
 ```
 
 在 [example.delta](example.delta) 中，proofmap lift via formula 指定要证明的结论。共同公理交给 Intro，消去公理交给 NNElimination，MP 的两条前提翻译后交给 NNMP。[automatic.delta](automatic.delta) 仅指定输入证明和结果名。最后 CheckImage 用生成的 IPC.AutoPeirce 证明已有的译文。可以在末尾追加 `translate Glivenko { proof Another = lift(CPL.Minor); }`。

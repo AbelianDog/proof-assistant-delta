@@ -1,4 +1,4 @@
-# DML 0.16.0 使用手册
+# DML 0.17.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -260,7 +260,7 @@ proofmap lift via formula {
 }
 ```
 
-显式分支按源规则名选择目标系统中的证明或模板，前提数与顺序对应。未列出的无条件公理若在两边定义完全相同，可用 shared axioms 指定统一模板，模板接收这条目标公理的证明。所有源规则都须覆盖。参数从目标结论及已翻译的前提推断。无法推断时该实例失败。普通 map 不受这些限制。
+显式分支按源规则名选择目标系统中的证明或模板，前提数与顺序对应。未列出的无条件公理若在两边定义完全相同，可用 shared axioms 指定统一模板，模板接收这条目标公理的证明。所有源规则都须覆盖。未指定的参数从目标结论及已翻译的前提推断。无法推断时该实例失败。普通 map 不受这些限制。
 
 ```delta
 translate Glivenko {
@@ -269,6 +269,18 @@ translate Glivenko {
 ```
 
 输入必须是源系统的具体证明。输出登记为 IPC.AutoEM，可用 by proof IPC.AutoEM 引用。执行时检查每步的目标证明与指定译文，失败时不会登记该证明。用 print reify(Glivenko.lift) 查看翻译表及相关定义。运行命令和预算见 [Glivenko 实验](theories/glivenko/README.md)。[第十一课](textbook/lessons/11.delta) 可独立运行。
+
+### 把源规则的参数传给证明模板
+
+[完整示例](examples/witness.delta)中，Give 的结论 Item(7) 译成 Exists。这个目标不包含 7，但目标模板要先证明 Mark(7)。在显式分支末尾写
+
+```delta
+Give => Marks.Introduce with $w := $index;
+```
+
+左边的 $w 来自目标模板，右边的 $index 来自当前源规则的参数表。若要先转换编号，可在同一 translation 中先定义 `map number($i:nat)->nat { $i }`，再写 `with $w := number($index)`。此处直接使用组内的一元映射名。多个绑定用逗号分隔。shared axioms 没有统一的源参数表，不接受 with。
+
+参数在每个步骤重新取值，须与目标和所有前提一致。名称和重复绑定在声明时检查，类型和实际匹配在执行时检查。运行 `./delta examples/witness.delta`，再删掉 with 子句，比较结果。
 
 ## 兼容模式
 

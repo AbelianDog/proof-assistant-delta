@@ -1,0 +1,36 @@
+// The translated conclusion hides the index. Its proof still needs a witness.
+language Source { Fact ::= Item(nat); }
+system Items using Source {
+    derive Fact;
+    axiom Give($index:nat): Item($index);
+}
+proof Seven in Items : Item(7) {
+    1. Item(7) by Give;
+}
+
+language Target { Claim ::= Mark(nat) | Exists; }
+system Marks using Target {
+    derive Claim;
+    axiom Make($n:nat): Mark($n);
+    rule Forget($n:nat) {
+        premise Mark($n);
+        conclude Exists;
+    }
+}
+proof schema Introduce($w:nat) in Marks : Exists {
+    1. Mark($w) by Make;
+    2. Exists by Forget from 1;
+}
+
+translation Hide: Items -> Marks {
+    map formula($a:Fact)->Claim { Exists }
+    proofmap send via formula {
+        Give => Marks.Introduce with $w := $index;
+    }
+}
+translate Hide {
+    proof Some = send(Items.Seven);
+}
+proof Check in Marks : Exists {
+    1. Exists by proof Marks.Some;
+}

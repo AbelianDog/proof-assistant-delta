@@ -3,6 +3,7 @@ struct Plan {
     string source,target,formula;
     map<string,string> cases;
     set<string> shared;
+    map<string,Env> inputs;
 };
 map<string,Plan> plans;
 
@@ -11,7 +12,7 @@ void proofMap(Parser& p,const string& group,const string& s,const string& d){
     require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&!plans.count(key),
             "invalid or duplicate proof map "+key);
     p.expect("via");
-    Plan plan{s,d,group+"."+p.name(),{},{}};
+    Plan plan{s,d,group+"."+p.name(),{},{},{}};
     require(functions.count(plan.formula)&&functions.at(plan.formula).args[1].args.size()==1,
             "expected earlier unary formula map");
     string common;
@@ -21,8 +22,30 @@ void proofMap(Parser& p,const string& group,const string& s,const string& d){
         string rule;
         if(shared)p.expect("axioms");
         else{rule=p.name();ruleOf(s,rule);}
-        p.expect("=>");auto name=p.name();p.expect(";");
+        p.expect("=>");auto name=p.name();
         require(scripts.count(name)&&scripts.at(name).system==d,"expected target proof "+name);
+        if(!shared&&p.take("with")){
+            auto& params=ruleOf(s,rule).args[1].args;
+            auto& slots=scripts.at(name).params.args;
+            do{
+                auto slot=p.metaName();p.expect(":");p.expect("=");
+                require(any_of(slots.begin(),slots.end(),[&](const Tree& v){return v.tag==slot;}),
+                        "unknown template parameter "+slot);
+                string fn;
+                if(p.peek()!="$"){
+                    fn=group+"."+p.name();p.expect("(");
+                    require(functions.count(fn)&&functions.at(fn).args[1].args.size()==1,
+                            "expected earlier unary map "+fn);
+                }
+                auto field=p.metaName();
+                require(any_of(params.begin(),params.end(),[&](const Tree& v){return v.tag==field;}),
+                        "unknown source parameter "+field);
+                Tree value(field);
+                if(!fn.empty()){p.expect(")");value=Tree(fn,{Tree(field)});}
+                require(plan.inputs[rule].emplace(slot,move(value)).second,"duplicate template parameter "+slot);
+            }while(p.take(","));
+        }
+        p.expect(";");
         if(shared){
             require(common.empty(),"duplicate shared axioms");
             common=name;
@@ -66,6 +89,9 @@ Image imageOf(const Plan& plan,const Tree& source){
 
     auto& script=scripts.at(plan.cases.at(label));
     Env bindings;
+    auto explicitArgs=plan.inputs.find(label);
+    if(explicitArgs!=plan.inputs.end())
+        for(auto& field:explicitArgs->second)bindings[field.first]=eval(field.second,args);
     require(match(script.goal,goal,bindings,true),"translated conclusion mismatch "+label);
     vector<const Tree*> evidence;
     for(size_t i=0;i<children.size();++i){
@@ -77,7 +103,8 @@ Image imageOf(const Plan& plan,const Tree& source){
         typed(bindings.at(v.tag),v.args[0].tag);
     }
     auto record=replay(script,bindings,evidence);
-    require(check(plan.target,record)==goal,"translated proof mismatch "+label);
+    // replay verifies each new step and its conclusion. Recheck the entire
+    // tree once at registration instead of traversing all descendants here.
     return {move(goal),move(record)};
 }
 void translatedProof(Parser& p,const string& group){
@@ -90,6 +117,7 @@ void translatedProof(Parser& p,const string& group){
     auto dest=plan.target+"."+name;
     require(name.find('.')==string::npos&&!scripts.count(dest),"duplicate or invalid proof "+dest);
     auto image=imageOf(plan,scripts.at(input).record);
+    require(check(plan.target,image.record)==image.goal,"translated proof mismatch "+key);
     Script result;
     result.system=plan.target;result.goal=move(image.goal);result.record=move(image.record);
     scripts.emplace(dest,move(result));
@@ -103,6 +131,10 @@ Tree quotePlan(const string& key){
     set<string> pending,done;
     for(auto& c:plan.cases){
         code.args.emplace_back(plan.shared.count(c.first)?"Shared":"Case",vector<Tree>{Tree(c.first),Tree(c.second)});
+        auto inputs=plan.inputs.find(c.first);
+        if(inputs!=plan.inputs.end())
+            for(auto& field:inputs->second)
+                code.args.back().args.emplace_back("Bind",vector<Tree>{Tree(field.first),field.second});
         pending.insert(c.second);
     }
     while(!pending.empty()){

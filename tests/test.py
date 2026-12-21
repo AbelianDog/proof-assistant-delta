@@ -890,4 +890,38 @@ expr $old : Term = translate Previous.formula($nested);
 expr $new : Term = translate Code.formula($nested);
 proof Compare in PA : $old = $new { 1. $old = $new by Refl; }
 """,0,'PASS PA.Compare',fuel=1000000)
+witness=source('examples/witness.delta')
+run('proof map binds a hidden witness',witness,0,'PASS Marks.Check')
+mutation('missing witness cannot be inferred',witness,' with $w := $index','','cannot infer proof map parameter')
+mutation('unknown source field',witness,'$w := $index','$w := $absent','unknown source parameter')
+mutation('unknown target field',witness,'$w := $index','$bad := $index','unknown template parameter')
+mutation('duplicate witness',witness,'$w := $index','$w := $index, $w := $index','duplicate template parameter')
+mutation('unknown argument map',witness,'$w := $index','$w := missing($index)','expected earlier unary map')
+mapped=witness.replace('    proofmap','    map number($i:nat)->nat { match $i { 7 => 8 } }\n    proofmap').replace('$w := $index','$w := number($index)')
+mapped=mapped.replace('    axiom Make($n:nat): Mark($n);','''    condition eight($i:nat) { eq($i,8) }
+    rule Make($n:nat) { where eight($n); conclude Mark($n); }''')
+run('mapped witness matches checked condition',mapped,0,'PASS Marks.Check')
+mutation('mapped witness tamper',mapped,'7 => 8','7 => 9','condition rejected')
+mutation('mapped witness type',mapped,'$w := number($index)','$w := formula($index)','expected Fact')
+run('plan includes witness program',mapped+'print reify(Hide.send);',0,'Function(Hide.number,')
+run('plan includes witness binding',mapped+'print reify(Hide.send);',0,'Bind($w, Hide.number($index))')
+projection="""
+language L { T ::= A | B; }
+system S using L {
+    derive T;
+    axiom First: A;
+    rule Keep($a:T,$b:T) { premise $a; conclude $a; }
+}
+proof Base in S : A { 1. A by First; }
+proof Source in S : A { 1. A by First; 2. A by Keep from 1 with $b := B; }
+proof schema Return($x:T) in S : $x { 1. premise $x; }
+translation Test: S -> S {
+    map id($a:T)->T { $a }
+    proofmap move via id { First => S.Base; Keep => S.Return with $x := $a; }
+}
+translate Test { proof Copy = move(S.Source); }
+"""
+run('translated projection returns supplied proof',projection,0,'PASS S.Copy')
+mutation('binding cannot override goal',projection,'$x := $a','$x := $b','translated conclusion mismatch')
+run('Glivenko replay with reduced budget',auto,0,'PASS IPC.CheckImage',fuel=2000000,timeout=60)
 print(count,'tests passed')
