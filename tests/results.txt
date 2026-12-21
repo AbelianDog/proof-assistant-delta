@@ -301,6 +301,7 @@ ok PA rejects erased implication
 ok PA raw induction instance
 ok PA rejects wrong induction base
 ok PA rejects mismatched induction step
+ok PA explicit replacement
 ok PA rejects false equality replacement
 ok arithmetic quantifier shadowing
 ok arithmetic quantifier rejects capture
@@ -319,6 +320,14 @@ ok specialization needs missing term
 ok specialization checks substitution
 ok child supplies its own proofs to parent template
 ok PA successor addition with nested rewrites
+ok addition commutes within default budget
 ok nested rewrite checks predicate
+ok rewrite only changed occurrence
+ok rewrite both occurrences
+ok reject unrelated edit
+ok reject context arity
+ok context cannot capture a variable
+ok unused invalid proof line still checked
 ok translation sees original MP after expansion
-323 tests passed
+ok unused expanded branch is budgeted
+332 tests passed

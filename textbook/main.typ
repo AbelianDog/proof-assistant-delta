@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.11.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.12.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.11.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.12.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #outline(title: [目录],depth: 1)
 == 第一次运行
 在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
@@ -186,6 +186,28 @@ S 的三个参数依次填入 a、a → a、a，得到 X → (Y → Z)。这里�
 模板开头的 premise 列出需要的输入。把 A 填入 `$p`，从 A → B 读出 `$q` 是 B，从 B → C 读出 `$r` 是 C。模板第 4 行用第 2、1 行推出 B，第 5 行用第 3、4 行推出 C。Delta 会逐步检查这两次 MP。
 
 练习：把 Result 末行改为 `from 1,3,2;`。第二个输入现在是 B → C，但模板需要一个以 A 开头的蕴涵，所以匹配失败。恢复原顺序，再试着显式写出 `S.Twice(A,B,C)`。
+
+#chapter[实战　只改等式右边的 y]
+在加法交换律的归纳基例里，我们需要证明 0 + y = y + 0。先读下面四行。上方的 `$left` 已定义为 `Zero + x = x`。
+#code("1. ∀x, $left by proof PA.ZeroPlus;\n2. Zero + y = y by proof FOL.Specialize from 1 with $t := y;\n3. y + Zero = y by AddZero;\n4. Zero + y = y + Zero by proof FOL.Backward from 3,2;","AddComm 的前四行")
+第 1 行引用已经证明的左零律。第 2 行取 x 为 y。第 3 行是加法公理。现在有两份证明。
+#code("Zero + y = y
+     y + Zero = y","第 2 行和第 3 行的结论")
+第 4 行的 `from 3,2` 先给出要用的等式，再给出要改写的公式。Backward 从右向左使用第 3 行，把第 2 行右边的 y 换成 y + Zero。左边也有 y，为什么它没变？
+
+因为你写出了目标。模板比较原式与目标，只把发生变化的位置标出来。
+#code("Zero + y = y
+Zero + y = y + Zero
+Zero + y = slot","原式、目标、提取出的公式")
+在逻辑库中，Forward 使用 `$p via context($u,$v,$a,$b,slot)`。前两个参数给出原式和目标，接着是要替换的项与新项，最后是占位用的变量。Backward 先把等式反向，再调用 Forward。检查器还要核验把两个项分别填回 slot 后能否得到原式和目标。
+
+在项目根目录运行下面的命令。Windows 下把 delta 换成 delta.exe。
+#code("cd theories/classical/pa
+../../../delta --brief logic.dml substitution.dml pa.dml addition.dml","检查完整证明")
+#output("PASS PA.ZeroPlus
+PASS PA.SuccPlus
+PASS PA.AddComm")
+练习：把第 4 行的 Backward 改成 Forward。此时要求把 y + Zero 换成 y，方向与目标相反。恢复 Backward 后再运行一次。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

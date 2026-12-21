@@ -5,6 +5,7 @@ struct Line {
     vector<size_t> refs;
     vector<Tree> actual;
     Env given;
+    map<string,vector<Tree>> contexts;
     bool citation=false;
 };
 struct Script {
@@ -24,6 +25,34 @@ size_t number(Parser& p){
     require(!n.empty()&&isdigit((unsigned char)n[0]),"expected line number");
     ++p.pos;return stoul(n);
 }
+// Build a candidate argument from two concrete trees. The ordinary rule
+// checker still decides whether the resulting instance is admissible.
+Tree contextOf(const Tree& u,const Tree& v,const Tree& a,const Tree& b,const Tree& hole){
+    Frame frame(depth);tick();
+    if(u==v)return u;
+    if(u==a&&v==b)return hole;
+    require(u.tag==v.tag&&u.args.size()==v.args.size(),"unexplained context difference");
+    Tree out(u.tag);
+    for(size_t i=0;i<u.args.size();++i)
+        out.args.push_back(contextOf(u.args[i],v.args[i],a,b,hole));
+    return out;
+}
+Env argumentsOf(const Line& line,const Env& args){
+    Env bindings;
+    for(auto& v:line.given)bindings[v.first]=replace_vars(v.second,args);
+    for(auto& entry:line.contexts){
+        auto xs=entry.second;
+        for(auto& x:xs)x=replace_vars(move(x),args);
+        bindings[entry.first]=contextOf(xs[0],xs[1],xs[2],xs[3],xs[4]);
+    }
+    return bindings;
+}
+// A line may use the same premise twice. Charge the expanded steps before
+// copying, even on a branch that will not occur in the final derivation.
+void chargeProof(const Tree& proof){
+    Frame frame(depth);tick();
+    for(auto& sub:proof.args.at(3).args)chargeProof(sub);
+}
 Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supplied={},
             const string& target=""){
     Frame frame(depth);tick();
@@ -35,13 +64,17 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
             auto goal=replace_vars(line.goal,args);
             Tree record;
             if(records.size()<script.premises){
+                // Caller matched this instantiated premise against an earlier checked line.
+                chargeProof(*supplied[records.size()]);
                 record=*supplied[records.size()];
             }else if(line.citation){
                 auto& src=scripts.at(line.reason);
-                if(src.params.args.empty())record=src.record;
-                else{
-                    Env bindings;
-                    for(auto& v:line.given)bindings[v.first]=replace_vars(v.second,args);
+                if(src.params.args.empty()){
+                    require(src.goal==goal,"line goal mismatch");
+                    chargeProof(src.record);
+                    record=src.record;
+                }else{
+                    auto bindings=argumentsOf(line,args);
                     for(size_t i=0;i<line.actual.size();++i){
                         auto& v=src.params.args[i];
                         auto actual=replace_vars(line.actual[i],args);
@@ -61,27 +94,34 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
                         require(bindings.count(v.tag),"cannot infer schema parameter "+v.tag);
                         typed(bindings.at(v.tag),v.args[0].tag);
                     }
+                    require(replace_vars(src.goal,bindings)==goal,"line goal mismatch");
                     record=replay(src,bindings,evidence,src.premises?s:src.system);
                 }
-                if(s!=src.system&&!src.premises)retag(record,Tree(s));
+                if(s!=src.system&&!src.premises){
+                    retag(record,Tree(s));
+                    require(check(s,record)==goal,"line goal mismatch");
+                }
             }else{
                 auto& r=ruleOf(s,line.reason).args;
-                Env bindings;
-                for(auto& v:line.given)bindings[v.first]=replace_vars(v.second,args);
+                auto bindings=argumentsOf(line,args);
                 require(match(r[4],goal,bindings,sigils),"conclusion mismatch "+line.reason);
                 Tree from("From"),actual("Args");
+                vector<const Tree*> known;
                 for(size_t i=0;i<line.refs.size();++i){
                     auto index=line.refs[i];
                     require(match(r[2].args[i],goals[index],bindings,sigils),"premise mismatch "+line.reason);
+                    chargeProof(records[index]);
                     from.args.push_back(records[index]);
+                    known.push_back(&goals[index]);
                 }
                 for(auto& v:r[1].args){
                     require(bindings.count(v.tag),"missing parameter: use with "+v.tag);
                     actual.args.push_back(bindings.at(v.tag));
                 }
                 record=Tree("Step",{Tree(s),Tree(line.reason),move(actual),move(from)});
+                require(checkStep(s,record,&known)==goal,"line goal mismatch");
             }
-            require(check(s,record)==goal,"line goal mismatch");
+
             records.push_back(move(record));goals.push_back(move(goal));
         }catch(const runtime_error& e){throw runtime_error(line.at+" "+e.what());}
     }
@@ -114,10 +154,19 @@ size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const T
 }
 void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const Types& vars){
     if(p.take("with"))do{
-        auto v=p.metaName();p.expect(":");p.expect("=");
+        auto v=p.metaName();
         bool found=false;
         for(auto& param:params.args)found|=param.tag==v;
-        require(found&&line.given.emplace(v,object(p,l,vars)).second,"invalid explicit parameter "+v);
+        require(found&&!line.given.count(v)&&!line.contexts.count(v),"invalid explicit parameter "+v);
+        if(sigils&&p.take("via")){
+            p.expect("context");
+            auto xs=p.list([&]{return object(p,l,vars);});
+            require(xs.size()==5,"context expects five arguments");
+            line.contexts.emplace(v,move(xs));
+        }else{
+            p.expect(":");p.expect("=");
+            line.given.emplace(v,object(p,l,vars));
+        }
     }while(p.take(","));
 }
 void proofDef(Parser& p){
@@ -180,6 +229,7 @@ void proofDef(Parser& p){
     p.ops=ops;
     if(!schema){
         script.record=replay(script,{});
+        require(check(s,script.record)==script.goal,"final proof mismatch");
         cout<<"PASS "<<key;
         if(!brief)cout<<" = "<<script.goal;
         cout<<"\n";

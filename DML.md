@@ -1,4 +1,4 @@
-# DML 0.11.0 使用手册
+# DML 0.12.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -121,6 +121,14 @@ proof schema Twice($p:Fm,$q:Fm,$r:Fm) in S : $r {
 只有 proof schema 可以在开头连续列出编号的 premise。调用时必须按顺序提供全部证明，可用已有行或行内规则。省略位置参数时，先匹配目标，再匹配各前提。无法确定的参数用 with 指定。位置参数和 with 不能混用。
 
 前提是已证明的输入，没有引入或解除临时假设。直接子系统可用自己的证明调用父模板。每次调用都要核验展开的步骤及其侧条件。无前提模板仍按原方式传入全部参数。
+
+### 根据变化的位置填写参数
+
+在普通规则或带前提模板的 with 列表里，可将一项写为 `$p via context($u,$v,$a,$b,slot)`。五个参数都是调用处的对象表达式。依次给出原式、目标式、原子树、替换后的子树和占位表达式。例如从 `x + Zero = x + Zero` 到 `x + Zero = x`，将 `x + Zero` 换成 `x`，得到的参数是 `x + Zero = slot`。
+
+比较从根开始。相同部分原样保留；遇到指定的一对变化，填入占位表达式并停止向下比较；其余位置要求构造子与元数相同，递归比较所有孩子。不能解释的差异报 `unexplained context difference`。两式完全相同时返回原式。没有自动改名或绑定分析。
+
+[逻辑库](theories/classical/pa/logic.dml)的 Forward 用这一写法向 Rewrite 提供公式。候选参数仍受原有类别和侧条件约束。若 slot 与已有变量冲突，可直接调用 Rewrite 并用 with 指定其他变量和完整公式。参见[加法证明](theories/classical/pa/addition.dml)。
 
 ## 侧条件
 

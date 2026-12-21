@@ -394,7 +394,12 @@ struct Runtime {
         systems[s]=def;
         if(legacy&&!base.empty())parent[s]=base;
     }
-    Tree check(string s,const Tree&t){
+    Tree check(const string& s,const Tree&t){
+        return checkStep(s,t,nullptr);
+    }
+    // Replay may reuse conclusions of earlier checked lines in this system.
+    // External records and the final proof always take the recursive path.
+    Tree checkStep(const string& s,const Tree&t,const vector<const Tree*>* known){
         Frame frame(depth);tick();
         require(systems.count(s)&&t.tag=="Step"&&t.args.size()==4,"expected Step in "+s);
         const auto&a=t.args;
@@ -420,8 +425,12 @@ struct Runtime {
                     original.emplace(v.tag,move(old));
                 }
             }
-            for(size_t i=0;i<pre.size();++i)
-                require(check(s,a[3].args[i])==replace_vars(pre[i],env),"premise mismatch "+a[1].tag);
+            if(known)require(known->size()==pre.size(),"checked premise count");
+            for(size_t i=0;i<pre.size();++i){
+                auto expected=replace_vars(pre[i],env);
+                require(known?*known->at(i)==expected:check(s,a[3].args[i])==expected,
+                        "premise mismatch "+a[1].tag);
+            }
             for(auto&c:r.args[3].args){
                 require(functions.count(c.tag),"missing condition implementation "+c.tag);
                 require(eval(c,restricted?original:env)==Tree("true"),"condition rejected "+c.tag);

@@ -77,3 +77,24 @@ proof schema Symmetry($a:Term,$b:Term,$x:Var) in FOL : $b = $a {
     2. $a = $a by Refl;
     3. $b = $a by proof FOL.Rewrite from 1,2 with $x := $x, $p := $x = $a;
 }
+
+// A spare object variable for substitution. Use Rewrite explicitly if it clashes.
+symbol slot : Var;
+proof schema Forward($a:Term,$b:Term,$u:Formula,$v:Formula) in FOL : $v {
+    1. premise $a = $b;
+    2. premise $u;
+    3. $v by proof FOL.Rewrite from 1,2
+       with $x := slot, $p via context($u,$v,$a,$b,slot);
+}
+proof schema Backward($a:Term,$b:Term,$u:Formula,$v:Formula) in FOL : $v {
+    1. premise $a = $b;
+    2. premise $u;
+    3. $b = $a by proof FOL.Symmetry from 1 with $x := slot;
+    4. $v by proof FOL.Forward from 3,2;
+}
+proof schema IfEqual($a:Term,$b:Term,$u:Formula,$v:Formula) in FOL : $a = $b ⇒ $v {
+    1. premise $u;
+    2. $a = $b ⇒ ($u ⇒ $v) by Replace
+       with $x := slot, $p via context($u,$v,$a,$b,slot);
+    3. $a = $b ⇒ $v by proof FOL.ApplyUnder from 2,1;
+}

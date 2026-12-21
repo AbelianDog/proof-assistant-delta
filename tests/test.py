@@ -600,7 +600,13 @@ run('PA raw induction instance',induction)
 mutation('PA rejects wrong induction base',induction,'1. Zero + Zero = Zero','1. x + Zero = x','condition rejected')
 mutation('PA rejects mismatched induction step',induction,'1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next)',
          '1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $left)','condition rejected')
-mutation('PA rejects false equality replacement',addition,'$p := Zero + S(x) = S(y)',
+explicit=addition.split('proof ZeroPlus')[0]+'''
+proof Explicit in PA : $left ⇒ (Zero + S(x) = S(Zero + x) ⇒ $next) {
+    1. $left ⇒ (Zero + S(x) = S(Zero + x) ⇒ $next)
+       by Replace with $x := y, $p := Zero + S(x) = S(y);
+}'''
+run('PA explicit replacement',explicit)
+mutation('PA rejects false equality replacement',explicit,'$p := Zero + S(x) = S(y)',
          '$p := Zero + S(x) = y','condition rejected')
 names='symbol x, y, z : Var;\n'
 run('arithmetic quantifier shadowing',fol+names+'''
@@ -640,12 +646,51 @@ proof Example in Child : C {
     1. C by proof S.Twice from Start(),First(),Last();
 }''')
 run('PA successor addition with nested rewrites',addition,0,'PASS PA.SuccPlus')
-mutation('nested rewrite checks predicate',addition,'$p := S(x) + Zero = S(z)',
-         '$p := S(x) + Zero = z','condition rejected')
+run('addition commutes within default budget',addition,0,'PASS PA.AddComm')
+run('nested rewrite checks predicate',pa+names+'''
+proof Bad in PA : S(x) + Zero = S(x + Zero) {
+    1. x + Zero = x by AddZero;
+    2. x = x + Zero by proof FOL.Symmetry from 1 with $x := z;
+    3. S(x) + Zero = S(x) by AddZero;
+    4. S(x) + Zero = S(x + Zero) by proof FOL.Rewrite from 2,3
+       with $x := z, $p := S(x) + Zero = z;
+}''',1,'condition rejected')
+rewrite=pa+names+'''
+proof Change in PA : x + Zero = x {
+    1. x + Zero = x by AddZero;
+    2. x + Zero = x + Zero by Refl;
+    3. x + Zero = x by proof FOL.Forward from 1,2;
+}'''
+run('rewrite only changed occurrence',rewrite)
+run('rewrite both occurrences',rewrite.replace('3. x + Zero = x','3. x = x').replace('in PA : x + Zero','in PA : x'))
+mutation('reject unrelated edit',rewrite,'3. x + Zero = x','3. y = x','unexplained context difference')
+mutation('reject context arity',rewrite,'context($u,$v,$a,$b,slot);','context($u,$v,$a,$b);','context expects five')
+run('context cannot capture a variable',pa+names+'''
+proof Capture in PA : ∀x, x = x {
+    1. x + Zero = x by AddZero;
+    2. x + Zero = x + Zero by Refl;
+    3. ∀x, x + Zero = x + Zero by Gen from 2;
+    4. ∀x, x = x by proof FOL.Forward from 1,3;
+}''',1,'condition rejected')
+run('unused invalid proof line still checked',pa+names+'''
+proof Bad in PA : x = x {
+    1. x = Zero by Refl;
+    2. x = x by Refl;
+}''',1,'conclusion mismatch')
 run('translation sees original MP after expansion',derived+'''
 translation Inspect: S -> S {
     map result($d:Proof)->Fm { match lastRule($d) { MP => C } }
 }
 print Inspect.result(S.Result);
 ''',0,'\nC\n')
+run('unused expanded branch is budgeted','''
+language Copies { Fm ::= A; }
+system S using Copies {
+    axiom Start: A;
+    rule Join($p:Fm) { premise $p; premise $p; conclude $p; }
+}
+proof Result in S : A {
+    1. A by Start;
+'''+''.join(f'    {i}. A by Join from {i-1},{i-1};\n' for i in range(2,16))+
+'    16. A by Start; }',2,'Incomplete',fuel=500)
 print(count,'tests passed')

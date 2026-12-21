@@ -8,7 +8,7 @@
 ./delta --brief theories/classical/pa/hilbert.dml theories/classical/pa/logic.dml theories/classical/pa/substitution.dml theories/classical/pa/pa.dml theories/classical/pa/addition.dml theories/classical/pa/encoding.dml theories/classical/pa/example.dml
 ```
 
-应看到 PA.ZeroPlus、PA.SuccPlus、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。
+应看到 PA.ZeroPlus、PA.SuccPlus、PA.AddComm、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。
 
 ## 两个独立的系统
 
@@ -22,9 +22,11 @@
 P(0) ⇒ ((∀x, P(x) ⇒ P(S(x))) ⇒ (∀x, P(x)))
 ```
 
-[addition.dml](addition.dml) 取 P(x) 为 0+x=x。加法公理递归于第二个参数，只直接给出 x+0=x。第 2 行把 0+S(x) 写成 S(0+x)，第 3 行用等号替换将归纳假设作用在后继内部。第 4 行用 FOL.ApplyUnder 得到归纳步。第 5 行把基例与归纳步交给 PA.Induct，展开后依次检查推广、归纳公理和两次分离。
+[addition.dml](addition.dml) 取 P(x) 为 0+x=x。加法公理递归于第二个参数，只直接给出 x+0=x。第 2 行把 0+S(x) 写成 S(0+x)，第 3 行用 IfEqual 得到归纳步。它比较第 2 行的公式和目标后件，找到 S 内部的替换位置，再调用 Replace 和 ApplyUnder。第 4 行把基例与归纳步交给 PA.Induct。
 
-SuccPlus 证明 S(x)+y=S(x+y)。先固定 x，对 y 归纳，最后再对 x 推广。第 10 行用 FOL.Rewrite 改写蕴涵的右边，给出的公式中 z 标出要替换的位置。FOL.Symmetry 也通过 Rewrite 证明。可以单独运行这份算术证明。
+SuccPlus 证明 S(x)+y=S(x+y)。先固定 x，对 y 归纳，最后再对 x 推广。第 7 行用 Backward 逆用第 6 行的等式，只改蕴涵的后件。AddComm 用这两条引理证明交换律。第 4 行将等式右边的 y 改成 y+0，左边的 y 保持不动。
+
+Forward 顺用等式，Backward 逆用等式，IfEqual 把等式留作蕴涵的前件。三者使用逻辑库声明的变量 slot。遇到名字冲突，可显式指定其他变量调用 Rewrite。可以单独运行这份算术证明。
 
 ```sh
 ./delta theories/classical/pa/logic.dml theories/classical/pa/substitution.dml theories/classical/pa/pa.dml theories/classical/pa/addition.dml
@@ -47,3 +49,5 @@ SuccPlus 证明 S(x)+y=S(x+y)。先固定 x，对 y 归纳，最后再对 x 推�
 ## 仍待证明
 
 以上是具体实例。一般编码的单射性、解码、有限序列、合法推导与有限赋值的算术定义，以及它们与实际 CPL 的对应仍待建立。随后才能分别对推导与公式进行归纳，证明可靠性、真值引理与完全性。当前没有把这些性质或 Prove、Sat 的预期含义作为 PA 公理。
+
+分阶段证明目标与验收条件见[证明计划](PLAN.md)。

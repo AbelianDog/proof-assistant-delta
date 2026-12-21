@@ -1,8 +1,10 @@
-# Delta 0.11.0
+# Delta 0.12.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [九个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.12 可以从改写前后的表达式提取替换位置。见 [PA 加法交换律](theories/classical/pa/addition.dml)和[无前提可靠性与完全性的证明计划](theories/classical/pa/PLAN.md)。
 
 0.11 支持带前提的证明模板。[第九课](textbook/lessons/09.dml)演示如何把两次分离合成一步。[PA 加法证明](theories/classical/pa/addition.dml)用同一种机制复用等号替换和归纳。
 
