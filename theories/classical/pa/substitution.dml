@@ -1,0 +1,58 @@
+// shadowing terminates the walk for that name.
+implement FOL.fresh {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private absent($n:Var,$r:Term)->Bool {
+        match $r {
+            Zero => true,
+            S($a) => absent($n,$a),
+            Add($a,$b) => both(absent($n,$a),absent($n,$b)),
+            Mul($a,$b) => both(absent($n,$a),absent($n,$b)),
+            _ => eq(eq($n,$r),false)
+        }
+    }
+    private below($n:Var,$m:Var,$r:Formula)->Bool {
+        match eq($n,$m) { true => true, false => fresh($n,$r) }
+    }
+    match $p {
+        Absurd => true,
+        Equal($a,$b) => both(absent($x,$a),absent($x,$b)),
+        Implies($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        All($m,$r) => below($x,$m,$r)
+    }
+}
+
+// Check q = p[x := t]. Under a conflicting binder we may keep the body
+// unchanged only if x has no free occurrence there.
+implement FOL.instance {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private leaf($n:Var,$u:Term,$r:Term)->Term {
+        match eq($n,$r) { true => $u, false => $r }
+    }
+    private sub($n:Var,$u:Term,$r:Term)->Term {
+        match $r {
+            Zero => Zero,
+            S($a) => S(sub($n,$u,$a)),
+            Add($a,$b) => Add(sub($n,$u,$a),sub($n,$u,$b)),
+            Mul($a,$b) => Mul(sub($n,$u,$a),sub($n,$u,$b)),
+            _ => leaf($n,$u,$r)
+        }
+    }
+    private safe($n:Var,$u:Term,$m:Var,$a:Formula,$b:Formula)->Bool {
+        // Replacing m by S(m) leaves a finite term unchanged iff m is absent.
+        match eq(sub($m,S($m),$u),$u) {
+            true => instance($n,$u,$a,$b),
+            false => both(instance($n,S($n),$a,$a),eq($a,$b))
+        }
+    }
+    private under($n:Var,$u:Term,$m:Var,$a:Formula,$b:Formula)->Bool {
+        match eq($n,$m) { true => eq($a,$b), false => safe($n,$u,$m,$a,$b) }
+    }
+    match Implies($p,$q) {
+        Implies(Absurd,Absurd) => true,
+        Implies(Equal($a,$b),$r) => eq(Equal(sub($x,$t,$a),sub($x,$t,$b)),$r),
+        Implies(All($m,$a),All($m,$b)) => under($x,$t,$m,$a,$b),
+        Implies(Implies($a,$b),Implies($c,$d)) =>
+            both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        _ => false
+    }
+}

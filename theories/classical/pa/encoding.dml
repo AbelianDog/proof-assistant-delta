@@ -1,0 +1,20 @@
+// F = 0, atom i = 2i+1, implication a → b = 2(1+pair(a,b)).
+// The result is a closed arithmetic term. PA does not have a Pair symbol.
+translation Code: CPL -> PA {
+    map letter($i:Index)->Term {
+        match $i {
+            Z => S(Zero),
+            Next($j) => S(S(Code.letter($j)))
+        }
+    }
+    map pair($a:Term,$b:Term)->Term {
+        ($a + $b) × ($a + $b) + $a
+    }
+    map formula($p:Prop)->Term {
+        match $p {
+            F => Zero,
+            Atom($i) => Code.letter($i),
+            $a → $b => S(S(S(S(Zero)) × Code.pair(Code.formula($a),Code.formula($b))))
+        }
+    }
+}

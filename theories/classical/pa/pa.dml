@@ -1,0 +1,15 @@
+system PA extends FOL {
+    axiom Nonzero($a:Term): Not(S($a) = Zero);
+    axiom Injective($a:Term,$b:Term): S($a) = S($b) ⇒ $a = $b;
+    axiom AddZero($a:Term): $a + Zero = $a;
+    axiom AddSucc($a:Term,$b:Term): $a + S($b) = S($a + $b);
+    axiom MulZero($a:Term): $a × Zero = Zero;
+    axiom MulSucc($a:Term,$b:Term): $a × S($b) = ($a × $b) + $a;
+
+    // The two instances must be substitutions in exactly the same formula.
+    rule Induction($x:Var,$p:Formula,$base:Formula,$step:Formula) {
+        where instance($x,Zero,$p,$base);
+        where instance($x,S($x),$p,$step);
+        conclude $base ⇒ ((∀$x, $p ⇒ $step) ⇒ (∀$x, $p));
+    }
+}

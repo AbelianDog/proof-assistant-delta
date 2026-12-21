@@ -98,6 +98,8 @@ proof Example in Choice : B {
 
 ## 侧条件
 
+[PA 归纳实例](theories/classical/pa/addition.dml) 展示了如何在一条规则中两次使用同一个代入条件。基础式和后继式都由行内的公式给出。[归纳规则](theories/classical/pa/pa.dml) 检查两者是否从同一公式正确代入得到。归纳原则属于这个系统。
+
 可就地实现，也可在系统内写 `condition even($w:Word);`，在系统外写 `implement Pairs.even { ... }`。实现沿用声明中的形参。缺少实现时依赖它的核验失败。禁止重复实现。完整实例见[第四课](textbook/lessons/04.dml)。
 
 实现体先写可选的 `private tail($t:Word)->Word { ... }` 等私有辅助计算，最后写一个表达式或 match。辅助计算允许返回对象表达式或 Bool。可用 true、false、结构比较 eq、构造子、形参、递归与本条件内的辅助计算。match 按顺序匹配，带 $ 的模式名绑定子树，重复名要求相同，_ 通配，裸名 x 匹配固定对象名。没有分支命中会报错。条件须返回 Bool。没有终止保证。顶层 fn 已移除。

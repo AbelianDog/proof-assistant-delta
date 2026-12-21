@@ -293,4 +293,16 @@ ok duplicate identifier
 ok symbol name conflicts with notation
 ok scoped symbol families
 ok open identifiers avoid capture
-295 tests passed
+ok PA proves left zero by induction
+ok PA distinguishes actual letter codes
+ok PA distinguishes implication and first letter
+ok PA rejects collapsed letter index
+ok PA rejects erased implication
+ok PA rejects wrong induction base
+ok PA rejects mismatched induction step
+ok PA rejects false equality replacement
+ok arithmetic quantifier shadowing
+ok arithmetic quantifier rejects capture
+ok arithmetic distribution rejects free parameter
+ok PA induction allows free parameters
+307 tests passed

@@ -1,0 +1,17 @@
+symbol x, y, z : Var;
+expr $left : Formula = Zero + x = x;
+expr $next : Formula = Zero + S(x) = S(x);
+
+proof ZeroPlus in PA : ∀x, $left {
+    1. Zero + Zero = Zero by AddZero;
+    2. Zero + S(x) = S(Zero + x) by AddSucc;
+    3. $left ⇒ (Zero + S(x) = S(Zero + x) ⇒ $next)
+       by Replace with $x := y, $p := Zero + S(x) = S(y);
+    4. Zero + S(x) = S(Zero + x) ⇒ ($left ⇒ Zero + S(x) = S(Zero + x)) by K;
+    5. ($left ⇒ (Zero + S(x) = S(Zero + x) ⇒ $next)) ⇒
+       (($left ⇒ Zero + S(x) = S(Zero + x)) ⇒ ($left ⇒ $next)) by Compose;
+    6. $left ⇒ $next by MP from MP(5,3),MP(4,2);
+    7. ∀x, $left ⇒ $next by Gen from 6;
+    8. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) by Induction;
+    9. ∀x, $left by MP from MP(8,1),7;
+}

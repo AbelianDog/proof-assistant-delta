@@ -1,0 +1,38 @@
+expr $first : Prop = Atom(Z);
+expr $second : Prop = Atom(Next(Z));
+expr $identity : Prop = $first → $first;
+proof FirstIdentity in CPL : $identity {
+    1. $identity by proof CPL.Identity($first);
+}
+
+translate Code {
+    $p = formula($first);
+    $q = formula($second);
+    $id = formula($identity);
+    $pair = pair($p,$p);
+}
+
+// S(S(x)) cannot equal S(0). A purely arithmetic lemma.
+proof AboveOne in PA : ∀x, Not(S(S(x)) = S(Zero)) {
+    1. S(S(x)) = S(Zero) ⇒ S(x) = Zero by Injective;
+    2. Not(S(x) = Zero) by Nonzero;
+    3. Not(S(x) = Zero) ⇒ (S(S(x)) = S(Zero) ⇒ Not(S(x) = Zero)) by K;
+    4. (S(S(x)) = S(Zero) ⇒ Not(S(x) = Zero)) ⇒
+       ((S(S(x)) = S(Zero) ⇒ S(x) = Zero) ⇒ Not(S(S(x)) = S(Zero))) by Compose;
+    5. Not(S(S(x)) = S(Zero)) by MP from MP(4,MP(3,2)),1;
+    6. ∀x, Not(S(S(x)) = S(Zero)) by Gen from 5;
+}
+
+// The last line concerns exactly the terms returned by Code.
+proof Distinct in PA : Not($q = $p) {
+    1. ∀x, Not(S(S(x)) = S(Zero)) by proof PA.AboveOne;
+    2. (∀x, Not(S(S(x)) = S(Zero))) ⇒ Not($q = $p) by Universal with $t := $p;
+    3. Not($q = $p) by MP from 2,1;
+}
+
+proof IdentityNotFirst in PA : Not($id = $p) {
+    1. ∀x, Not(S(S(x)) = S(Zero)) by proof PA.AboveOne;
+    2. (∀x, Not(S(S(x)) = S(Zero))) ⇒ Not($id = $p)
+       by Universal with $t := S(S(Zero)) × $pair;
+    3. Not($id = $p) by MP from 2,1;
+}

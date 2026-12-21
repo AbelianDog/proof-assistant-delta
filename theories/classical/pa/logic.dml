@@ -1,0 +1,42 @@
+// Closed arithmetic signature. Only the supply of variable names is open.
+language Arithmetic {
+    Var ::= identifier;
+    Term ::= Var | Zero | S(Term)
+           | Term "+" Term as Add left 60
+           | Term "×" Term as Mul left 70;
+    Formula ::= Absurd | Term "=" Term as Equal non 50
+              | Formula "⇒" Formula as Implies right 20
+              | "∀" Var Formula as All binder;
+}
+abbr Not($p:Formula):Formula = $p ⇒ Absurd;
+
+system FOL using Arithmetic {
+    derive Formula;
+    axiom K($p:Formula,$q:Formula): $p ⇒ ($q ⇒ $p);
+    axiom Compose($p:Formula,$q:Formula,$r:Formula):
+        ($p ⇒ ($q ⇒ $r)) ⇒ (($p ⇒ $q) ⇒ ($p ⇒ $r));
+    axiom Classical($p:Formula,$q:Formula): (Not($p) ⇒ Not($q)) ⇒ ($q ⇒ $p);
+    axiom Explosion($p:Formula): Absurd ⇒ $p;
+    rule MP($p:Formula,$q:Formula) {
+        premise $p ⇒ $q; premise $p; conclude $q;
+    }
+    rule Gen($x:Var,$p:Formula) {
+        premise $p; conclude ∀$x, $p;
+    }
+    condition fresh($x:Var,$p:Formula);
+    condition instance($x:Var,$t:Term,$p:Formula,$q:Formula);
+    rule Universal($x:Var,$t:Term,$p:Formula,$q:Formula) {
+        where instance($x,$t,$p,$q);
+        conclude (∀$x, $p) ⇒ $q;
+    }
+    rule Distribute($x:Var,$p:Formula,$q:Formula) {
+        where fresh($x,$p);
+        conclude (∀$x, $p ⇒ $q) ⇒ ($p ⇒ (∀$x, $q));
+    }
+    axiom Refl($a:Term): $a = $a;
+    rule Replace($x:Var,$a:Term,$b:Term,$p:Formula,$u:Formula,$v:Formula) {
+        where instance($x,$a,$p,$u);
+        where instance($x,$b,$p,$v);
+        conclude ($a = $b) ⇒ ($u ⇒ $v);
+    }
+}

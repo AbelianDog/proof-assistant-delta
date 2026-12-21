@@ -10,6 +10,8 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 
 ## 经典命题逻辑的可靠性与完全性
 
+[在 PA 中重写的实验](theories/classical/pa/README.md) 已核验加法归纳和具体命题编码的区分。一般可靠性与完全性仍待在 PA 中证明。
+
 [运行与阅读证明](theories/classical/README.md)。0.8 加入一个 Hilbert 演算和纯一阶逻辑中的条件证明。对任意公式代码，在给定真值、替换、封闭与归纳条件下，无前提可证等价于对每个赋值为真。示例还将实际证明的结论译成一阶项并实例化定理。
 
 第一次读证明建议从 [Equivalence 与引理阅读顺序](theories/classical/README.md#先读哪几段证明) 开始。要看如何从三个源证明的结论构造一份目标推导，可单独运行 [Replay](theories/classical/replay.dml)。

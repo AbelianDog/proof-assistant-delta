@@ -1,0 +1,29 @@
+// No arithmetic or semantics here. Letters have finite indices.
+language Propositions {
+    Index ::= Z | Next(Index);
+    Prop ::= F | Atom(Index) | Prop "→" Prop as Imp right 20;
+}
+abbr Neg($p:Prop):Prop = $p → F;
+
+system CPL using Propositions {
+    derive Prop;
+    axiom H1($a:Prop,$b:Prop): $a → ($b → $a);
+    axiom H2($a:Prop,$b:Prop,$c:Prop):
+        ($a → ($b → $c)) → (($a → $b) → ($a → $c));
+    axiom H3($a:Prop,$b:Prop):
+        (Neg($a) → Neg($b)) → ($b → $a);
+    axiom H4($a:Prop): F → $a;
+    rule MP($a:Prop,$b:Prop) {
+        premise $a → $b;
+        premise $a;
+        conclude $b;
+    }
+}
+
+proof schema Identity($a:Prop) in CPL : $a → $a {
+    1. $a → (($a → $a) → $a) by H1;
+    2. $a → ($a → $a) by H1;
+    3. ($a → (($a → $a) → $a)) →
+       (($a → ($a → $a)) → ($a → $a)) by H2;
+    4. $a → $a by MP from MP(3,1),2;
+}

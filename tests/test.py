@@ -580,4 +580,40 @@ symbol x, y : V;
 abbr Bind($p:Fm):Fm = ∀x, $p;
 expr $q:Fm = Bind(R(x,x));
 print $q;''',0,'All(@y, R(@x, @x))')
+def arithmetic(*names):
+    return ''.join(classical('pa/'+name) for name in names)
+fol=arithmetic('logic','substitution')
+pa=fol+arithmetic('pa')
+addition=pa+arithmetic('addition')
+project=arithmetic('hilbert')+addition+arithmetic('encoding','example')
+run('PA proves left zero by induction',addition,0,'PASS PA.ZeroPlus')
+run('PA distinguishes actual letter codes',project,0,'PASS PA.Distinct')
+run('PA distinguishes implication and first letter',project,0,'PASS PA.IdentityNotFirst')
+mutation('PA rejects collapsed letter index',project,'S(S(Code.letter($j)))','Code.letter($j)','condition rejected')
+mutation('PA rejects erased implication',project,'S(S(S(S(Zero)) × Code.pair(Code.formula($a),Code.formula($b))))',
+         'Code.formula($a)','condition rejected')
+induction=addition.split('    9. ∀x, $left')[0]+'}'
+mutation('PA rejects wrong induction base',induction,'8. Zero + Zero = Zero','8. x + Zero = x','condition rejected')
+mutation('PA rejects mismatched induction step',induction,'8. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next)',
+         '8. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $left)','condition rejected')
+mutation('PA rejects false equality replacement',addition,'$p := Zero + S(x) = S(y)',
+         '$p := Zero + S(x) = y','condition rejected')
+names='symbol x, y, z : Var;\n'
+run('arithmetic quantifier shadowing',fol+names+'''
+proof Shadow in FOL : (∀x x, x = Zero) ⇒ (∀x, x = Zero) {
+    1. (∀x x, x = Zero) ⇒ (∀x, x = Zero) by Universal with $t := y;
+}''')
+run('arithmetic quantifier rejects capture',fol+names+'''
+proof Capture in FOL : (∀x y, x = y) ⇒ (∀y, y = y) {
+    1. (∀x y, x = y) ⇒ (∀y, y = y) by Universal with $t := y;
+}''',1,'condition rejected')
+run('arithmetic distribution rejects free parameter',fol+names+'''
+proof Bad in FOL : (∀x, x = Zero ⇒ x = Zero) ⇒ (x = Zero ⇒ (∀x, x = Zero)) {
+    1. (∀x, x = Zero ⇒ x = Zero) ⇒ (x = Zero ⇒ (∀x, x = Zero)) by Distribute;
+}''',1,'condition rejected')
+run('PA induction allows free parameters',pa+names+'''
+proof Parameter in PA :
+    Zero × y = z ⇒ ((∀x, x × y = z ⇒ S(x) × y = z) ⇒ (∀x, x × y = z)) {
+    1. Zero × y = z ⇒ ((∀x, x × y = z ⇒ S(x) × y = z) ⇒ (∀x, x × y = z)) by Induction;
+}''')
 print(count,'tests passed')
