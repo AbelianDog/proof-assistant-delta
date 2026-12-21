@@ -1,10 +1,10 @@
-﻿#import "typst-template/template.typ": *
+#import "typst-template/template.typ": *
 #import "typst-template/callout.typ": *
 #import "@preview/zh-format:0.1.0": *
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.9.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.10.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面六课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面七课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.9.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.10.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #outline(title: [目录],depth: 1)
 == 第一次运行
 在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
@@ -166,6 +166,16 @@ S 的三个参数依次填入 a、a → a、a，得到 X → (Y → Z)。这里�
 - `∀v, v ⊨ (Letter(Zero) ↝ Letter(Zero))` 断言每个赋值都满足它。
 
 最后两行还需要证明。打开 replay.dml，找到 `by Apply from Apply(7,5),3`。先用第 7、5 行作一次分离，再用所得结论和第 3 行作第二次分离。内层步骤没有行号，仍然要通过相同的规则检查。
+
+#chapter[第八课　需要时再给符号取名]
+写一个图的语言。我们知道图里会有节点和关系，但写文法时还不知道将来会谈到哪些节点、哪些关系。
+#lesson("08")
+#output("All(@x, Edge(Home, @x))\nPASS Demo.Identity = Imp(Edge(Home, @y), Edge(Home, @y))")
+`Var ::= identifier;` 留出变量的位置。定义好系统后，`symbol x, y : Var;` 才给两个变量取名。Home 是一个节点。`Relation(Term*)` 允许自选参数个数，Edge 选了两个，每个都必须是项。
+
+观察最后一行输出。FromHome(y) 已经展开成 Edge(Home,y)，所以左右相同，可以用 Id。Edge 仍留在树里。声明它没有告诉我们图里真的存在任何边。
+
+练习：在文件末尾加入一个只接收一个项的关系 Visit，并写出 Visit(Home)。可用 `symbol Visit : Relation(1);` 和 `expr $q : Fm = Visit(Home);`。试加第二个参数，检查器会报告元数不符。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

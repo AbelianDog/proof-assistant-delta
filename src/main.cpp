@@ -97,6 +97,9 @@ struct Runtime {
     map<string,map<string,Parser::Op>> localOps;
     map<string,vector<pair<string,int>>> grammar;
     map<string,string> languageParent;
+    set<string> openNames;
+    struct Family {string input,result;};
+    map<string,Family> families;
     #include "imports.inc"
     void language(Parser&p){
         string l=p.name();require(!systems.count(l)&&!langs.count(l),"duplicate language");
@@ -133,7 +136,7 @@ struct Runtime {
                 auto local=s.substr(l.size()+1);
                 require(local!="Ast"&&local!="Code"&&local!="Proof"&&local!="Bool","reserved sort "+local);
             }
-            require(s!="Ast"&&s!="Code"&&s!="Proof"&&s!="Bool"&&
+            require(!families.count(s)&&s!="Ast"&&s!="Code"&&s!="Proof"&&s!="Bool"&&
                     sorts.emplace(s,l).second,"duplicate or reserved sort "+s);
             def.args.emplace_back("Sort",vector<Tree>{Tree(s)});
         };
@@ -145,7 +148,22 @@ struct Runtime {
             add(h,s,a,l);def.args.push_back(c);
         };
         while(!p.take("}")){
-            if(p.take("sort"))declare(localName());
+            if(sigils&&p.take("symbol")){
+                auto family=localName();
+                string input;
+                if(p.take("(")){
+                    input=localName();p.expect("*");p.expect(")");
+                    require(sorts.count(input)&&sorts.at(input)==l,"unknown symbol input "+input);
+                }
+                p.expect(":");auto result=localName();
+                require(sorts.count(result)&&sorts.at(result)==l,"unknown symbol result "+result);
+                require(!sorts.count(family)&&families.emplace(family,Family{input,result}).second,
+                        "duplicate symbol family "+family);
+                Tree declaration("Family",{Tree(family),Tree(result)});
+                if(!input.empty())declaration.args.emplace_back(input);
+                def.args.push_back(move(declaration));
+            }
+            else if(p.take("sort"))declare(localName());
             else if(p.take("ctor")){
                 string h=localName();auto a=p.list(localName);
                 p.expect(":");ctor(h,localName(),a);
@@ -172,6 +190,9 @@ struct Runtime {
                         }
                         ctor(op.ctor,s,a);
                         if(!scoped)ops=p.ops;
+                    }else if(sigils&&h=="identifier"&&p.peek()!="("){
+                        require(openNames.insert(s).second,"duplicate open identifier "+s);
+                        def.args.emplace_back("OpenIdentifier",vector<Tree>{Tree(s)});
                     }else if(h=="identifier"||h=="indexed"){
                         auto entries=p.list([&]{return p.name();});
                         require(!entries.empty(),"empty identifier class");
@@ -222,8 +243,10 @@ struct Runtime {
             bool inhabited=false;
             for(auto& v:names)inhabited|=accepts(v.second,ty);
             for(auto& v:series)inhabited|=accepts(v.second,ty);
+            for(auto& v:openNames)inhabited|=accepts(v,ty);
             require(inhabited,"binder needs an identifier category");
             for(auto& c:signature)require(!accepts(c.second.first,ty),"compound binder category");
+            for(auto& f:families)require(!accepts(f.second.result,ty),"compound binder category");
         }
         if(scoped){
             grammar[l].assign(p.tokens.begin()+start,p.tokens.begin()+p.pos-1);
@@ -231,6 +254,48 @@ struct Runtime {
             p.ops=ops;
         }
         langs[l]=def;
+    }
+    void symbolDef(Parser& p){
+        vector<string> ids;
+        do{ids.push_back(p.name());}while(p.take(","));
+        p.expect(":");auto kind=p.name();
+        bool variable=openNames.count(kind);
+        require(variable||families.count(kind),"unknown or closed symbol class "+kind);
+        auto family=variable?Family{"",kind}:families.at(kind);
+        auto lang=sorts.at(family.result);
+        bool scoped=localOps.count(lang);
+        auto& notation=scoped?localOps.at(lang):ops;
+        size_t arity=0;
+        if(!family.input.empty()){
+            p.expect("(");
+            require(isdigit((unsigned char)p.peek()[0]),"expected symbol arity");
+            try{arity=stoull(p.peek());}catch(const out_of_range&){throw Limit{};}
+            ++p.pos;p.expect(")");
+        }
+        p.expect(";");
+        for(auto& id:ids){
+            require(id.find('.')==string::npos&&!notation.count(id)&&id!="true"&&id!="false",
+                    "invalid symbol "+id);
+            auto name=scoped?lang+"."+id:id;
+            if(variable){
+                require(islower((unsigned char)id[0])&&category(name).empty()&&!functions.count(name),
+                        "invalid or overlapping identifier "+name);
+                names[name]=kind;
+                langs.at(lang).args.emplace_back("Identifier",vector<Tree>{Tree(kind),Tree(name)});
+            }else{
+                require(isupper((unsigned char)id[0]),"expected uppercase constructor "+id);
+                if(arity>fuel)throw Limit{};
+                fuel-=arity;
+                vector<string> args(arity,family.input);
+                add(name,family.result,args,lang);
+                Tree ctor("Ctor",{Tree(name),Tree(family.result)});
+                for(auto& type:args)ctor.args.emplace_back(type);
+                langs.at(lang).args.push_back(move(ctor));
+            }
+        }
+        // Later quotations include the same signature that checks later proofs.
+        for(auto& sys:systems)if(sys.second.args[1].args[0].tag==lang)
+            sys.second.args[1]=langs.at(lang);
     }
     map<string,string> sorts;
     #include "proofs.inc"
@@ -482,6 +547,7 @@ struct Runtime {
         p.ops=ops;
         while(p.peek()!="<end>"){
             if(p.take("language"))language(p);
+            else if(sigils&&p.take("symbol"))symbolDef(p);
             else if(p.take("abbr"))abbreviation(p);
             else if(p.take("system"))systemDef(p);
             else if(!legacy&&p.take("expr"))expressionDef(p);

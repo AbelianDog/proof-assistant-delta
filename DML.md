@@ -1,10 +1,36 @@
-# DML 0.9.0 使用手册
+# DML 0.10.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
 ## 文件和执行
 
 `delta [--fuel=N] file.dml ...` 顺序执行 UTF-8 无 BOM 文件，依赖放前面。多文件共用声明和剩余预算。`//` 注释到行末。名字区分大小写。声明块后不写分号，块内的表达式语句和证明行以英文分号结束。退出码 0 表示成功，1 表示失败，2 表示资源不足。默认预算 100000，另有深度限制。只运行可信输入。
+
+## 按需声明标识符和符号
+
+[第八课](textbook/lessons/08.dml) 可以单独运行。语言中先声明开放的位置，具体名字在使用前用顶层 symbol 登记。
+
+```dml
+language Logic {
+    Var ::= identifier;
+    Term ::= Var;
+    Fm ::= Bottom;
+    symbol Constant : Term;
+    symbol Function(Term*) : Term;
+    symbol Predicate(Term*) : Fm;
+}
+symbol x, y : Var;
+symbol Zero : Constant;
+symbol Next : Function(1);
+symbol Prove : Predicate(1);
+symbol R : Predicate(2);
+expr $p : Fm = R(Next(x),Zero);
+```
+
+- 裸 identifier 允许补充小写开头的对象名。identifier(x,y) 仅列举已有名，indexed(x) 提供编号系列。未声明的名字不会自动创建。
+- 族写在相关类别之后。Term* 表示由具体声明给出参数个数，每个位置接受 Term。元数为非负整数，声明后固定。无参数族如 Constant 直接取名。构造子以大写字母开头。族名由语言作者选择。
+- symbol 在当前进程的后续文件中有效，可写在 system 之前或之后。对于 scoped 语言 L，写 `symbol x : L.Var;` 或 `symbol R : L.Predicate(2);`。派生语言继承文法，各自登记所用的名字。尚不支持 proof 内局部声明。
+- symbol 增加的名字保留在树中，不附加公理。abbr 给已有表达式起简写，使用时展开。原始谓词可作为公式的构造子，目前不能把谓词头单独传给证明模板。
 
 ## 语言与表达式
 

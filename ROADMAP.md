@@ -1,8 +1,13 @@
 # Delta 开发状态与待决问题
 
-基线为 0.9.0。下列优先级是交接建议。用户尚未确定下一版范围，示意接口名不代表已发布语法。
+基线为 0.10.0。下列优先级是交接建议。用户尚未确定下一版范围，示意接口名不代表已发布语法。
 
 见 [0.6 设计讨论记录](DESIGN-0.6.md)。多重继承、菱形继承及跨多级祖先的自动证明引用列入后续计划，本轮暂缓。
+
+## 0.10 已交付
+
+- 文法支持开放标识符类和符号族，顶层 symbol 声明具体名字。与对象系统无关。局部作用域、以符号本身为参数的模板仍待讨论。
+- 保留 identifier(x,y) 与 indexed(x) 的原有行为。第八课展示原始符号和缩写的区别。
 
 ## 翻译与元理论的设计讨论
 
@@ -29,7 +34,7 @@
 
 ## 0.6 已交付
 
-默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的七个独立文件和 examples/conditions.dml 使用新语法。theories/ipc06.dml 与 examples/ipc06.dml 提供首个迁移的理论和分行证明。
+默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的八个独立文件和 examples/conditions.dml 使用新语法。theories/ipc06.dml 与 examples/ipc06.dml 提供首个迁移的理论和分行证明。
 
 下一步优先验证 0.6 的一阶签名复用和理论迁移，研究 Fitch 假设块及证明依赖管理。Translation 已展示证明到数词和公式的两种输出，调用接口仍属实验。未实现多源系统、动态系统构造、封闭依赖重放或一般正确性证书。
 
@@ -84,4 +89,4 @@
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 280 项，含 textbook 七课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 295 项，含 textbook 八课及错误练习。Visual Studio 构建仍待验证。

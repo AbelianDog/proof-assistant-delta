@@ -1,4 +1,10 @@
-# Delta 0.9.0 实现地图
+# Delta 0.10.0 实现地图
+
+## 开放符号
+
+Runtime::language 登记 openNames 和 families。symbolDef 按返回类找到所属语言，分别把具体标识符或构造子加入 names 或 signature。构造子沿用原有类别检查。绑定位置在定义文法时排除能产生复合项的族。每个参数位置消耗一个预算单位。
+
+语言树新增 OpenIdentifier 和 Family 声明，使用时追加 Identifier 或 Ctor，并刷新使用同一语言的系统所持的文法副本。后续 system_code 因而反映取用过的符号，先前输出的快照不变。没有使用新接口的旧文法保持原表示。语言继承重放文法，具体名字由各语言分别登记。原始符号没有展开体，abbr 仍由模板机制处理。
 
 ## 一次运行如何发生
 

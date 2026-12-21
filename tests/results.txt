@@ -278,4 +278,19 @@ ok inline rule checks premise count
 ok hidden steps cannot be cited
 ok truth closure without minimality
 ok conditional Hilbert soundness completeness and instance
-280 tests passed
+ok late symbols and abbreviation
+ok late symbols included in quotation
+ok another symbol in same family
+ok open names require declaration
+ok late symbol checks arity
+ok family checks argument sort
+ok closed identifier class
+ok new identifier conflicts with indexed
+ok reject family producing binder names
+ok reject negative arity
+ok symbol cannot overwrite abbreviation
+ok duplicate identifier
+ok symbol name conflicts with notation
+ok scoped symbol families
+ok open identifiers avoid capture
+295 tests passed

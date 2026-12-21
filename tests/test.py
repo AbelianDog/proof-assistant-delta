@@ -544,4 +544,40 @@ run('truth closure without minimality',pure+classical('hypotheses')+
 run('conditional Hilbert soundness completeness and instance',
     bridge+classical('hypotheses')+meta+instance,
     0,'PASS Pure.Instance',fuel=50000000,timeout=120)
+graph=source('textbook/lessons/08.dml')+'\n'
+run('late symbols and abbreviation',graph,0,'PASS Demo.Identity = Imp(Edge(Home, @y), Edge(Home, @y))')
+run('late symbols included in quotation',graph+'print system_code(Demo);',0,'Ctor(Edge, Fm, Term, Term)')
+run('another symbol in same family',graph+'''
+symbol Visit : Relation(1);
+expr $visit : Fm = Visit(Home);
+print $visit;''',0,'Visit(Home)')
+mutation('open names require declaration',graph,'symbol x, y','symbol y','unknown object')
+mutation('late symbol checks arity',graph,'Relation(2)','Relation(1)','arity Edge')
+mutation('family checks argument sort',graph,'Relation(Term*)','Relation(Var*)','sort mismatch')
+mutation('closed identifier class',graph,'identifier;','identifier(z);','unknown or closed symbol class')
+mutation('new identifier conflicts with indexed',graph,'identifier;','identifier | indexed(x);','overlapping identifier')
+mutation('reject family producing binder names',graph,'Node : Term','Node : Var','compound binder category')
+mutation('reject negative arity',graph,'Relation(2)','Relation(-1)','expected symbol arity')
+run('symbol cannot overwrite abbreviation',graph+'symbol FromHome : Relation(1);',1,'duplicate or invalid constructor')
+run('duplicate identifier',graph+'symbol y : Var;',1,'overlapping identifier')
+run('symbol name conflicts with notation',graph.replace('⇒','Edge'),1,'invalid symbol Edge')
+run('scoped symbol families', '''
+language A scoped { V ::= identifier; T ::= V; symbol Op(T*) : T; }
+language B extends A {}
+symbol x : A.V;
+symbol x : B.V;
+symbol F : A.Op(1);
+symbol F : B.Op(2);
+expr $a : A.T = F(x);
+expr $b : B.T = F(x,x);
+print $b;''',0,'B.F(@B.x, @B.x)')
+run('open identifiers avoid capture', '''
+language L {
+    V ::= identifier;
+    Fm ::= R(V,V) | "∀" V Fm as All binder;
+}
+symbol x, y : V;
+abbr Bind($p:Fm):Fm = ∀x, $p;
+expr $q:Fm = Bind(R(x,x));
+print $q;''',0,'All(@y, R(@x, @x))')
 print(count,'tests passed')

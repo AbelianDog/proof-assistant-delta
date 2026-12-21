@@ -1,0 +1,23 @@
+language Graph {
+    Var ::= identifier;
+    Term ::= Var;
+    Fm ::= "∀" Var Fm as All binder
+         | Fm "⇒" Fm as Imp right 20;
+    symbol Node : Term;
+    symbol Relation(Term*) : Fm;
+}
+system Demo using Graph {
+    derive Fm;
+    axiom Id($p:Fm): $p ⇒ $p;
+}
+
+symbol x, y : Var;
+symbol Home : Node;
+symbol Edge : Relation(2);
+abbr FromHome($v:Term):Fm = Edge(Home,$v);
+
+expr $path : Fm = ∀x, FromHome(x);
+print $path;
+proof Identity in Demo : FromHome(y) ⇒ Edge(Home,y) {
+    1. FromHome(y) ⇒ Edge(Home,y) by Id;
+}
