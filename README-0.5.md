@@ -8,8 +8,8 @@
 
 ```sh
 make
-./delta examples/surface.dml
-./delta theories/sets.dml theories/fol.dml theories/zf.dml tests/zf.dml
+./delta examples/surface.delta
+./delta theories/sets.delta theories/fol.delta theories/zf.delta tests/zf.delta
 make test
 ```
 
@@ -49,11 +49,11 @@ src/templates.inc 在声明时检查并展开依赖。模板绑定位置使用�
 
 规则中的缩写在装载时展开。含绑定符的缩写暂时只接受具体规则实参，避免未来实例化时发生捕获。模式规则可直接写量词并用 where 明确限制新鲜性，参见 Separation。缩写不作为原始符号进入展开后的规则。system_code 导出规则时不保留排版和缩写信息。reify 对调用缩写的普通函数尚不能独立打包缩写环境。
 
-测试中的 tests/legacy/zf03.dml 保留 0.3 版本供对照，运行入口是 theories/zf.dml。tests/syntax.dml 测试结合性、作用域和嵌套换名。运行预算与深度限制可能提前中断大型输入。
+测试中的 tests/legacy/zf03.delta 保留 0.3 版本供对照，运行入口是 theories/zf.delta。tests/syntax.delta 测试结合性、作用域和嵌套换名。运行预算与深度限制可能提前中断大型输入。
 
 ## 从形式语言开始
 
-先运行 `./delta examples/names.dml`。集合论与群论的完整加载命令见 [theories/README.md](theories/README.md)。当前示例由 DML 直接加载。tests/legacy 单独保存 0.2 的生成器和回归样本。
+先运行 `./delta examples/names.delta`。集合论与群论的完整加载命令见 [theories/README.md](theories/README.md)。当前示例由 DML 直接加载。tests/legacy 单独保存 0.2 的生成器和回归样本。
 
 ```dml
 language Named {
@@ -66,14 +66,14 @@ language Named {
 ```
 
 - identifier 枚举准确拼写。indexed 允许原名或追加任意非空十进制数字串。x01 和 x1 区分。前缀不能以数字结尾。名字以 ASCII 小写字母起首，随后可用字母、数字和下划线。true 和 false 保留。不同类别不允许重叠。
-- Term 包含 Variable 和 Constant，树上不增加包装。构造子大写起首，括号内写已声明类别或当前递归类别。裸写已声明类别表示包含，零元构造子可用 E() 消歧。可在同一语言声明块里写 Formula += ...; 追加选项。scoped 语言支持跨文件扩张，先加载基语言。见 [同名语言](examples/scoped.dml) 和 [定义消去](examples/extension.dml)。
+- Term 包含 Variable 和 Constant，树上不增加包装。构造子大写起首，括号内写已声明类别或当前递归类别。裸写已声明类别表示包含，零元构造子可用 E() 消歧。可在同一语言声明块里写 Formula += ...; 追加选项。scoped 语言支持跨文件扩张，先加载基语言。见 [同名语言](examples/scoped.delta) 和 [定义消去](examples/extension.delta)。
 - Atom(r2,x,a) 是公式。Atom(x,r2,a) 和 Forall(a,Atom(r2,x,a)) 在合式性检查时被拒绝。固定元数的关系也可以直接声明为 In(Term,Term)。DML 的普通 AST 构造操作允许构造未检查的树，规则声明、类型边界和证明核验时检查类别。
 - 规则形参、函数参数、模式绑定或当前 let 优先于同名对象。@x 明指对象语言的 x，打印时也带 @。match 中普通小写模式仍然绑定，匹配固定名字用 @x。零参数函数不可与对象名重名。各语言在同一运行中共享名字表。
-- 规则模板中的 $name 插入已有 let 树，插入时检查其类别。它保留对象名，允许外层量词绑定。函数调用仍用普通表达式。旧例见 tests/legacy/zf03.dml。
+- 规则模板中的 $name 插入已有 let 树，插入时检查其类别。它保留对象名，允许外层量词绑定。函数调用仍用普通表达式。旧例见 tests/legacy/zf03.delta。
 
 ## 0.5.0 的语言扩张
 
-运行 `./delta examples/scoped.dml` 查看不同语言如何复用同一套记号，再运行 `./delta examples/extension.dml` 查看新增谓词的定义与消去。引入规则时，`import` 默认保留原参数范围，`reinstantiate` 显式扩大范围。详见 [DML 手册](DML.md)。示例核验具体推导，一般保守性仍待证明。
+运行 `./delta examples/scoped.delta` 查看不同语言如何复用同一套记号，再运行 `./delta examples/extension.delta` 查看新增谓词的定义与消去。引入规则时，`import` 默认保留原参数范围，`reinstantiate` 显式扩大范围。详见 [DML 手册](DML.md)。示例核验具体推导，一般保守性仍待证明。
 
 ## 继承和推导
 
@@ -83,8 +83,8 @@ language Named {
 
 ```sh
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta
-./delta examples/tt.dml
-./delta std/hoare.dml examples/fold.dml
+./delta examples/tt.delta
+./delta std/hoare.delta examples/fold.delta
 python3 tests/test.py ./delta
 ```
 
@@ -92,8 +92,8 @@ Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 Python 通过回归。以下 Visu
 
 ```powershell
 cl /std:c++17 /EHsc /utf-8 src/main.cpp /Fe:delta.exe
-.\delta.exe examples\tt.dml
-.\delta.exe std\hoare.dml examples\fold.dml
+.\delta.exe examples\tt.delta
+.\delta.exe std\hoare.delta examples\fold.delta
 py tests\test.py .\delta.exe
 ```
 
@@ -101,15 +101,15 @@ py tests\test.py .\delta.exe
 
 ## 先改一次程序
 
-打开 examples/fold.dml。找到 Double.word，把 Dot 分支的两层 Bar 改成一层，删除具体输出的 assert 行，重新执行第二条示例。程序会打印 Fold(Put(Keep))。原来的证书给出的是两层 Put，因此最后的目标检查会报 goal mismatch。接着从 std/hoare.dml 中删掉 Identity 规则并恢复原始示例，检查会报告 unknown rule。这两项改动都无须重新编译 C++。
+打开 examples/fold.delta。找到 Double.word，把 Dot 分支的两层 Bar 改成一层，删除具体输出的 assert 行，重新执行第二条示例。程序会打印 Fold(Put(Keep))。原来的证书给出的是两层 Put，因此最后的目标检查会报 goal mismatch。接着从 std/hoare.delta 中删掉 Identity 规则并恢复原始示例，检查会报告 unknown rule。这两项改动都无须重新编译 C++。
 
 ## 两项实验的边界
 
-**tt.dml** 定义简单类型 λ 演算与一阶自然演绎的一个片段。用索引表示变量，用空上下文限制全称引入。对闭项 λf:A→B.λa:A.f a 的推导，先检查 TT，再执行 Erase.go，最后检查目标推导和全称闭包。这里只核验给定推导。没有把上一轮 C++ 原型中的 TT 专用归纳检查移入内核。
+**tt.delta** 定义简单类型 λ 演算与一阶自然演绎的一个片段。用索引表示变量，用空上下文限制全称引入。对闭项 λf:A→B.λa:A.f a 的推导，先检查 TT，再执行 Erase.go，最后检查目标推导和全称闭包。这里只核验给定推导。没有把上一轮 C++ 原型中的 TT 专用归纳检查移入内核。
 
-**fold.dml** 使用两个不同的语言。Double.word 把每个点变成两根竖线。DMLToH.compile 分析实际函数定义，只接受空串分支返回 Nil、后继分支在直接尾递归结果外包若干层 Bar 的程序。输出的 Fold 表示从 Nil 起步，对每个点执行同一个动作。Keep 保留尾部结果，Put 在动作结果外包一根竖线。该翻译只依赖代码结构，可更换 Double 的名字。
+**fold.delta** 使用两个不同的语言。Double.word 把每个点变成两根竖线。DMLToH.compile 分析实际函数定义，只接受空串分支返回 Nil、后继分支在直接尾递归结果外包若干层 Bar 的程序。输出的 Fold 表示从 Nil 起步，对每个点执行同一个动作。Keep 保留尾部结果，Put 在动作结果外包一根竖线。该翻译只依赖代码结构，可更换 Double 的名字。
 
-**std/hoare.dml** 是用户可替换的普通规则文件。TotalEven 是一个特定完全正确性三元组的简写。前置条件为任意有限点串，后置条件为输出由偶数根竖线构成。Identity 允许 Keep，Two 在保持偶数的动作外再加两根。Induction 由动作保持偶数推出整个 Fold 满足契约，其依据是空串输出 Nil，且每次对更短的尾部递归。这条归纳规则由这个系统直接给出。通过检查只表示该证书在该系统中成立。尚未证明编译器的保真性、这套规则的可靠性或 TT→FOL 的一般正确性。当前还没有通用 Hoare 断言语言。
+**std/hoare.delta** 是用户可替换的普通规则文件。TotalEven 是一个特定完全正确性三元组的简写。前置条件为任意有限点串，后置条件为输出由偶数根竖线构成。Identity 允许 Keep，Two 在保持偶数的动作外再加两根。Induction 由动作保持偶数推出整个 Fold 满足契约，其依据是空串输出 Nil，且每次对更短的尾部递归。这条归纳规则由这个系统直接给出。通过检查只表示该证书在该系统中成立。尚未证明编译器的保真性、这套规则的可靠性或 TT→FOL 的一般正确性。当前还没有通用 Hoare 断言语言。
 
 ## DML 速查
 

@@ -5,36 +5,36 @@
 从仓库根目录运行，Windows 下将 ./delta 换成 ./delta.exe。
 
 ```sh
-./delta --brief theories/classical/pa/hilbert.dml theories/classical/pa/logic.dml theories/classical/pa/substitution.dml theories/classical/pa/pa.dml theories/classical/pa/addition.dml theories/classical/pa/encoding.dml theories/classical/pa/example.dml
+./delta --brief theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/addition.delta theories/classical/pa/encoding.delta theories/classical/pa/example.delta
 ```
 
 应看到 PA.ZeroPlus、PA.SuccPlus、PA.AddComm、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。
 
 ## 两个独立的系统
 
-[hilbert.dml](hilbert.dml) 采用 H1—H4 和唯一的推导规则 MP，¬A 是 A → F 的缩写。可直接读 Identity 的四行推导。它仅用 H1、H2 和 MP，实例见 [example.dml](example.dml)。原子使用有限编号 Z、Next(Z) 等，使编号成为公式本身的一部分，避免把名字的声明顺序当成编码。
+[hilbert.delta](hilbert.delta) 采用 H1—H4 和唯一的推导规则 MP，¬A 是 A → F 的缩写。可直接读 Identity 的四行推导。它仅用 H1、H2 和 MP，实例见 [example.delta](example.delta)。原子使用有限编号 Z、Next(Z) 等，使编号成为公式本身的一部分，避免把名字的声明顺序当成编码。
 
-[logic.dml](logic.dml) 在固定算术签名上给出带等号的经典一阶 Hilbert 演算。只用假、蕴涵和全称量词。证明没有开放假设，故可对定理直接推广。Distribute 的自由变量限制、Universal 和 Replace 的代入由 [substitution.dml](substitution.dml) 核验。内层同名绑定会遮蔽外层变量。若代入会捕获自由变量，须先选用合适的绑定名，这里没有自动改名。
+[logic.delta](logic.delta) 在固定算术签名上给出带等号的经典一阶 Hilbert 演算。只用假、蕴涵和全称量词。证明没有开放假设，故可对定理直接推广。Distribute 的自由变量限制、Universal 和 Replace 的代入由 [substitution.delta](substitution.delta) 核验。内层同名绑定会遮蔽外层变量。若代入会捕获自由变量，须先选用合适的绑定名，这里没有自动改名。
 
-[pa.dml](pa.dml) 给出后继、加法、乘法公理和归纳模式。令 P 为任意算术公式，可有其他自由参数。每次使用归纳模式都要核验公式的两个实例。
+[pa.delta](pa.delta) 给出后继、加法、乘法公理和归纳模式。令 P 为任意算术公式，可有其他自由参数。每次使用归纳模式都要核验公式的两个实例。
 
 ```text
 P(0) ⇒ ((∀x, P(x) ⇒ P(S(x))) ⇒ (∀x, P(x)))
 ```
 
-[addition.dml](addition.dml) 取 P(x) 为 0+x=x。加法公理递归于第二个参数，只直接给出 x+0=x。第 2 行把 0+S(x) 写成 S(0+x)，第 3 行用 IfEqual 得到归纳步。它比较第 2 行的公式和目标后件，找到 S 内部的替换位置，再调用 Replace 和 ApplyUnder。第 4 行把基例与归纳步交给 PA.Induct。
+[addition.delta](addition.delta) 取 P(x) 为 0+x=x。加法公理递归于第二个参数，只直接给出 x+0=x。第 2 行把 0+S(x) 写成 S(0+x)，第 3 行用 IfEqual 得到归纳步。它比较第 2 行的公式和目标后件，找到 S 内部的替换位置，再调用 Replace 和 ApplyUnder。第 4 行把基例与归纳步交给 PA.Induct。
 
 SuccPlus 证明 S(x)+y=S(x+y)。先固定 x，对 y 归纳，最后再对 x 推广。第 7 行用 Backward 逆用第 6 行的等式，只改蕴涵的后件。AddComm 用这两条引理证明交换律。第 4 行将等式右边的 y 改成 y+0，左边的 y 保持不动。
 
 Forward 顺用等式，Backward 逆用等式，IfEqual 把等式留作蕴涵的前件。三者使用逻辑库声明的变量 slot。遇到名字冲突，可显式指定其他变量调用 Rewrite。可以单独运行这份算术证明。
 
 ```sh
-./delta theories/classical/pa/logic.dml theories/classical/pa/substitution.dml theories/classical/pa/pa.dml theories/classical/pa/addition.dml
+./delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/addition.delta
 ```
 
 ## 翻译的选择与代价
 
-[encoding.dml](encoding.dml) 把一条命题公式译为闭算术项。以下用通常的自然数运算说明其预期值，a、b 表示左右子公式的编码值。
+[encoding.delta](encoding.delta) 把一条命题公式译为闭算术项。以下用通常的自然数运算说明其预期值，a、b 表示左右子公式的编码值。
 
 | 公式 | 编码值 |
 |---|---|

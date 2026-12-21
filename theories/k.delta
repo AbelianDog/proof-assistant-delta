@@ -1,6 +1,5 @@
 language Modal {
-    Index ::= Z | S(Index);
-    Prop ::= P(Index)
+    Prop ::= ident::BigLetter [nat]
            | "¬" Prop as Neg prefix 50
            | "□" Prop as Box prefix 50
            | Prop "→" Prop as Imp right 20;

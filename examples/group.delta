@@ -1,3 +1,4 @@
+symbol x, y : Name;
 // First prove the universal statement, then substitute a compound term.
 expr $t : Term = y · e;
 proof InverseProduct in Group : $t · Inv($t) = e {

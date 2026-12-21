@@ -1,4 +1,4 @@
-# Delta 0.14.0 实现地图
+# Delta 0.15.0 实现地图
 
 ## 证明行的展开与核验
 
@@ -9,6 +9,12 @@ replay 保持同行号的证明记录与已核验结论一一对应。同系统�
 ## 带前提的证明模板
 
 src/lines.inc 在 Script 中记录前提行数。解析时限制引用方向和直接父系统关系。调用时 replay 先匹配目标和有序前提，再将已有证明记录填入模板开头，逐行核验实例。带前提的父模板在调用系统中重放，使子系统的证明可作为输入。封闭的父证明仍按原机制迁移。模板名不会成为新的规则，Translation 读取展开后的证明树。
+
+## 十进制编号
+
+当前模式的解析器把规范十进制数字串保存为叶子，sortOf 赋予共享类别 nat。构造子参数和类别包含都能引用 nat。匹配仍比较树，编号不会转成机器整数。标识符类别后的 [nat] 只影响登记时的拼写检查，x1 仍以 @x1 引用。IdentifierClass 在类别名上保留 [nat] 后缀。旧的 indexed 及旧模式继续使用原表示。
+
+K 的 P 现在是名字，IPC 的 P(0) 是带数字叶子的构造子。两者与旧版 Z、S 的语法树不同。旧例在 tests/legacy 中独立核验，不能直接混用新旧公式编码。PA 实验的递归编号在编码程序中按构造子分解，因此保留。
 
 ## 标识符类别与引用
 
@@ -31,7 +37,7 @@ Runtime::language 登记 openNames 和 families。symbolDef 按返回类找到�
 | src/core.hpp | Tree 存标签和有序子树。Parser 分词、解析优先级与参数。replace_vars 对规则模板做结构替换，match 做模式匹配，quoteTree 转成显式子项链 |
 | src/main.cpp | main、Runtime::load 管理顺序加载。language、systemDef、function 处理声明。sortOf、typed、check、eval 负责检查与执行 |
 | src/templates.inc | 包含在 Runtime 类体内。abbreviation、inspectTemplate、expand、instantiate 处理模板、绑定与改名。不要单独编译 |
-| theories | 对象系统及其 DML 程序。两个一阶签名各自提供项操作与原子式操作，复用 fol.dml |
+| theories | 对象系统及其 DML 程序。两个一阶签名各自提供项操作与原子式操作，复用 fol.delta |
 | examples、std | 可运行的实验与可替换的普通标准库系统 |
 | tests/test.py | Python 启动独立进程，检查状态码、诊断、独立闭合性扫描和导出结果。tests/legacy 保存历史对照 |
 
@@ -63,25 +69,25 @@ tests/legacy/v05 保留原来的八个文件。回归比较五套导出系统的
 
 下文的 ZF、TT、Fold 与手写 Step 均使用 --legacy。
 
-以 tests/legacy/v05/zf.dml 的 Ext 为例。
+以 tests/legacy/v05/zf.delta 的 Ext 为例。
 
-1. sets.dml 注册 Name、Term、Fm 以及有固定元数的句法构造子。类别包含由 supers 表达。记号表给出解析规则。binder 声明还记录绑定位置供模板使用。
-2. fol.dml 声明 Th 判断、经典一阶推理规则和侧条件用的函数。ZF 继承 FOL 的语言、判断与规则，增加自己的规则。当前继承复制规则树，parent 单独记录继承边。
+1. sets.delta 注册 Name、Term、Fm 以及有固定元数的句法构造子。类别包含由 supers 表达。记号表给出解析规则。binder 声明还记录绑定位置供模板使用。
+2. fol.delta 声明 Th 判断、经典一阶推理规则和侧条件用的函数。ZF 继承 FOL 的语言、判断与规则，增加自己的规则。当前继承复制规则树，parent 单独记录继承边。
 3. Parser 把连续全称量词嵌套成 Forall 树，resolve 区分形参和带 @ 的对象名字，展开已注册的缩写。sortOf 检查构造子所属范围、元数、参数类别和判断根。普通表达式求值仍可构造未检查的树。
 4. 调用 infer(ZF,Step(ZF,Ext,Args,From)) 时，check 找到同名规则，验证系统标签、实参数量、类别和前提数。Ext 无参数和前提，直接得到结论。
 5. 一般规则还要依次递归检查每份前提，将所得判断与实例化的前提模板作结构比较，再在参数环境里执行 where。全部通过后实例化结论。check 的三参数用户接口再与期望目标比较。结构替换本身不做 α 换名，规则作者须明确对象语言的代换条件。
 
-若改动使 Ext 出现问题，先检查解析后的树，再检查对象名与形参的解析，最后检查系统继承与 sortOf。若仅 Replacement 失败，优先看 tests/zf.dml 的副本参数和 fol.dml 的 instance。
+若改动使 Ext 出现问题，先检查解析后的树，再检查对象名与形参的解析，最后检查系统继承与 sortOf。若仅 Replacement 失败，优先看 tests/zf.delta 的副本参数和 fol.delta 的 instance。
 
 ## Translation 的三条现有路径
 
 ### 同语言包含
 
-tests/zf.dml 的 Include.go 调用 lift。运行时先检查源推导，再沿 parent 确认目标是相同系统或后继，递归修改推导节点的系统标签，最后在目标中重验并比较结论。不能用它在任意两个结构相似的系统间转换。
+tests/zf.delta 的 Include.go 调用 lift。运行时先检查源推导，再沿 parent 确认目标是相同系统或后继，递归修改推导节点的系统标签，最后在目标中重验并比较结论。不能用它在任意两个结构相似的系统间转换。
 
 ### 跨语言推导
 
-examples/tt.dml 自带两个小系统。Erase.F 转换类型，Erase.C 转换上下文，Erase.go 按源证明最后一条规则递归构造目标证明。脚本核验一个闭项的源推导、译后判断和一次全称概括。这里的 FOL 是该文件自带的片段，与 theories/fol.dml 的完整示例分进程使用。没有证明 Erase 对每个源证明都正确。
+examples/tt.delta 自带两个小系统。Erase.F 转换类型，Erase.C 转换上下文，Erase.go 按源证明最后一条规则递归构造目标证明。脚本核验一个闭项的源推导、译后判断和一次全称概括。这里的 FOL 是该文件自带的片段，与 theories/fol.delta 的完整示例分进程使用。没有证明 Erase 对每个源证明都正确。
 
 ### 分行证明的展开与显示
 
@@ -95,7 +101,7 @@ src/proofs.inc 的 expressionDef 在当前语法中识别 `expr $x : T = transla
 
 ### 翻译程序自身
 
-按顺序加载 std/hoare.dml、examples/fold.dml。跟踪以下中间结果。
+按顺序加载 std/hoare.delta、examples/fold.delta。跟踪以下中间结果。
 
 | 阶段 | 结果或核验 |
 |---|---|
@@ -118,4 +124,4 @@ src/proofs.inc 的 expressionDef 在当前语法中识别 `expr $x : T = transla
 
 ## 复现故障
 
-从 make test 的第一个失败标题进入 tests/test.py，查看脚本拼接顺序、预期退出码与诊断子串。将复现片段与其所需文件按原顺序交给 delta。新旧 ZFCI 对照实际使用相同的当前签名和 fol.dml，分别替换 zf.dml 与 tests/legacy/zf03.dml。修改导出结构时先定位差异，避免同时覆盖两个对照文件。
+从 make test 的第一个失败标题进入 tests/test.py，查看脚本拼接顺序、预期退出码与诊断子串。将复现片段与其所需文件按原顺序交给 delta。新旧 ZFCI 对照实际使用相同的当前签名和 fol.delta，分别替换 zf.delta 与 tests/legacy/zf03.delta。修改导出结构时先定位差异，避免同时覆盖两个对照文件。

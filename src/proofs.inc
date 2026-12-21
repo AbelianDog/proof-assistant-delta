@@ -10,6 +10,7 @@ string langOf(const string& s)const{
 }
 Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
     Frame frame(depth);tick();
+    if(numeral(t))return t;
     if(t.tag=="#literal")return syntax(move(t.args.at(0)),l,vars,true);
     require(sigils||(t.tag[0]!='$'&&t.tag[0]!='@'),"use [[...]] for object names");
     if(!literal&&t.args.empty()){
@@ -30,7 +31,7 @@ Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
 Tree object(Parser& p,const string& l,const Types& vars){
     auto t=syntax(p.expr(),l,vars);
     auto ty=sortOf(t,vars,l,l);
-    require(sorts.count(ty)&&sorts.at(ty)==l,"expected object expression");
+    require(inLanguage(ty,l),"expected object expression");
     return t;
 }
 void expressionDef(Parser& p){
@@ -44,7 +45,7 @@ void expressionDef(Parser& p){
         ++p.pos;
         auto call=p.expr();
         auto group=call.tag.substr(0,call.tag.rfind('.'));
-        require(endpoints.count(group)&&langOf(endpoints.at(group).args[1].tag)==l,
+        require(endpoints.count(group)&&(ty=="nat"||langOf(endpoints.at(group).args[1].tag)==l),
                 "translation target language mismatch");
         t=observe(call);
         sortOf(t,{},l,l);
@@ -68,7 +69,7 @@ Types parameters(const Tree& pars,const string& l,bool allowBool=false){
     for(auto& v:pars.args){
         auto ty=v.args.at(0).tag;
         require((sigils||islower((unsigned char)v.tag[0]))&&v.tag!="true"&&v.tag!="false"&&
-            ((allowBool&&ty=="Bool")||(sorts.count(ty)&&sorts.at(ty)==l)),"invalid parameter "+v.tag);
+            ((allowBool&&ty=="Bool")||inLanguage(ty,l)),"invalid parameter "+v.tag);
         vars[v.tag]=ty;
     }
     return vars;
@@ -101,6 +102,7 @@ void condition(Parser& p,const string& s,const string& l,Tree& def){
 // translation, proof operation or external helper can enter a condition.
 void linkBody(Tree& t,const Types& links,const Types& vars,const string& l){
     Frame frame(depth);tick();
+    if(numeral(t))return;
     if(t.tag=="#literal"){
         t=syntax(move(t),l,{});
         sortOf(t,{},l,l);
@@ -135,7 +137,7 @@ void implement(Parser& p,string name){
         require(h.find('.')==string::npos&&h!="eq"&&links.emplace(h,key).second,"duplicate private helper");
         auto pars=p.params();parameters(pars,l,true);
         p.expect("->");auto ty=p.name();
-        require(ty=="Bool"||(sorts.count(ty)&&sorts.at(ty)==l),"invalid helper result");
+        require(ty=="Bool"||inLanguage(ty,l),"invalid helper result");
         Tree f("Function",{Tree(key),pars,Tree(ty)});
         p.expect("{");functionBody(p,f,l);bodies.push_back(move(f));
     }

@@ -15,7 +15,7 @@
 - t = Letter(Next(Zero))，即 q(A⁺)。
 - u = Hi(t,Zero)，即先编码再用目标函数。
 
-沿用[讲义](proof.pdf)第 7 页的解释，只把 Next 改为常值函数，值为 Zero 的解释。原子、替换、赋值更新仍按论域元素对应的实际编号解释。检查 [H 的定义](hypotheses.dml) 可见，H 根本没有出现 Next。因此改变 Next 不影响 H 的真假。量词仍遍历原来的整个域，两个归纳假设也都保留。
+沿用[讲义](proof.pdf)第 7 页的解释，只把 Next 改为常值函数，值为 Zero 的解释。原子、替换、赋值更新仍按论域元素对应的实际编号解释。检查 [H 的定义](hypotheses.delta) 可见，H 根本没有出现 Next。因此改变 Next 不影响 H 的真假。量词仍遍历原来的整个域，两个归纳假设也都保留。
 
 此时 t 指称实际的 p₀，u 指称 ⊤。对每个 v，On(v,Zero) 都满足 t，但空支持赋值不满足 t。由赋值更新律，u 恒真。由已证的等价式，D(u) 成立而 D(t) 不成立。因此 H 不能推出 D(u) ⇒ D(t)，自然也不能推出双向等价。
 
@@ -26,10 +26,10 @@
 在仓库根目录运行以下命令。
 
 ```sh
-./delta --fuel=1000000 theories/classical/hilbert.dml theories/classical/first_order.dml theories/classical/quantifiers.dml theories/classical/hypotheses.dml theories/classical/translation.dml theories/classical/collision.dml
+./delta --fuel=1000000 theories/classical/hilbert.delta theories/classical/first_order.delta theories/classical/quantifiers.delta theories/classical/hypotheses.delta theories/classical/translation.delta theories/classical/collision.delta
 ```
 
-[collision.dml](collision.dml) 的 Unchanged 用源端侧条件核对两次替换。HighValid 从更新律与上述赋值条件推出 u 恒真。Separate 另以前件中的一般等价式为依据，推出 D(u) ∧ ¬D(t)。一般等价式已在 [Equivalence](metatheorems.dml) 中从 H 推出。前件有共同解释这一点由上文的外部数学论证保证，单独核验条件命题不能证明其前件可满足。
+[collision.delta](collision.delta) 的 Unchanged 用源端侧条件核对两次替换。HighValid 从更新律与上述赋值条件推出 u 恒真。Separate 另以前件中的一般等价式为依据，推出 D(u) ∧ ¬D(t)。一般等价式已在 [Equivalence](metatheorems.delta) 中从 H 推出。前件有共同解释这一点由上文的外部数学论证保证，单独核验条件命题不能证明其前件可满足。
 
 ## 保真性所需的较弱引理
 

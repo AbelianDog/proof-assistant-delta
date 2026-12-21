@@ -6,8 +6,8 @@ translation Glivenko: CPL -> IPC {
     map formula($a:Prop)->Prop { NN($a) }
 }
 
-expr $p : Prop = P(Z);
-expr $q : Prop = P(S(Z));
+expr $p : Prop = P(0);
+expr $q : Prop = P(1);
 
 proof Major in CPL : DNE(EM($p)) {
     1. DNE(EM($p)) by Eliminate;

@@ -9,14 +9,14 @@
 从仓库根目录执行以下命令。Windows 将 ./delta 换成 ./delta.exe。文件顺序有意义，预算由所有文件共享。
 
 ```sh
-./delta --brief --fuel=50000000 theories/classical/hilbert.dml theories/classical/first_order.dml theories/classical/quantifiers.dml theories/classical/hypotheses.dml theories/classical/metatheorems.dml theories/classical/translation.dml theories/classical/instance.dml
+./delta --brief --fuel=50000000 theories/classical/hilbert.delta theories/classical/first_order.delta theories/classical/quantifiers.delta theories/classical/hypotheses.delta theories/classical/metatheorems.delta theories/classical/translation.delta theories/classical/instance.delta
 ```
 
-除了各引理，还应看到 Pure.Soundness、Pure.Completeness、Pure.Equivalence、CPL.Identity 和 Pure.Instance 通过。去掉 `--brief` 可查看完整证明目标。阅读时可直接看 [条件与结论](hypotheses.dml) 和 [逐行推导](metatheorems.dml)。
+除了各引理，还应看到 Pure.Soundness、Pure.Completeness、Pure.Equivalence、CPL.Identity 和 Pure.Instance 通过。去掉 `--brief` 可查看完整证明目标。阅读时可直接看 [条件与结论](hypotheses.delta) 和 [逐行推导](metatheorems.delta)。
 
 ## 读懂一次翻译
 
-[翻译程序](translation.dml) 的蕴涵分支把命题公式的左右两边递归译成项，再用一阶函数符号 ↝ 组合。运行 [实例](instance.dml) 时，同一个源公式会出现在下面三行。
+[翻译程序](translation.delta) 的蕴涵分支把命题公式的左右两边递归译成项，再用一阶函数符号 ↝ 组合。运行 [实例](instance.delta) 时，同一个源公式会出现在下面三行。
 
 ```text
 Quote : CPL -> Pure
@@ -43,10 +43,10 @@ Valid(x) 展开为对赋值的全称量化。TrueAt(v,x) 表示 x 属于 v 的�
 
 ## 单独核验一次推导的翻译
 
-[replay.dml](replay.dml) 不加载一般定理。可在仓库根目录独立运行。
+[replay.delta](replay.delta) 不加载一般定理。可在仓库根目录独立运行。
 
 ```sh
-./delta --brief --fuel=1000000 theories/classical/hilbert.dml theories/classical/first_order.dml theories/classical/quantifiers.dml theories/classical/hypotheses.dml theories/classical/translation.dml theories/classical/replay.dml
+./delta --brief --fuel=1000000 theories/classical/hilbert.delta theories/classical/first_order.delta theories/classical/quantifiers.delta theories/classical/hypotheses.delta theories/classical/translation.delta theories/classical/replay.delta
 ```
 
 令 T 为 F → F。源证明从 T 和 T → (p₁ → T) 分离出 p₁ → T。Quote.proved 依次把三份证明的结论译为三个断言。目标证明 Replay 的第 3、5 行从公理封闭推出前两个断言，第 7 行实例化 MP 封闭条件，最后两次 Apply 得到第三个断言。最终前件只有 $dClosed。把第三份输入换成同样合法的 CPL.Base，源证明仍通过，但第 7 行不再是合法实例。
@@ -55,16 +55,16 @@ Valid(x) 展开为对赋值的全称量化。TrueAt(v,x) 表示 x 属于 v 的�
 
 ## 从一个命题到两个一阶公式
 
-[源演算](hilbert.dml) 用 F 表示假，用 → 表示蕴涵。原子按 Z、Succ(Z)、… 编号。[翻译](translation.dml) 逐个构造子把公式送到一阶项。例如取 p 为 Atom(Z)，p → p 的代码 t 是 Arr(Letter(Zero),Letter(Zero))。对同一项可以问两个问题。
+[源演算](hilbert.delta) 用 F 表示假，用 → 表示蕴涵。原子按 Z、Succ(Z)、… 编号。[翻译](translation.delta) 逐个构造子把公式送到一阶项。例如取 p 为 Atom(Z)，p → p 的代码 t 是 Arr(Letter(Zero),Letter(Zero))。对同一项可以问两个问题。
 
 - M(Theorems,t) 简写 D(t)，表示 t 属于无前提可证式类。Quote.proved 读取已核验源推导的结论，构造这条断言。不同推导可以得到同一断言。
 - ∀v, E(v,t) 表示每个赋值都满足 t。Quote.valid 从源公式构造这条断言。
 
-[实例](instance.dml) 用六行证明 p → p，再把 t 代入下面的全称结论。最后仍保留 H。若把 Quote.valid 中的公式改成 FalseCode，实例化核验就会失败。
+[实例](instance.delta) 用六行证明 p → p，再把 t 代入下面的全称结论。最后仍保留 H。若把 Quote.valid 中的公式改成 FalseCode，实例化核验就会失败。
 
 ## 证明的精确范围
 
-[Pure](first_order.dml) 是无等号、单域的经典一阶逻辑片段。每行 C ⇒ P 都是一阶公式，局部假设写成 C 的合取项。[量词侧条件](quantifiers.dml) 检查推广和代入。遇到可能捕获时保守拒绝，不自动换名。E、M 和所有编码函数在逻辑规则中没有特殊解释。
+[Pure](first_order.delta) 是无等号、单域的经典一阶逻辑片段。每行 C ⇒ P 都是一阶公式，局部假设写成 C 的合取项。[量词侧条件](quantifiers.delta) 检查推广和代入。遇到可能捕获时保守拒绝，不自动换名。E、M 和所有编码函数在逻辑规则中没有特殊解释。
 
 令 V(x) 简记 ∀v, E(v,x)，H 代表文件中的 $hyp，H₀ 代表 $soundAssumptions。已核验三个封闭条件命题。
 

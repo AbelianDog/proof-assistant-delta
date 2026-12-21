@@ -1,0 +1,29 @@
+// A name and a numbered atom are different syntax.
+language Letters {
+    Name ::= ident::SmallLetter [nat];
+    Formula ::= Atom(nat) | Named(Name);
+}
+symbol x, x1 : Name;
+system S using Letters {
+    derive Formula;
+    condition first($i:nat) { eq($i,0) }
+    rule Start($i:nat) {
+        where first($i);
+        conclude Atom($i);
+    }
+}
+proof Initial in S : Atom(0) {
+    1. Atom(0) by Start;
+}
+
+translation Read: S -> S {
+    map index($a:Formula)->nat {
+        match $a { Atom($n) => $n }
+    }
+    map write($n:nat)->Formula { Atom($n) }
+}
+expr $p : Formula = Atom(1729);
+translate Read {
+    $index = index($p);
+    $copy = write($index);
+}

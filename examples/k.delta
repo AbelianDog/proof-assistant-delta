@@ -1,0 +1,8 @@
+symbol P, Q : Prop;
+
+proof BoxWeakening in K : □P → □(Q → P) {
+    1. P → (Q → P) by A;
+    2. □(P → (Q → P)) by Necessitate from 1;
+    3. □(P → (Q → P)) → (□P → □(Q → P)) by Distribution;
+    4. □P → □(Q → P) by MP from 3,2;
+}

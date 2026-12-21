@@ -4,7 +4,7 @@ import re
 here = Path(__file__).parent
 
 def fol(ops, membership=False):
-    text=(here/'fol.dml.in').read_text()
+    text=(here/'fol.delta.in').read_text()
     terms=[]; absent=[]; subst=[]
     for op,n in ops.items():
         assert re.fullmatch('[A-Z][A-Za-z0-9_]*',op) and n>=0
@@ -30,5 +30,5 @@ def algebra(ops,equations):
     return text+'}\n'
 
 if __name__=='__main__':
-    (here/'sets.dml').write_text(fol({},True))
-    (here/'algebra.dml').write_text(algebra(dict(E=0,Inv=1,Mul=2),{}))
+    (here/'sets.delta').write_text(fol({},True))
+    (here/'algebra.delta').write_text(algebra(dict(E=0,Inv=1,Mul=2),{}))

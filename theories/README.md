@@ -3,25 +3,25 @@
 从仓库根目录运行，每行是一份独立实验。Windows 下将 ./delta 换成 ./delta.exe。去掉 --brief 可以看到展开后的公式。
 
 ```sh
-./delta --brief theories/ipc.dml examples/ipc06.dml
-./delta --brief theories/k.dml examples/k.dml
-./delta --brief theories/post.dml examples/post.dml
-./delta --brief theories/hoare.dml examples/hoare.dml
-./delta --brief theories/algebra.dml theories/fol.dml theories/checks/algebra.dml theories/group.dml examples/group.dml
-./delta --brief theories/sets.dml theories/fol.dml theories/checks/sets.dml theories/zf.dml examples/zf.dml
+./delta --brief theories/ipc.delta examples/ipc.delta
+./delta --brief theories/k.delta examples/k.delta
+./delta --brief theories/post.delta examples/post.delta
+./delta --brief theories/hoare.delta examples/hoare.delta
+./delta --brief theories/algebra.delta theories/fol.delta theories/checks/algebra.delta theories/group.delta examples/group.delta
+./delta --brief theories/sets.delta theories/fol.delta theories/checks/sets.delta theories/zf.delta examples/zf.delta
 ```
 
 先读 examples 里的具体证明，遇到不熟悉的规则，再看 theories 里的同名文件。所有命令都使用当前语法。0.5 的八份旧定义保存在 [tests/legacy/v05](../tests/legacy/v05)，只用于 --legacy 对照。
 
 ## 从一条推理开始
 
-- [IPC](ipc.dml) 的 [例子](../examples/ipc06.dml) 先证明 A → A，再推出 (A → A) ∨ ⊥。ipc06.dml 是保留给原命令的相同入口，两者选一个。
-- [模态 K](k.dml) 的 [例子](../examples/k.dml) 从 P → (Q → P) 开始。必然化先给整个定理加框，分配公理才让我们推出 □P → □(Q → P)。
-- [Post](post.dml) 的 [例子](../examples/post.dml) 把空字包成 ab，再包成 aabb。Has(g,w) 表示文法 g 生成字 w。Ready 把若干输入模式与同一份替换环境配在一起。Apply 同时检查产生式属于该文法、输出确实来自这份替换。第二个例子从两条前提拼出 ab。Hole 取环境中第一个匹配的绑定，缺省为空字。
+- [IPC](ipc.delta) 的 [例子](../examples/ipc.delta) 先证明 A → A，再推出 (A → A) ∨ ⊥。命题字母现在用 P(0)、P(1) 编号。
+- [模态 K](k.delta) 的 [例子](../examples/k.delta) 从 P → (Q → P) 开始。必然化先给整个定理加框，分配公理才让我们推出 □P → □(Q → P)。
+- [Post](post.delta) 的 [例子](../examples/post.delta) 把空字包成 ab，再包成 aabb。Has(g,w) 表示文法 g 生成字 w。Ready 把若干输入模式与同一份替换环境配在一起。Apply 同时检查产生式属于该文法、输出确实来自这份替换。第二个例子从两条前提拼出 ab。Hole 取环境中第一个匹配的绑定，缺省为空字。
 
 ## Hoare 逻辑
 
-[定义](hoare.dml)与[三个完整证明](../examples/hoare.dml)使用自然数变量。Zero 是零，S 是后继，Pred 是在零处截断的前驱。Triple(P,C,Q) 读作“从满足 P 的状态运行 C，若程序结束，结果满足 Q”。这是部分正确性。P ⇒ Q 是断言间的蕴涵，两种句法对象都属于 Claim。
+[定义](hoare.delta)与[三个完整证明](../examples/hoare.delta)使用自然数变量。Zero 是零，S 是后继，Pred 是在零处截断的前驱。Triple(P,C,Q) 读作“从满足 P 的状态运行 C，若程序结束，结果满足 Q”。这是部分正确性。P ⇒ Q 是断言间的蕴涵，两种句法对象都属于 Claim。
 
 | 证明 | 先读哪几行 | 得到什么 |
 |---|---|---|
@@ -33,20 +33,20 @@
 
 循环的条件是 x ≠ 0，不变式是 y = 0。循环体只改 x，因此保留 y = 0。退出时还知道条件不成立，合起来就是 y = 0 ∧ ¬¬(x = 0)。末几行用断言规则消去双重否定。把赋值改成 y ← Pred(x)，第 2 行的代入检查就会失败。
 
-断言规则仅覆盖例子用到的合取、等号自反、双重否定消去和蕴涵传递等推理。这里没有证明运算的算术性质、程序终止或这套演算相对于操作语义的可靠性。旧 [Fold 示例](../std/hoare.dml) 仍用 --legacy，专门研究一元 Fold 的总正确性。
+断言规则仅覆盖例子用到的合取、等号自反、双重否定消去和蕴涵传递等推理。这里没有证明运算的算术性质、程序终止或这套演算相对于操作语义的可靠性。旧 [Fold 示例](../std/hoare.delta) 仍用 --legacy，专门研究一元 Fold 的总正确性。
 
 ## 两个一阶签名
 
 两条命令的前四个文件按相同顺序组织。
 
-1. 选语言。[代数](algebra.dml) 有常元 e、逆和乘法。[集合](sets.dml) 的项只有变量，原子式还允许隶属。两者都叫 FirstOrder，分进程使用。
-2. [FOL](fol.dml) 给出共同的 Hilbert 公理和规则。合取、析取、等价、存在量词都是原始符号，各用两个方向的公理连接其他联结词。
-3. [代数检查](checks/algebra.dml)或[集合检查](checks/sets.dml)实现 fresh 和 instance。前者判断变量不自由出现，后者检查无捕获代入和给出的结果。内层同名量词会遮蔽外层变量。
-4. 加载专门理论。[群](group.dml)在 Algebra 上增加五条公理。[群论例子](../examples/group.dml)先概括右逆公式，再把变量换成复合项。第二个证明只用等号替换，故在 Algebra 中就能完成。
+1. 选语言。[代数](algebra.delta) 有常元 e、逆和乘法。[集合](sets.delta) 的项只有变量，原子式还允许隶属。变量写作单个小写字母，可带数字尾缀。在使用处用 symbol 登记名字。两者都叫 FirstOrder，分进程使用。
+2. [FOL](fol.delta) 给出共同的 Hilbert 公理和规则。合取、析取、等价、存在量词都是原始符号，各用两个方向的公理连接其他联结词。
+3. [代数检查](checks/algebra.delta)或[集合检查](checks/sets.delta)实现 fresh 和 instance。前者判断变量不自由出现，后者检查无捕获代入和给出的结果。内层同名量词会遮蔽外层变量。
+4. 加载专门理论。[群](group.delta)在 Algebra 上增加五条公理。[群论例子](../examples/group.delta)先概括右逆公式，再把变量换成复合项。第二个证明只用等号替换，故在 Algebra 中就能完成。
 
 ## ZF、ZFC、ZFCI
 
-[定义](zf.dml)中的 PairOf、Edge、Regular 等都是无环缩写。[例子](../examples/zf.dml)有外延公理实例、带自由参数的分离、恒等关系的替换，以及两个扩张各自的公理。
+[定义](zf.delta)中的 PairOf、Edge、Regular 等都是无环缩写。[例子](../examples/zf.delta)有外延公理实例、带自由参数的分离、恒等关系的替换，以及两个扩张各自的公理。
 
 - ZF 含外延、空集、配对、并集、幂集、无穷、基础，以及分离和替换两个模式。
 - Separation 的参数依次为元素名、原集合名、结果集名和任意公式。结果集恰好收集原集合中满足公式的元素。

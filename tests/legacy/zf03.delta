@@ -1,4 +1,4 @@
-// Load sets.dml and fol.dml first. $ inserts an already built syntax tree.
+// Load sets.delta and fol.delta first. $ inserts an already built syntax tree.
 fn different(i:Name,j:Name)->Bool { no(eq(i,j)) }
 
 system ZF extends FOL {

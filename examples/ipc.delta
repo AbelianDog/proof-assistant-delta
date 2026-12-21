@@ -1,4 +1,4 @@
-// Run after theories/ipc06.dml.
+// Run after theories/ipc.delta.
 proof schema Identity($a:Prop) in IPC : $a → $a {
     1. $a → (($a → $a) → $a) by A;
     2. $a → ($a → $a) by A;
@@ -6,7 +6,7 @@ proof schema Identity($a:Prop) in IPC : $a → $a {
     4. ($a → ($a → $a)) → ($a → $a) by MP from 3,1;
     5. $a → $a by MP from 4,2;
 }
-expr $p : Prop = P(Z);
+expr $p : Prop = P(0);
 expr $id : Prop = $p → $p;
 proof Result in IPC : $id ∨ Bot {
     1. $id by proof IPC.Identity($p);

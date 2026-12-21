@@ -1,5 +1,5 @@
 language FirstOrder {
-    Name ::= indexed(x,y,z,w,u,v,a,b,c,i,j,k,r,s,t);
+    Name ::= ident::SmallLetter [nat];
     Term ::= Name;
     Fm ::= Term "=" Term as Eq non 60
          | Term "∈" Term as In non 60

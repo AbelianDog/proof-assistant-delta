@@ -1,14 +1,14 @@
-# DML 0.14.0 使用手册
+# DML 0.15.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
 ## 文件和执行
 
-`delta [--fuel=N] file.dml ...` 顺序执行 UTF-8 无 BOM 文件，依赖放前面。多文件共用声明和剩余预算。`//` 注释到行末。名字区分大小写。声明块后不写分号，块内的表达式语句和证明行以英文分号结束。退出码 0 表示成功，1 表示失败，2 表示资源不足。默认预算 100000，另有深度限制。只运行可信输入。
+`delta [--fuel=N] file.delta ...` 顺序执行 UTF-8 无 BOM 文件，依赖放前面。多文件共用声明和剩余预算。`//` 注释到行末。名字区分大小写。声明块后不写分号，块内的表达式语句和证明行以英文分号结束。退出码 0 表示成功，1 表示失败，2 表示资源不足。默认预算 100000，另有深度限制。只运行可信输入。
 
 ## 按需声明标识符和符号
 
-[第八课](textbook/lessons/08.dml) 可以单独运行。语言中先声明开放的位置，具体名字在使用前用顶层 symbol 登记。
+[第八课](textbook/lessons/08.delta) 可以单独运行。语言中先声明开放的位置，具体名字在使用前用顶层 symbol 登记。
 
 ```dml
 language Logic {
@@ -43,7 +43,7 @@ symbol P, Q : Atom;
 symbol X, Alice : Name;
 ```
 
-p 和 q 已可使用。P 和 Q 必须先由 symbol 登记。用 `|` 合并多个分支，或用 `Atom += ident::BigWord;` 追加类别。一个名字只需符合其中一项。完整证明见[第十课](textbook/lessons/10.dml)。
+p 和 q 已可使用。P 和 Q 必须先由 symbol 登记。用 `|` 合并多个分支，或用 `Atom += ident::BigWord;` 追加类别。一个名字只需符合其中一项。完整证明见[第十课](textbook/lessons/10.delta)。
 
 | 分支 | ASCII 拼写 | 示例 |
 |---|---|---|
@@ -58,15 +58,32 @@ true 和 false 保留。已声明的范畴名作为分支表示包含。其他�
 
 范围重叠不冲突，但同一命名空间内具体名字只能登记一次。上例再写 `symbol P : Name;` 会报 overlapping identifier。用 scoped 让独立语言复用名字。扩张时已登记的标识符会被继承，旧脚本若在扩张后重复登记同一名字需删去重复声明。system_code 同时保留类别限制和实际声明。
 
+### 名字的尾缀与编号
+
+```delta
+language Letters {
+    Name ::= ident::SmallLetter [nat];
+    Formula ::= Atom(nat) | Named(Name);
+}
+symbol x, x1 : Name;
+expr $a : Formula = Named(x1);
+expr $b : Formula = Atom(1);
+```
+
+`[nat]` 允许名字带一串十进制数字，也允许不带。x1 是一个完整名字，必须单独登记，x01 与 x1 不同。与之相对，Atom(1) 的参数 1 是独立的句法对象。编号用 0 或无前导零的十进制数字串表示，长度不受机器整数位数限制。没有内置算术、后继或归纳。
+
+nat 可直接作参数类别，也可以用 `Index ::= nat;` 包含它。可写 `expr $i : nat = 1729;`，在模式中直接匹配 0 或用元变量取得编号。[完整翻译示例](examples/indices.delta)演示了读取和重新构造。当前模式保留 nat 作为类别名。
+
 ## 语言与表达式
 
 ```dml
 language Sets scoped {
-    Name ::= indexed(x,y);
+    Name ::= ident::SmallLetter [nat];
     Term ::= Name;
     Fm ::= Term "∈" Term as In non 60
          | "∀" Name Fm as All binder;
 }
+symbol x, y : Sets.Name;
 expr $x : Sets.Name = y;
 expr $p : Sets.Fm = x ∈ y;
 expr $q : Sets.Fm = ∀x, x ∈ y;
@@ -83,7 +100,7 @@ print $built;
 
 ## 公理和规则
 
-[第一课](textbook/lessons/01.dml) 给出完整文件。`system S using L { ... }` 中可以首先写 `derive Fm;`，使公理和规则结论必须属于 Fm 或其子类。省略时允许本语言任何合式表达式。参数和前提不受 derive 限制。没有独立的 judgment 层。
+[第一课](textbook/lessons/01.delta) 给出完整文件。`system S using L { ... }` 中可以首先写 `derive Fm;`，使公理和规则结论必须属于 Fm 或其子类。省略时允许本语言任何合式表达式。参数和前提不受 derive 限制。没有独立的 judgment 层。
 
 ```dml
 language L { T ::= A | B; }
@@ -120,11 +137,11 @@ proof Example in Choice : B {
 
 程序先匹配结论，再逐个匹配前提，重复参数要求结构相同。没有搜索或自动补全缺失前提。核验后比较末行与标题。`print S.Name;` 显示具体证明的结论。
 
-`proof schema Id($a:Fm) in H : $a → $a { ... }` 定义有限模板。保存时检查语法、类别、引用及行次等，使用时按顺序代入具体表达式并核验。未使用的模板没有获得一般正确性证书。参见[第三课](textbook/lessons/03.dml)。
+`proof schema Id($a:Fm) in H : $a → $a { ... }` 定义有限模板。保存时检查语法、类别、引用及行次等，使用时按顺序代入具体表达式并核验。未使用的模板没有获得一般正确性证书。参见[第三课](textbook/lessons/03.delta)。
 
 ### 把几步推理写成可复用的模板
 
-[第九课](textbook/lessons/09.dml)中，Twice 先用前两条输入得到中间结论，再用第三条输入得到目标。
+[第九课](textbook/lessons/09.delta)中，Twice 先用前两条输入得到中间结论，再用第三条输入得到目标。
 
 ```dml
 proof schema Twice($p:Fm,$q:Fm,$r:Fm) in S : $r {
@@ -154,19 +171,19 @@ proof schema Twice($p:Fm,$q:Fm,$r:Fm) in S : $r {
 
 比较从根开始。相同部分原样保留；遇到指定的一对变化，填入占位表达式并停止向下比较；其余位置要求构造子与元数相同，递归比较所有孩子。不能解释的差异报 `unexplained context difference`。两式完全相同时返回原式。没有自动改名或绑定分析。
 
-[逻辑库](theories/classical/pa/logic.dml)的 Forward 用这一写法向 Rewrite 提供公式。候选参数仍受原有类别和侧条件约束。若 slot 与已有变量冲突，可直接调用 Rewrite 并用 with 指定其他变量和完整公式。参见[加法证明](theories/classical/pa/addition.dml)。
+[逻辑库](theories/classical/pa/logic.delta)的 Forward 用这一写法向 Rewrite 提供公式。候选参数仍受原有类别和侧条件约束。若 slot 与已有变量冲突，可直接调用 Rewrite 并用 with 指定其他变量和完整公式。参见[加法证明](theories/classical/pa/addition.delta)。
 
 ## 侧条件
 
-[PA 归纳实例](theories/classical/pa/addition.dml) 展示了如何在一条规则中两次使用同一个代入条件。基础式和后继式都由行内的公式给出。[归纳规则](theories/classical/pa/pa.dml) 检查两者是否从同一公式正确代入得到。归纳原则属于这个系统。
+[PA 归纳实例](theories/classical/pa/addition.delta) 展示了如何在一条规则中两次使用同一个代入条件。基础式和后继式都由行内的公式给出。[归纳规则](theories/classical/pa/pa.delta) 检查两者是否从同一公式正确代入得到。归纳原则属于这个系统。
 
-可就地实现，也可在系统内写 `condition even($w:Word);`，在系统外写 `implement Pairs.even { ... }`。实现沿用声明中的形参。缺少实现时依赖它的核验失败。禁止重复实现。完整实例见[第四课](textbook/lessons/04.dml)。
+可就地实现，也可在系统内写 `condition even($w:Word);`，在系统外写 `implement Pairs.even { ... }`。实现沿用声明中的形参。缺少实现时依赖它的核验失败。禁止重复实现。完整实例见[第四课](textbook/lessons/04.delta)。
 
 实现体先写可选的 `private tail($t:Word)->Word { ... }` 等私有辅助计算，最后写一个表达式或 match。辅助计算允许返回对象表达式或 Bool。可用 true、false、结构比较 eq、构造子、形参、递归与本条件内的辅助计算。match 按顺序匹配，带 $ 的模式名绑定子树，重复名要求相同，_ 通配，裸名 x 匹配固定对象名。没有分支命中会报错。条件须返回 Bool。没有终止保证。顶层 fn 已移除。
 
 ### 例子：Hoare 赋值规则
 
-[Hoare 系统](theories/hoare.dml)把赋值前后的断言放在同一条结论中。符号 ← 属于这个对象语言。以下代码在加载 theories/hoare.dml 后运行。
+[Hoare 系统](theories/hoare.delta)把赋值前后的断言放在同一条结论中。符号 ← 属于这个对象语言。以下代码在加载 theories/hoare.delta 后运行。
 
 ```dml
 symbol x : Var;
@@ -175,17 +192,17 @@ proof Increment in Hoare : Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) {
 }
 ```
 
-检查器从后置条件 x = S(Zero) 出发，将 x 换成 S(x)，再与给定的前置条件比较。即使你能用算术证明 x = Zero 与这个前置条件等价，Assignment 本身也只检查句法代入。改变前提要另证蕴涵，再用 Consequence。见[完整示例](examples/hoare.dml)。
+检查器从后置条件 x = S(Zero) 出发，将 x 换成 S(x)，再与给定的前置条件比较。即使你能用算术证明 x = Zero 与这个前置条件等价，Assignment 本身也只检查句法代入。改变前提要另证蕴涵，再用 Consequence。见[完整示例](examples/hoare.delta)。
 
 ## 系统与语言扩张
 
 `system T extends S` 继承同语言规则和 derive，不能覆盖旧规则。直接引用父系统证明时自动换用目标系统标签并重验。禁止反向、跨语言和跨多级祖先自动引用。
 
-`language Plus extends Base` 要求 Base 为 scoped 语言或其后继。`import S R as Old;` 在扩张系统引入规则，保留源参数范围和原条件。`import S R as Wide reinstantiate;` 按新文法实例化。若原来有条件，须追加 `with(c1,c2)` 指定已声明的目标条件。请直接引入原规则，不可再次转引。见[第六课](textbook/lessons/06.dml)及[条件示例](examples/conditions.dml)。
+`language Plus extends Base` 要求 Base 为 scoped 语言或其后继。`import S R as Old;` 在扩张系统引入规则，保留源参数范围和原条件。`import S R as Wide reinstantiate;` 按新文法实例化。若原来有条件，须追加 `with(c1,c2)` 指定已声明的目标条件。请直接引入原规则，不可再次转引。见[第六课](textbook/lessons/06.delta)及[条件示例](examples/conditions.delta)。
 
 ## 翻译实验
 
-[第七课](textbook/lessons/07.dml) 用 `translation Encode: S -> T` 内的 map 分别生成数词和公式。映射按名字调用，可递归，内部调用同组映射使用限定名。`print Encode.number(S.Example);` 将已核验的源证明交给映射。lastRule 读取最后一步的规则名。其他实参可以来自 expr 或映射输出。映射的执行结果不会自动登记为证明，端点也没有规定逐层对应或推导保持义务。
+[第七课](textbook/lessons/07.delta) 用 `translation Encode: S -> T` 内的 map 分别生成数词和公式。映射按名字调用，可递归，内部调用同组映射使用限定名。`print Encode.number(S.Example);` 将已核验的源证明交给映射。lastRule 读取最后一步的规则名。其他实参可以来自 expr 或映射输出。映射的执行结果不会自动登记为证明，端点也没有规定逐层对应或推导保持义务。
 
 在第七课末尾追加以下内容，可一次执行两项翻译并保存结果。
 
@@ -211,11 +228,11 @@ expr $image : Formula = translate Encode.formula(S.Example);
 print $image;
 ```
 
-`translate` 写在 expr 等号之后，后接限定映射调用。声明的类必须属于目标语言，结果树必须属于该类。源证明参数须带系统名。保存后按普通对象表达式使用 `$image`。在 [一阶实例](theories/classical/instance.dml) 中，译出的项用作 Inst 的代入项，译出的公式用在目标中。推导仍需逐行核验。
+`translate` 写在 expr 等号之后，后接限定映射调用。声明的类必须属于目标语言，结果树必须属于该类。源证明参数须带系统名。保存后按普通对象表达式使用 `$image`。在 [一阶实例](theories/classical/instance.delta) 中，译出的项用作 Inst 的代入项，译出的公式用在目标中。推导仍需逐行核验。
 
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 
-在 [Replay](theories/classical/replay.dml) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
+在 [Replay](theories/classical/replay.delta) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
 
 ## 兼容模式
 

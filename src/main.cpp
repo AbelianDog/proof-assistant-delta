@@ -66,8 +66,15 @@ struct Runtime {
         require(category(h).empty()&&!macros.count(h)&&!signature.count(h)&&isupper((unsigned char)h[0]),"duplicate or invalid constructor "+h);
         signature[h]={type,args};owner[h]=scope;
     }
+    bool numeral(const Tree& t)const{
+        return sigils&&t.args.empty()&&!t.tag.empty()&&isdigit((unsigned char)t.tag[0]);
+    }
+    bool inLanguage(const string& type,const string& lang)const{
+        return (sigils&&type=="nat")||(sorts.count(type)&&sorts.at(type)==lang);
+    }
     string sortOf(const Tree&t,const map<string,string>&vars={},string scope="",string lang=""){
         Frame frame(depth);tick();
+        if(numeral(t))return "nat";
         if(t.args.empty()&&vars.count(t.tag))return vars.at(t.tag);
         if(t.tag=="true"||t.tag=="false"){require(t.args.empty(),"bad bool");return "Bool";}
         if(t.tag[0]=='@'){
@@ -111,8 +118,15 @@ struct Runtime {
         {"Any",[](const string& n){return small(n[0])||big(n[0]);}}
     };
     bool allowsName(const string& sort,const string& id)const{
-        for(auto& key:openNames.at(sort))
-            if(key.empty()?small(id[0]):nameTests.at(key)(id))return true;
+        for(auto& key:openNames.at(sort)){
+            if(key.empty()){if(small(id[0]))return true;continue;}
+            auto base=id;
+            auto suffix=key.find('[');
+            if(suffix!=string::npos){
+                while(!base.empty()&&isdigit((unsigned char)base.back()))base.pop_back();
+            }
+            if(!base.empty()&&nameTests.at(key.substr(0,suffix))(base))return true;
+        }
         return false;
     }
     struct Family {string input,result;};
@@ -137,6 +151,7 @@ struct Runtime {
             return l+"."+n;
         };
         auto localName=[&]{return qualify(p.name());};
+        auto argumentSort=[&]{return sigils&&p.take("nat")?string("nat"):localName();};
         Tree def("Language",{Tree(l)});p.expect("{");
         // Replay only checked productions under the new prefix, using the same
         // inclusion, identifier, notation and binder checks as a fresh grammar.
@@ -153,7 +168,7 @@ struct Runtime {
                 auto local=s.substr(l.size()+1);
                 require(local!="Ast"&&local!="Code"&&local!="Proof"&&local!="Bool","reserved sort "+local);
             }
-            require(!families.count(s)&&s!="Ast"&&s!="Code"&&s!="Proof"&&s!="Bool"&&
+            require((!sigils||s!=qualify("nat"))&&!families.count(s)&&s!="Ast"&&s!="Code"&&s!="Proof"&&s!="Bool"&&
                     sorts.emplace(s,l).second,"duplicate or reserved sort "+s);
             def.args.emplace_back("Sort",vector<Tree>{Tree(s)});
         };
@@ -161,7 +176,7 @@ struct Runtime {
             if(scoped)require(isupper((unsigned char)h[l.size()+1]),"invalid constructor "+h);
             require(sorts.count(s)&&sorts.at(s)==l,"unknown result sort "+s);
             Tree c("Ctor",{Tree(h),Tree(s)});
-            for(auto&v:a){require(sorts.count(v)&&sorts.at(v)==l,"unknown sort "+v);c.args.emplace_back(v);}
+            for(auto&v:a){require(inLanguage(v,l),"unknown sort "+v);c.args.emplace_back(v);}
             add(h,s,a,l);def.args.push_back(c);
         };
         while(!p.take("}")){
@@ -169,8 +184,8 @@ struct Runtime {
                 auto family=localName();
                 string input;
                 if(p.take("(")){
-                    input=localName();p.expect("*");p.expect(")");
-                    require(sorts.count(input)&&sorts.at(input)==l,"unknown symbol input "+input);
+                    input=argumentSort();p.expect("*");p.expect(")");
+                    require(inLanguage(input,l),"unknown symbol input "+input);
                 }
                 p.expect(":");auto result=localName();
                 require(sorts.count(result)&&sorts.at(result)==l,"unknown symbol result "+result);
@@ -182,7 +197,7 @@ struct Runtime {
             }
             else if(p.take("sort"))declare(localName());
             else if(p.take("ctor")){
-                string h=localName();auto a=p.list(localName);
+                string h=localName();auto a=p.list(argumentSort);
                 p.expect(":");ctor(h,localName(),a);
             }else{
                 string s=localName();
@@ -197,7 +212,7 @@ struct Runtime {
                         vector<string> a;
                         string symbol;
                         auto op=p.production(h,a,symbol);
-                        for(auto& v:a)v=qualify(v);
+                        for(auto& v:a)if(!sigils||v!="nat")v=qualify(v);
                         op.ctor=qualify(op.ctor);
                         p.ops[symbol]=op;
                         require(category(scoped?l+"."+symbol:symbol).empty(),"operator shadows identifier");
@@ -207,12 +222,17 @@ struct Runtime {
                         }
                         ctor(op.ctor,s,a);
                         if(!scoped)ops=p.ops;
+                    }else if(sigils&&h=="nat"){
+                        require(!accepts("nat",s),"duplicate nat inclusion");
+                        supers["nat"].insert(s);
+                        def.args.emplace_back("Includes",vector<Tree>{Tree(s),Tree("nat")});
                     }else if(sigils&&h=="identifier"&&p.peek()!="("){
                         require(openNames[s].insert("").second,"duplicate open identifier "+s);
                         def.args.emplace_back("OpenIdentifier",vector<Tree>{Tree(s)});
                     }else if(sigils&&h=="ident"&&p.take(":")){
                         p.expect(":");auto key=p.name();
                         require(nameTests.count(key),"unknown identifier class ident::"+key);
+                        if(p.take("[")){p.expect("nat");p.expect("]");key+="[nat]";}
                         require(openNames[s].insert(key).second,"duplicate identifier class "+key);
                         def.args.emplace_back("IdentifierClass",vector<Tree>{Tree(s),Tree(key)});
                     }else if(h=="identifier"||h=="indexed"||
@@ -254,7 +274,7 @@ struct Runtime {
                         def.args.push_back(Tree("Includes",{Tree(s),Tree(h)}));
                     }else{
                         vector<string> a;
-                        if(p.peek()=="(")a=p.list(localName);
+                        if(p.peek()=="(")a=p.list(argumentSort);
                         ctor(qualify(h),s,a);
                     }
                 }while(p.take("|"));
@@ -268,7 +288,7 @@ struct Runtime {
             for(auto& v:names)inhabited|=accepts(v.second,ty);
             for(auto& v:series)inhabited|=accepts(v.second,ty);
             for(auto& v:openNames)inhabited|=accepts(v.first,ty);
-            require(inhabited,"binder needs an identifier category");
+            require(inhabited&&(!sigils||!accepts("nat",ty)),"binder needs an identifier category");
             for(auto& c:signature)require(!accepts(c.second.first,ty),"compound binder category");
             for(auto& f:families)require(!accepts(f.second.result,ty),"compound binder category");
         }
@@ -359,7 +379,7 @@ struct Runtime {
             if(p.take("derive")){
                 require(base.empty(),"cannot change inherited derive");
                 auto ty=p.name();p.expect(";");
-                require(sorts.count(ty)&&sorts.at(ty)==l,"unknown derive sort "+ty);
+                require(inLanguage(ty,l),"unknown derive sort "+ty);
                 domains[s]=ty;
                 def.args.push_back(Tree("Derive",{Tree(ty)}));
             }
@@ -488,6 +508,7 @@ struct Runtime {
     }
     void patternNames(Tree& t,const string& lang){
         Frame guard(depth);
+        if(numeral(t))return;
         if(t.tag=="_"||t.tag=="true"||t.tag=="false"||t.tag[0]=='$'||t.tag[0]=='@')return;
         if(localOps.count(lang)&&t.tag.find('.')==string::npos)t.tag=lang+"."+t.tag;
         if(t.args.empty()&&!category(t.tag).empty())t.tag="@"+t.tag;
@@ -513,6 +534,7 @@ struct Runtime {
     }
     Tree eval(const Tree&t,const Env&env){
         Frame frame(depth);tick();
+        if(numeral(t))return t;
         string h=t.tag;
         if(t.args.empty()&&env.count(h))return env.at(h);
         if(h[0]=='@'){
@@ -623,13 +645,14 @@ struct Runtime {
 };
 int main(int argc,char**argv){
     Runtime r;
-    if(argc<2){cerr<<"delta [--legacy|--v06] [--brief] [--fuel=N] file.dml ...\n";return 1;}
+    if(argc<2){cerr<<"delta [--legacy|--v06] [--brief] [--fuel=N] file.delta ...\n";return 1;}
     for(int i=1;i<argc;i++){
         string file=argv[i];
         try{
             if(i==1&&(file=="--legacy"||file=="--v06")){r.legacy=file=="--legacy";r.sigils=false;continue;}
             if(file=="--brief"){r.brief=true;continue;}
             if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}
+            if(r.sigils)r.sorts.emplace("nat","");
             Parser p(file);p.sigils=r.sigils;
             try{r.load(p);}catch(const runtime_error&e){throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());}
         }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}

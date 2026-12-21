@@ -1,4 +1,4 @@
-// Load after theories/ipc06.dml. All auxiliary proofs live in IPC.
+// Load after theories/ipc.delta. All auxiliary proofs live in IPC.
 abbr Not($a:Prop):Prop = $a → Bot;
 abbr NN($a:Prop):Prop = Not(Not($a));
 abbr DNE($a:Prop):Prop = NN($a) → $a;

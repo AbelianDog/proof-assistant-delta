@@ -1,4 +1,4 @@
-// Load sets.dml and fol.dml first.
+// Load sets.delta and fol.delta first.
 fn different(i:Name,j:Name)->Bool { no(eq(i,j)) }
 
 system ZF extends FOL {

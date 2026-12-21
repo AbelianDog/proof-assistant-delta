@@ -376,6 +376,7 @@ ok migrated rules K 6
 ok migrated rules Post 3
 ok migrated rules Group 22
 ok migrated rules ZFCI 28
+ok large IPC index
 ok current IPC
 ok current K distribution
 ok K requires a theorem
@@ -398,4 +399,14 @@ ok Hoare loop checks invariant
 ok Hoare checks exit guard
 ok Hoare rejects clobbered invariant
 ok Hoare substitution inside nested assertions
-400 tests passed
+ok natural index round trip
+ok reject leading zero
+ok reject wrong index type
+ok nat side condition
+ok suffix still checks base
+ok suffix still needs declaration
+ok suffix conflicts with indexed
+ok scoped nat and literal matching
+ok numeric shape cannot bind
+ok nat id is not a formula
+411 tests passed

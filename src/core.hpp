@@ -124,6 +124,11 @@ struct Parser{
         return "$"+n;
     }
     Tree primary(){
+        if(sigils&&isdigit((unsigned char)peek()[0])){
+            auto digits=peek();++pos;
+            require(digits.size()==1||digits[0]!='0',"leading zero in nat");
+            return Tree(digits);
+        }
         if(take("[")){
             require(!sigils,"write object expressions directly; use --v06 for [[...]]");
             expect("[");auto body=expr();expect("]");expect("]");

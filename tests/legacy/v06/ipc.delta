@@ -1,4 +1,4 @@
-// Same axiom schemes as ipc.dml, with direct formula conclusions.
+// Same axiom schemes as ipc.delta, with direct formula conclusions.
 language Intuitionistic {
     Index ::= Z | S(Index);
     Prop ::= P(Index) | Bot

@@ -6,22 +6,22 @@
 
 第七课之后可以读[命题逻辑到一阶逻辑的完整案例](../theories/classical/README.md)，看怎样把译文放入证明。
 
-每一课都是完整文件。请在项目根目录单独运行，每次只传一课。Windows 用 `./delta.exe textbook/lessons/01.dml`，Linux 用 `./delta textbook/lessons/01.dml`。
+每一课都是完整文件。请在项目根目录单独运行，每次只传一课。Windows 用 `./delta.exe textbook/lessons/01.delta`，Linux 用 `./delta textbook/lessons/01.delta`。
 
 | 文件 | 练习 |
 |---|---|
-| [01](lessons/01.dml) | 给定 P 和 P → Q，推出 Q |
-| [02](lessons/02.dml) | 分辨脚本中的 x 和对象名 x |
-| [03](lessons/03.dml) | 实例化五步证明 |
-| [04](lessons/04.dml) | 声明条件，编写私有辅助计算 |
-| [05](lessons/05.dml) | 引用父系统的证明 |
-| [06](lessons/06.dml) | 比较两种公理模式的参数范围 |
-| [07](lessons/07.dml) | 将证明编码为数词和公式 |
-| [08](lessons/08.dml) | 按需声明变量、节点和关系 |
-| [09](lessons/09.dml) | 把两次 MP 合成一步 |
-| [10](lessons/10.dml) | 混用固定名字和标识符类别 |
+| [01](lessons/01.delta) | 给定 P 和 P → Q，推出 Q |
+| [02](lessons/02.delta) | 分辨脚本中的 x 和对象名 x |
+| [03](lessons/03.delta) | 实例化五步证明 |
+| [04](lessons/04.delta) | 声明条件，编写私有辅助计算 |
+| [05](lessons/05.delta) | 引用父系统的证明 |
+| [06](lessons/06.delta) | 比较两种公理模式的参数范围 |
+| [07](lessons/07.delta) | 将证明编码为数词和公式 |
+| [08](lessons/08.delta) | 按需声明变量、节点和关系 |
+| [09](lessons/09.delta) | 把两次 MP 合成一步 |
+| [10](lessons/10.delta) | 混用固定名字和标识符类别 |
 
-读完第三课可以试试 [IPC 理论](../theories/ipc.dml) 和 [配套证明](../examples/ipc06.dml)。按顺序一起加载两个文件。
+读完第三课可以试试 [IPC 理论](../theories/ipc.delta) 和 [配套证明](../examples/ipc.delta)。按顺序一起加载两个文件。
 
 ## 维护
 

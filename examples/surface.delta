@@ -1,4 +1,4 @@
-// A standalone example. Run ./delta examples/surface.dml
+// A standalone example. Run ./delta examples/surface.delta
 language Sets {
     Name ::= indexed(x,y,z);
     Term ::= Name;

@@ -1,4 +1,4 @@
-"""Abbreviations for closed set axioms. Inspect generated zf.dml for kernel input."""
+"""Abbreviations for closed set axioms. Inspect generated zf.delta for kernel input."""
 from pathlib import Path
 here=Path(__file__).parent
 def name(x): return 'N('*x+'O'+')'*x if isinstance(x,int) else x
@@ -70,4 +70,4 @@ def render():
        +''.join(ax(n,f) for n,f in zf.items())+schema('Separation','xab',sep)
        +schema('Replacement','xyabu',rep)+'}\nsystem ZFC extends ZF {\n'+ax('Choice',choice)
        +'}\nsystem ZFCI extends ZFC {\n'+ax('Inaccessible',inaccessible())+'}\n')
-if __name__=='__main__': (here/'zf.dml').write_text(render())
+if __name__=='__main__': (here/'zf.delta').write_text(render())

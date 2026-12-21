@@ -237,6 +237,7 @@ void proofDef(Parser& p){
     scripts.emplace(key,move(script));
 }
 Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
+    if(numeral(t))return t;
     if(t.args.empty()&&expressions.count(t.tag))return expressions.at(t.tag);
     if(t.args.empty()&&scripts.count(t.tag)){
         auto& proof=scripts.at(t.tag);
@@ -301,7 +302,7 @@ void translateBlock(Parser& p){
         require(mapName.find('.')==string::npos&&functions.count(key),"unknown map "+key);
         auto& def=functions.at(key).args;
         auto& type=def[2].tag;
-        require(sorts.count(type)&&sorts.at(type)==lang,"translation target language mismatch");
+        require(inLanguage(type,lang),"translation target language mismatch");
         Tree call(key,p.list([&]{return p.expr();}));
         p.expect(";");
         vector<Tree> inputs;

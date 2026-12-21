@@ -1,5 +1,5 @@
 language FirstOrder {
-    Name ::= indexed(x,y,z,u,v,w);
+    Name ::= ident::SmallLetter [nat];
     Constant ::= identifier(e);
     Term ::= Name | Constant | Inv(Term) | Term "·" Term as Mul left 70;
     Fm ::= Term "=" Term as Eq non 60

@@ -3,14 +3,14 @@
 从仓库根目录运行。Windows 下将 ./delta 换成 ./delta.exe。
 
 ```sh
-./delta --brief theories/ipc.dml theories/glivenko/lemmas.dml theories/glivenko/example.dml
+./delta --brief theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta
 ```
 
-[目标 IPC](../ipc.dml) 采用 Hilbert 演算。这里的 CPL 在同一语言上给 IPC 加入 ¬¬A → A 这一公理模式。与 [PA 实验](../classical/pa/hilbert.dml) 的蕴涵和假片段采用不同公理基，两个同名 CPL 请分开加载。只有 CPL 能用 Eliminate。IPC 不会继承子系统的公理。
+[目标 IPC](../ipc.delta) 采用 Hilbert 演算。这里的 CPL 在同一语言上给 IPC 加入 ¬¬A → A 这一公理模式。与 [PA 实验](../classical/pa/hilbert.delta) 的蕴涵和假片段采用不同公理基，两个同名 CPL 请分开加载。只有 CPL 能用 Eliminate。IPC 不会继承子系统的公理。
 
 ## 先读翻译
 
-[example.dml](example.dml) 中的 Glivenko 只在整条公式外加两次否定。Not(A) 缩写 A → Bot。输入 CPL.Excluded 时，formula 的参数类别是 Prop，所以得到的是这份证明的结论。输出依然是一条公式，需要在 IPC 中证明。
+[example.delta](example.delta) 中的 Glivenko 只在整条公式外加两次否定。Not(A) 缩写 A → Bot。输入 CPL.Excluded 时，formula 的参数类别是 Prop，所以得到的是这份证明的结论。输出依然是一条公式，需要在 IPC 中证明。
 
 ```dml
 translation Glivenko: CPL -> IPC {
@@ -18,7 +18,7 @@ translation Glivenko: CPL -> IPC {
 }
 ```
 
-设 p 为 P(Z)，q 为 P(S(Z))。每行的 IPC 证明都直接使用 translate 返回的表达式。
+设 p 为 P(0)，q 为 P(1)。每行的 IPC 证明都直接使用 translate 返回的表达式。
 
 | CPL 定理 | IPC 目标 | 实际核验的证明 |
 |---|---|---|
@@ -26,7 +26,7 @@ translation Glivenko: CPL -> IPC {
 | 双重否定消去 | ¬¬(¬¬p → p) | EliminationImage |
 | 皮尔士律 | ¬¬(((p → q) → p) → p) | PeirceImage |
 
-[lemmas.dml](lemmas.dml) 的 Split 给出共同证法。若有 A → C 和 ¬A → C，假定 ¬C 就分别得到 ¬A 和 ¬¬A，推出矛盾。因此有 ¬¬C。这里的“假定”在脚本里写成蕴涵。三个实例各用 A = p。
+[lemmas.delta](lemmas.delta) 的 Split 给出共同证法。若有 A → C 和 ¬A → C，假定 ¬C 就分别得到 ¬A 和 ¬¬A，推出矛盾。因此有 ¬¬C。这里的“假定”在脚本里写成蕴涵。三个实例各用 A = p。
 
 - 排中律的两个分支直接用析取引入。
 - 消去律在 p 成立时直接得到 p。在 ¬p 成立时，¬¬p 会导致矛盾，再用爆炸律得到 p。

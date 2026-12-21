@@ -33,7 +33,7 @@ void abbreviation(Parser& p){
     for(auto& v:params.args){
         auto ty=v.args[0].tag;
         require((sigils||islower((unsigned char)v.tag[0]))&&v.tag!="true"&&v.tag!="false"&&
-            sorts.count(ty)&&sorts.at(ty)==lang,"bad abbreviation parameter");
+            inLanguage(ty,lang),"bad abbreviation parameter");
         vars[v.tag]=ty;
     }
     auto body=resolve(p.expr(),vars,true);

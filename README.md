@@ -1,18 +1,20 @@
-# Delta 0.14.0
+# Delta 0.15.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [十个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
 
-0.14 将 [theories 中的形式系统](theories/README.md)统一到当前语法，新增 [Hoare 部分正确性](theories/hoare.dml)及[顺序、分支和循环证明](examples/hoare.dml)。
+0.15 统一使用 `.delta` 后缀。模态 K 可直接写 `□P → □(Q → P)`，IPC 用 `P(0)` 编号。见[名字与编号示例](examples/indices.delta)。
 
-0.13 支持 `Atom ::= p | q | ident::BigLetter;`。固定名字可以直接使用，符合类别的新名字用 symbol 登记。见[第十课](textbook/lessons/10.dml)。
+0.14 将 [theories 中的形式系统](theories/README.md)统一到当前语法，新增 [Hoare 部分正确性](theories/hoare.delta)及[顺序、分支和循环证明](examples/hoare.delta)。
 
-0.12 可以从改写前后的表达式提取替换位置。见 [PA 加法交换律](theories/classical/pa/addition.dml)和[无前提可靠性与完全性的证明计划](theories/classical/pa/PLAN.md)。
+0.13 支持 `Atom ::= p | q | ident::BigLetter;`。固定名字可以直接使用，符合类别的新名字用 symbol 登记。见[第十课](textbook/lessons/10.delta)。
 
-0.11 支持带前提的证明模板。[第九课](textbook/lessons/09.dml)演示如何把两次分离合成一步。[PA 加法证明](theories/classical/pa/addition.dml)用同一种机制复用等号替换和归纳。
+0.12 可以从改写前后的表达式提取替换位置。见 [PA 加法交换律](theories/classical/pa/addition.delta)和[无前提可靠性与完全性的证明计划](theories/classical/pa/PLAN.md)。
 
-0.10 支持按需声明变量和原始符号。可先定义图的文法，再用 `symbol Edge : Relation(2);` 引入二元关系。见[第八课](textbook/lessons/08.dml)。
+0.11 支持带前提的证明模板。[第九课](textbook/lessons/09.delta)演示如何把两次分离合成一步。[PA 加法证明](theories/classical/pa/addition.delta)用同一种机制复用等号替换和归纳。
+
+0.10 支持按需声明变量和原始符号。可先定义图的文法，再用 `symbol Edge : Relation(2);` 引入二元关系。见[第八课](textbook/lessons/08.delta)。
 
 0.9 新增 [translate 块](theories/classical/README.md#读懂一次翻译) 和 [行内推导](DML.md#分行证明)。用 `--brief` 隐藏 PASS 后展开的目标，保留源式和译文对照。
 
@@ -26,7 +28,7 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 
 [运行与阅读证明](theories/classical/README.md)。0.8 加入一个 Hilbert 演算和纯一阶逻辑中的条件证明。对任意公式代码，在给定真值、替换、封闭与归纳条件下，无前提可证等价于对每个赋值为真。示例还将实际证明的结论译成一阶项并实例化定理。
 
-第一次读证明建议从 [Equivalence 与引理阅读顺序](theories/classical/README.md#先读哪几段证明) 开始。要看如何从三个源证明的结论构造一份目标推导，可单独运行 [Replay](theories/classical/replay.dml)。
+第一次读证明建议从 [Equivalence 与引理阅读顺序](theories/classical/README.md#先读哪几段证明) 开始。要看如何从三个源证明的结论构造一份目标推导，可单独运行 [Replay](theories/classical/replay.delta)。
 
 ## 编译和运行
 
@@ -36,11 +38,11 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 
 ```powershell
 g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta.exe
-./delta.exe textbook/lessons/01.dml
+./delta.exe textbook/lessons/01.delta
 python -B -X utf8 tests/test.py ./delta.exe
 ```
 
-Linux 使用 `make test`，再运行 `./delta textbook/lessons/01.dml`。也提供 CMake 配置。第一次运行应看到 `PASS S.Result = Q`。
+Linux 使用 `make test`，再运行 `./delta textbook/lessons/01.delta`。也提供 CMake 配置。第一次运行应看到 `PASS S.Result = Q`。
 
 ## 一个完整证明
 
@@ -67,21 +69,21 @@ proof Result in S : Q {
 
 ## 试一份完整理论
 
-运行 `./delta.exe theories/ipc.dml examples/ipc06.dml`。第一个文件给出直觉主义命题逻辑的公理模式和 MP，第二个文件用五步证明模板推导恒等式，再作析取引入。
+运行 `./delta.exe theories/ipc.delta examples/ipc.delta`。第一个文件给出直觉主义命题逻辑的公理模式和 MP，第二个文件用五步证明模板推导恒等式，再作析取引入。
 
 ## 旧文件如何运行
 
-0.7 直接写对象公式，元变量声明和使用都带美元符号。0.6 的双括号文件用 `./delta --v06 tests/legacy/v06/lessons/02.dml`。
+0.7 直接写对象公式，元变量声明和使用都带美元符号。0.6 的双括号文件用 `./delta --v06 tests/legacy/v06/lessons/02.delta`。
 
 当前版本默认采用分行证明和直接的对象表达式。旧理论存于 tests/legacy/v05，历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
 
 ```sh
-./delta --legacy examples/tt.dml
-./delta --legacy std/hoare.dml examples/fold.dml
-./delta --legacy tests/legacy/v05/sets.dml tests/legacy/v05/fol.dml tests/legacy/v05/zf.dml tests/zf.dml
+./delta --legacy examples/tt.delta
+./delta --legacy std/hoare.delta examples/fold.delta
+./delta --legacy tests/legacy/v05/sets.delta tests/legacy/v05/fol.delta tests/legacy/v05/zf.delta tests/zf.delta
 ```
 
-新示例 [conditions.dml](examples/conditions.dml) 展示语言扩张与条件替换。[旧手册](DML-0.5.md) 和 [旧版示例说明](README-0.5.md) 可用于对照。
+新示例 [conditions.delta](examples/conditions.delta) 展示语言扩张与条件替换。[旧手册](DML-0.5.md) 和 [旧版示例说明](README-0.5.md) 可用于对照。
 
 ## 验证边界
 

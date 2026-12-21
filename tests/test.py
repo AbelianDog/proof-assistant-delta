@@ -3,15 +3,15 @@ import sys, tempfile, subprocess
 root=Path(__file__).resolve().parents[1]
 exe=Path(sys.argv[1]).resolve()
 def source(p):return (root/p).read_text()
-tt=source('examples/tt.dml')
-h=source('std/hoare.dml')
-fold=source('examples/fold.dml')
+tt=source('examples/tt.delta')
+h=source('std/hoare.delta')
+fold=source('examples/fold.delta')
 count=0
 mode=['--legacy']
 def run(title,src,status=0,contains='',fuel=100000,timeout=5):
     global count
     with tempfile.TemporaryDirectory() as d:
-        p=Path(d)/'test.dml'
+        p=Path(d)/'test.delta'
         p.write_text(src)
         r=subprocess.run([exe,*mode,'--fuel='+str(fuel),p],capture_output=True,text=True,timeout=timeout)
         if r.returncode!=status or contains not in r.stdout+r.stderr:
@@ -39,8 +39,8 @@ run('no privileged H',fold,1,'unknown endpoint')
 
 sys.path.insert(0,str(root/'tests/legacy'))
 import build,zf
-def file(name): return source(('tests/legacy/' if name in ('sets','zf','algebra','group') else 'tests/legacy/v05/')+name+'.dml')
-def example(name): return source('tests/legacy/'+name+'_test.dml' if name in ('group','zf') else 'tests/'+name+'.dml')
+def file(name): return source(('tests/legacy/' if name in ('sets','zf','algebra','group') else 'tests/legacy/v05/')+name+'.delta')
+def example(name): return source('tests/legacy/'+name+'_test.delta' if name in ('group','zf') else 'tests/'+name+'.delta')
 sets=file('sets')+file('zf')
 alg=file('algebra')+file('group')
 if (file('sets')!=build.fol({},True) or file('zf')!=zf.render()
@@ -103,11 +103,11 @@ for line in file('zf').splitlines():
     print('ok closed',line.split('(')[0])
 
 def legacy05(*names):
-    return ''.join(source('tests/legacy/v05/'+name+'.dml') for name in names)
+    return ''.join(source('tests/legacy/v05/'+name+'.delta') for name in names)
 sets=legacy05('sets','fol','zf')
 alg=legacy05('algebra','fol','group')
-run('named group',alg+source('tests/group.dml'))
-run('named sets',sets+source('tests/zf.dml'))
+run('named group',alg+source('tests/group.delta'))
+run('named sets',sets+source('tests/zf.delta'))
 for title,expr in [('constant binder','Forall(e,Eq(x,e))'),
                    ('function binder','Exists(Inv(x),Eq(x,e))'),
                    ('relation as term','Eq(Eq(x,y),x)'),
@@ -130,12 +130,12 @@ let x=y;
 assert check(More,Step(More,Fixed,Args(x),From),Th(Eq(y,@x)));
 ''')
 run('identifier class quoted',alg+'print system_code(Group);',0,'Indexed(Name, x)')
-run('named signature',source('examples/names.dml'))
-run('relation name as variable',source('examples/names.dml')+'print infer(Sample,Step(Sample,Example,Args(r2),From));',1,'expected Variable')
+run('named signature',source('examples/names.delta'))
+run('relation name as variable',source('examples/names.delta')+'print infer(Sample,Step(Sample,Example,Args(r2),From));',1,'expected Variable')
 for label in ('Ext','EmptySet','Pair','Union','Power','Infinity','Foundation','Choice','Inaccessible'):
     # Check closedness independently from the DML freshness program.
     with tempfile.TemporaryDirectory() as tmp:
-        f=Path(tmp)/'closed.dml'
+        f=Path(tmp)/'closed.delta'
         f.write_text(sets+f'print infer(ZFCI,Step(ZFCI,{label},Args,From));')
         output=subprocess.check_output([exe,*mode,f],text=True,timeout=5)
     stream=iter(re.findall(r'@?[a-zA-Z0-9_]+',output))
@@ -154,7 +154,7 @@ for label in ('Ext','EmptySet','Pair','Union','Power','Infinity','Foundation','C
 run('nullary conflict','language L { A ::= indexed(x); } fn x3()->A { x }',1,'ambiguous nullary')
 run('nullary reverse','fn x3()->A { x } language L { A ::= indexed(x); }',1,'ambiguous nullary')
 run('unknown explicit name',alg+'print @q;',1,'undeclared identifier')
-run('notation and hygiene',sets+source('tests/syntax.dml'))
+run('notation and hygiene',sets+source('tests/syntax.delta'))
 run('custom nonlogical grammar','''
 language L {
   Id ::= indexed(i,j);
@@ -190,10 +190,10 @@ run('conflicting associativity','language L { T ::= A | T "+" T as Add left 10 |
 # Compare the actual exported rules against the pre-notation, hand-written fixture.
 def quoted_system(path):
     with tempfile.TemporaryDirectory() as d:
-        f=Path(d)/'quote.dml'
+        f=Path(d)/'quote.delta'
         f.write_text('print system_code(ZFCI);')
-        return subprocess.check_output([exe,*mode,root/'tests/legacy/v05/sets.dml',root/'tests/legacy/v05/fol.dml',root/path,f],timeout=5)
-if quoted_system('tests/legacy/v05/zf.dml')!=quoted_system('tests/legacy/zf03.dml'):
+        return subprocess.check_output([exe,*mode,root/'tests/legacy/v05/sets.delta',root/'tests/legacy/v05/fol.delta',root/path,f],timeout=5)
+if quoted_system('tests/legacy/v05/zf.delta')!=quoted_system('tests/legacy/zf03.delta'):
     raise RuntimeError('ZFCI expansion changed')
 count+=1
 print('ok ZFCI expansion')
@@ -223,7 +223,7 @@ translation Copy: S -> S { fn A()->T { B } }
 assert eq(Copy.A(),B);
 assert check(S,d,J(A));
 ''')
-scoped=source('examples/scoped.dml')
+scoped=source('examples/scoped.delta')
 run('scoped translation',scoped,0,'T.Th(Right.Eq(@Right.x, @Right.x))')
 run('scoped export',scoped+'print system_code(S);',0,'Ctor(Left.Eq, Left.Fm, Left.Term, Left.Term)')
 run('scoped name export',scoped+'print system_code(T);',0,'Identifier(Right.Term, Right.x)')
@@ -235,7 +235,7 @@ run('foreign rule identifier',scoped.replace('S.Th(t = t)','S.Th(t = Right.x)'),
 run('no bare scoped identifier',scoped+'print x;',1,'unknown function or variable')
 run('scoped local declarations','language L scoped { T ::= Other.C; }',1,'expected local name')
 run('scoped constructor case','language L scoped { T ::= bad; }',1,'invalid constructor')
-run('scoped indexed hygiene and notation restoration',source('examples/surface.dml')+'''
+run('scoped indexed hygiene and notation restoration',source('examples/surface.delta')+'''
 language Local scoped {
     Name ::= indexed(x);
     Term ::= Name;
@@ -245,7 +245,7 @@ abbr Hold(t:Local.Term):Local.Fm = Local.All(Local.x,Local.In(Local.x,t));
 assert eq(Hold(Local.x),Local.All(Local.x0,Local.In(Local.x0,Local.x)));
 assert eq(x ∈ y,In(x,y));
 ''')
-ext=source('examples/extension.dml')
+ext=source('examples/extension.delta')
 run('definition elimination',ext,0,'Th(Base.Imp(Base.In(@Base.x, @Base.x), Base.In(@Base.x, @Base.x)))')
 run('old schema rejects nested predicate',ext+'''
 print infer(Plain,Step(Plain,OldId,Args(Plus.Imp(atom,pred)),From));
@@ -301,7 +301,7 @@ system T using M {
 assert check(T,Step(T,Wide,Args(M.Two),From),K(M.Two));
 print infer(T,Step(T,Narrow,Args(M.Two),From));
 ''',1,'outside original sort L.A')
-lessons=[source(f'tests/legacy/lessons/{i:02}.dml') for i in range(1,8)]
+lessons=[source(f'tests/legacy/lessons/{i:02}.delta') for i in range(1,8)]
 course='\n'.join(lessons)
 run('textbook complete course',course,0,'All(@x0, Imp(In(@x0, @z), In(@x0, @y)))')
 run('textbook wrong premise',course.replace('Args(two), From(p)','Args(two), From(z)'),1,'premise mismatch')
@@ -309,12 +309,12 @@ run('textbook wrong goal',course.replace('q, Even(Dot(Dot(two)))','q, Even(two)'
 run('textbook false condition',course.replace('Test, Args(two)','Test, Args(one)'),1,'condition rejected')
 run('textbook wrong image',course.replace('Test, Args(w)','Test, Args(End)'),1,'goal mismatch')
 run('textbook shadowed name',course.replace('print Sub(@z,y)','print Sub(z,y)'),1,'unknown constructor or parameter Step')
-manual=source('tests/legacy/lessons/manual.dml')
+manual=source('tests/legacy/lessons/manual.delta')
 run('two judgment heads',manual)
 run('ordered evidence',manual.replace('From(a,b)','From(b,a)'),1,'premise mismatch')
 core='\n'.join(lessons[i] for i in (0,1,2,4))
-inspect=source('tests/legacy/lessons/inspect.dml')
-migrate=source('tests/legacy/lessons/migrate.dml')
+inspect=source('tests/legacy/lessons/inspect.delta')
+migrate=source('tests/legacy/lessons/migrate.delta')
 run('manual without functions',core+inspect+migrate,0,'Step(More, AddTwo, Args(End), From(Step(More, Zero, Args, From)))')
 run('candidate is unchecked',core+inspect+'\nprint infer(Pairs,bad);',1,'premise mismatch')
 run('lift must retag leaf',core+'\nprint infer(More,Step(More,AddTwo,Args(End),From(z)));',1,'bad system')
@@ -322,7 +322,7 @@ run('lift cannot run backwards',core+'\nprint lift(More,Pairs,old);',1,'not an e
 # Archived 0.6 syntax. The preceding 162 compatibility checks use --legacy.
 mode=['--v06']
 first,names,hilbert,even,inherit,extension,encode=[
-    source(f'tests/legacy/v06/lessons/{i:02}.dml') for i in range(1,8)]
+    source(f'tests/legacy/v06/lessons/{i:02}.delta') for i in range(1,8)]
 for i,(src,result) in enumerate(zip([first,names,hilbert,even,inherit,extension,encode],
         ['PASS S.Result = Q','All(@x, In(@x, @y))','PASS H.Instance','PASS Pairs.Two',
          'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
@@ -378,7 +378,7 @@ mutation('explicit condition argument',explicit,'with x := [[A]]','with x := [[B
 mutation('preserved domain',extension,'by Wide','by Old','unknown constructor')
 mutation('translation needs evidence',encode,'number(S.Example)','number(Step(S,First,Args,From))','qualified proof')
 run('legacy syntax alone never enables legacy mode',tt,1,'judgment removed')
-conditions=source('tests/legacy/v06/conditions.dml')
+conditions=source('tests/legacy/v06/conditions.delta')
 run('new import scoped conditions',conditions,0,'PASS T.Added')
 mutation('reinstantiation checks new guard',conditions,'[[New]] by NewCase','[[x]] by NewCase','condition rejected')
 mutation('preserved original guard',conditions,'[[x]] by Original','[[y]] by Original','condition rejected')
@@ -388,7 +388,7 @@ language L { T ::= A; }
 system S using L { condition ok() { true } rule Yes(){ where ok(); conclude [[A]]; } }
 proof One in S : [[A]] { 1. [[A]] by Yes; }
 ''')
-ipc06=source('tests/legacy/v06/ipc.dml')+'\n'+source('tests/legacy/v06/proof.dml')
+ipc06=source('tests/legacy/v06/ipc.delta')+'\n'+source('tests/legacy/v06/proof.delta')
 run('0.6 IPC proof',ipc06,0,'PASS IPC.Result = Or(Imp(P(Z), P(Z)), Bot)')
 mutation('IPC still excludes classical',ipc06,'by InL','by Classical','unknown rule')
 mutation('IPC disjunction introduction direction',ipc06,'by InL','by InR','conclusion mismatch')
@@ -407,15 +407,15 @@ proof Return in More : [[P]] {
     2. [[P]] by Back from 1;
 }''',0,'PASS More.Return = P')
 mode=[]
-lessons=[source(f'textbook/lessons/{i:02}.dml') for i in range(1,8)]
+lessons=[source(f'textbook/lessons/{i:02}.delta') for i in range(1,8)]
 for i,(src,out) in enumerate(zip(lessons,[
     'PASS S.Result = Q','All(@x, In(@x, @y))\nAll(@x, In(@x, @y))',
     'PASS H.Instance = Imp(Imp(P, Q), Imp(P, Q))','PASS Pairs.Two',
     'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
     run(f'0.7 lesson {i}',src,0,out)
 first,names,hilbert,even,inherit,extension,encode=lessons
-run('0.7 IPC',source('theories/ipc06.dml')+'\n'+source('examples/ipc06.dml'),0,'PASS IPC.Result')
-run('0.7 scoped conditions',source('examples/conditions.dml'),0,'PASS T.Added')
+run('0.7 IPC',source('theories/ipc.delta')+'\n'+source('examples/ipc.delta'),0,'PASS IPC.Result')
+run('0.7 scoped conditions',source('examples/conditions.delta'),0,'PASS T.Added')
 mutation('explicit expr sigil',names,'expr $x','expr x','expected $')
 mutation('explicit parameter sigil',first,'$a:Fm','a:Fm','expected $')
 mutation('unknown meta',names,'∀x, $p','∀x, $z','unknown metavariable')
@@ -453,7 +453,7 @@ proof Return in More : P {
     2. P by Back from 1;
 }''',0,'PASS More.Return = P')
 def classical(name):
-    return source('theories/classical/'+name+'.dml')+'\n'
+    return source('theories/classical/'+name+'.delta')+'\n'
 cpl=classical('hilbert')
 pure=classical('first_order')+classical('quantifiers')
 bridge=cpl+pure+classical('translation')
@@ -544,7 +544,7 @@ run('truth closure without minimality',pure+classical('hypotheses')+
 run('conditional Hilbert soundness completeness and instance',
     bridge+classical('hypotheses')+meta+instance,
     0,'PASS Pure.Instance',fuel=50000000,timeout=120)
-graph=source('textbook/lessons/08.dml')+'\n'
+graph=source('textbook/lessons/08.delta')+'\n'
 run('late symbols and abbreviation',graph,0,'PASS Demo.Identity = Imp(Edge(Home, @y), Edge(Home, @y))')
 run('late symbols included in quotation',graph+'print system_code(Demo);',0,'Ctor(Edge, Fm, Term, Term)')
 run('another symbol in same family',graph+'''
@@ -626,7 +626,7 @@ proof Parameter in PA :
     Zero × y = z ⇒ ((∀x, x × y = z ⇒ S(x) × y = z) ⇒ (∀x, x × y = z)) {
     1. Zero × y = z ⇒ ((∀x, x × y = z ⇒ S(x) × y = z) ⇒ (∀x, x × y = z)) by Induction;
 }''')
-derived=source('textbook/lessons/09.dml')
+derived=source('textbook/lessons/09.delta')
 run('derived rule with inferred parameters',derived,0,'PASS S.Result = C')
 run('explicit derived arguments',derived.replace('S.Twice from','S.Twice(A,B,C) from'))
 mutation('missing derived premise',derived,'from 1,2,3','from 1,2','wrong schema premise count')
@@ -693,7 +693,7 @@ proof Result in S : A {
     1. A by Start;
 '''+''.join(f'    {i}. A by Join from {i-1},{i-1};\n' for i in range(2,16))+
 '    16. A by Start; }',2,'Incomplete',fuel=500)
-letters=source('textbook/lessons/10.dml')
+letters=source('textbook/lessons/10.delta')
 run('mixed literal and open identifiers',letters,0,'PASS Logic.Example = Imp(@P, Imp(@q, @P))')
 for kind,good,bad in [
     ('SmallLetter','x','xx'),('BigLetter','X','x'),('SmallWord','alpha','aB'),
@@ -751,8 +751,8 @@ exercise=letters.replace('P, Q : Atom','P, Q, PA : Atom')
 run('lesson ten rejects long letter',exercise,1,'does not match Atom')
 run('lesson ten accepts capital words',exercise.replace('BigLetter','BigWord',1)
     .replace('P → (q → P)','PA → (q → PA)'),0,'Imp(@PA, Imp(@q, @PA))')
-glivenko='\n'.join(source(f) for f in ('theories/ipc.dml',
-    'theories/glivenko/lemmas.dml','theories/glivenko/example.dml'))
+glivenko='\n'.join(source(f) for f in ('theories/ipc.delta',
+    'theories/glivenko/lemmas.delta','theories/glivenko/example.delta'))
 run('Glivenko three images, MP and recovery',glivenko,0,'PASS CPL.Recover')
 mutation('Glivenko rejects identity map',glivenko,'{ NN($a) }','{ $a }','line goal mismatch')
 mutation('Glivenko rejects wrong source theorem',glivenko,'formula(CPL.PeirceLaw)',
@@ -765,11 +765,11 @@ mutation('Glivenko cannot import classical elimination into IPC',glivenko,
          '$dne by proof IPC.NNElimination($p)','$dne by Eliminate','unknown rule Eliminate')
 # Compare every migrated rule, including parameter order and side-condition calls.
 def theory(*files):
-    return '\n'.join(source('theories/'+name+'.dml') for name in files)+'\n'
+    return '\n'.join(source('theories/'+name+'.delta') for name in files)+'\n'
 
 def exported_rules(text,system,legacy=False):
     with tempfile.TemporaryDirectory() as tmp:
-        f=Path(tmp)/'rules.dml'
+        f=Path(tmp)/'rules.delta'
         f.write_text(text+f'\nprint system_code({system});')
         result=subprocess.check_output([exe,*(('--legacy',) if legacy else ()),f],text=True,timeout=5)
     pending=re.findall(r'[^(),\s]+|[()]',result)[::-1]
@@ -802,20 +802,21 @@ for system,files in [('IPC',['ipc']),('K',['k']),('Post',['post']),
     count+=1
     print('ok migrated rules',system,len(new))
 
-assert source('theories/ipc.dml')==source('theories/ipc06.dml')
-run('current IPC',theory('ipc')+source('examples/ipc06.dml'),0,'PASS IPC.Result')
-modal=theory('k')+source('examples/k.dml')
+run('large IPC index',theory('ipc')+'expr $a:Prop=P(123456789012345678901234567890); print $a;',0,'P(123456789012345678901234567890)')
+run('current IPC',theory('ipc')+source('examples/ipc.delta'),0,'PASS IPC.Result')
+modal=theory('k')+source('examples/k.delta')
 run('current K distribution',modal,0,'PASS K.BoxWeakening')
 mutation('K requires a theorem',modal,'Necessitate from 1','Necessitate','wrong premise count')
 group=theory('algebra','fol','checks/algebra','group')
-run('current group and equality',group+source('examples/group.dml'),0,'PASS Algebra.Substitute')
-run('group law is not logical',group+'proof Bad in Algebra : x · e = x { 1. x · e = x by RightUnit; }',1,'unknown rule')
+run('current group and equality',group+source('examples/group.delta'),0,'PASS Algebra.Substitute')
+run('group law is not logical',group+'symbol x : Name; proof Bad in Algebra : x · e = x { 1. x · e = x by RightUnit; }',1,'unknown rule')
 run('algebra rejects capture inside inverse',group+'''
+symbol x, y : Name;
 proof Bad in FOL : (∀x y, x = y) → (∀y, Inv(y) = y) {
     1. (∀x y, x = y) → (∀y, Inv(y) = y) by Inst with $t := Inv(y);
 }''',1,'condition rejected')
 sets=theory('sets','fol','checks/sets','zf')
-zfExample=sets+source('examples/zf.dml')
+zfExample=sets+source('examples/zf.delta')
 run('current separation replacement choice and inaccessible',zfExample,0,'PASS ZFCI.Large')
 mutation('separation rejects free result',zfExample,'x ∈ a ∧ x ∈ z by Separation','x ∈ a ∧ x ∈ b by Separation','condition rejected')
 mutation('replacement checks renamed copy',zfExample,'∀u, u = x','∀u, u = y','condition rejected')
@@ -827,11 +828,11 @@ run('sets reject capture',sets+'''
 proof Capture in FOL : (∀x, ∃y, x ∈ y) → (∃y, y ∈ y) {
     1. (∀x, ∃y, x ∈ y) → (∃y, y ∈ y) by Inst with $t := y;
 }''',1,'condition rejected')
-post=theory('post')+source('examples/post.dml')
+post=theory('post')+source('examples/post.delta')
 run('current Post with two grammars',post,0,'PASS Post.Join')
 mutation('current Post shares environment',post,'Bind(S(Z),$right,Empty)','Bind(S(Z),$left,Empty)','condition rejected')
 mutation('current Post validates production',post,'with $p := Nil','with $p := $hole','condition rejected')
-hoare=theory('hoare')+source('examples/hoare.dml')
+hoare=theory('hoare')+source('examples/hoare.delta')
 run('Hoare sequence branch and loop',hoare,0,'PASS Hoare.Countdown')
 mutation('Hoare substitutes every occurrence',hoare,'Triple(S(x) = S(x),x ←','Triple(S(x) = x,x ←','condition rejected')
 mutation('Hoare sequence intermediate state',hoare,'Sequence from 1,2','Sequence from 2,1','premise mismatch')
@@ -843,4 +844,23 @@ run('Hoare substitution inside nested assertions',hoare+'''
 proof Nested in Hoare : Triple(¬(S(x) + y = y) ∧ S(x) = y,x ← S(x),¬(x + y = y) ∧ x = y) {
     1. Triple(¬(S(x) + y = y) ∧ S(x) = y,x ← S(x),¬(x + y = y) ∧ x = y) by Assignment;
 }''')
+indices=source('examples/indices.delta')
+run('natural index round trip',indices,0,'1729 ↦ Atom(1729)')
+mutation('reject leading zero',indices,'Atom(1729)','Atom(01729)','leading zero')
+mutation('reject wrong index type',indices,'Atom(1729)','Atom(x1)','sort mismatch')
+mutation('nat side condition',indices,'Atom(0) by Start','Atom(1) by Start','condition rejected')
+mutation('suffix still checks base',indices,'x, x1','x, xy1','does not match')
+run('suffix still needs declaration',indices+'expr $bad:Name=x2;',1,'unknown object')
+run('suffix conflicts with indexed','language L { V ::= indexed(x); W ::= ident::SmallLetter [nat]; } symbol x2 : W;',1,'overlapping identifier')
+run('scoped nat and literal matching','''
+language L scoped { Id ::= nat; Term ::= Num(Id); }
+system S using L {}
+translation T: S -> S {
+    map change($n:nat)->nat { match $n { 0 => 42, _ => $n } }
+}
+expr $n:nat = translate T.change(0);
+expr $t:L.Term = Num($n);
+print $t;''',0,'L.Num(42)')
+run('numeric shape cannot bind','language L { V ::= nat | ident::SmallLetter; T ::= V | "∀" V T as All binder; }',1,'binder needs')
+run('nat id is not a formula',theory('ipc')+'expr $bad:Prop = 1;',1,'expected Prop')
 print(count,'tests passed')
