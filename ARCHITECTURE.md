@@ -1,4 +1,4 @@
-# Delta 0.13.0 实现地图
+# Delta 0.14.0 实现地图
 
 ## 证明行的展开与核验
 
@@ -53,11 +53,17 @@ src/lines.inc 把 proof 解析为有序行。replay 匹配结论和有序前提�
 
 condition 属于声明系统。私有辅助计算用源码不能拼写的内部名字链接，linkBody 限制调用范围。where 执行时信任通用求值器，不保证终止。Translation 的 map 使用同一求值器，不能从条件调用。lastRule 只读记录的末步标签。输出数词或公式不构成目标证明。system_code 仍按名收集依赖，不能充当独立重放包。
 
+## 当前理论库
+
+theories 下的系统都用分行证明语法。FOL 共享规则，两种语言分别在 theories/checks 中实现无捕获代入和自由出现检查。Post 的 Has、Ready 和 Hoare 的 Triple、Entails 都是各自对象语言的构造子。推导的根类别统一为各自的 Claim。赋值、循环和后果规则都在 DML 中定义，运行时无需理解程序状态。
+
+tests/legacy/v05 保留原来的八个文件。回归比较五套导出系统的 69 条规则，忽略旧 Th 包装和名称格式，保留参数、前提、条件调用和结论。条件实现的语义由额外的实例覆盖。
+
 ## 0.5 兼容模式的推导路径
 
 下文的 ZF、TT、Fold 与手写 Step 均使用 --legacy。
 
-以 theories/zf.dml 的 Ext 为例。
+以 tests/legacy/v05/zf.dml 的 Ext 为例。
 
 1. sets.dml 注册 Name、Term、Fm 以及有固定元数的句法构造子。类别包含由 supers 表达。记号表给出解析规则。binder 声明还记录绑定位置供模板使用。
 2. fol.dml 声明 Th 判断、经典一阶推理规则和侧条件用的函数。ZF 继承 FOL 的语言、判断与规则，增加自己的规则。当前继承复制规则树，parent 单独记录继承边。

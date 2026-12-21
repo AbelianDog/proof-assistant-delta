@@ -1,0 +1,24 @@
+// Specialize the first variable of extensionality to a.
+proof ExtAtA in ZF : ∀y, (∀z, z ∈ a ↔ z ∈ y) → a = y {
+    1. ∀x y, (∀z, z ∈ x ↔ z ∈ y) → x = y by Ext;
+    2. ∀y, (∀z, z ∈ a ↔ z ∈ y) → a = y by proof FOL.Specialize from 1 with $t := a;
+}
+
+// Separation with the extra free parameter z.
+proof Intersection in ZF : ∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ x ∈ z {
+    1. ∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ x ∈ z by Separation;
+}
+
+// For the identity relation, the second copy replaces y by u.
+expr $unique : Fm = ∀x, x ∈ a → ∃y, y = x ∧ ∀u, u = x → y = u;
+expr $image : Fm = ∃b, ∀y, y ∈ b ↔ ∃x, x ∈ a ∧ y = x;
+proof IdentityImage in ZF : ∀a, $unique → $image {
+    1. ∀a, $unique → $image by Replacement;
+}
+
+proof Choose in ZFC : ∀a, NonemptyFamily(a) → ∃b, Selects(b,a) {
+    1. ∀a, NonemptyFamily(a) → ∃b, Selects(b,a) by Choice;
+}
+proof Large in ZFCI : ∃k, StronglyInaccessible(k) {
+    1. ∃k, StronglyInaccessible(k) by Inaccessible;
+}

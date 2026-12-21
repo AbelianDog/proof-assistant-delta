@@ -371,4 +371,31 @@ ok Glivenko rejects wrong source theorem
 ok Glivenko translated premises need NNMP
 ok Glivenko translated premises ordered
 ok Glivenko cannot import classical elimination into IPC
-373 tests passed
+ok migrated rules IPC 10
+ok migrated rules K 6
+ok migrated rules Post 3
+ok migrated rules Group 22
+ok migrated rules ZFCI 28
+ok current IPC
+ok current K distribution
+ok K requires a theorem
+ok current group and equality
+ok group law is not logical
+ok algebra rejects capture inside inverse
+ok current separation replacement choice and inaccessible
+ok separation rejects free result
+ok replacement checks renamed copy
+ok set substitution under shadowing
+ok sets reject capture
+ok current Post with two grammars
+ok current Post shares environment
+ok current Post validates production
+ok Hoare sequence branch and loop
+ok Hoare substitutes every occurrence
+ok Hoare sequence intermediate state
+ok Hoare needs both branches
+ok Hoare loop checks invariant
+ok Hoare checks exit guard
+ok Hoare rejects clobbered invariant
+ok Hoare substitution inside nested assertions
+400 tests passed

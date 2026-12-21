@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.13.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.14.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,8 +19,12 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面九课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.13.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
-#outline(title: [目录],depth: 1)
+你需要一个纯文本编辑器和 Delta 0.14.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+#block[
+  #set text(size: 10.5pt)
+  #set par(leading: 0.55em)
+  #outline(title: [目录],depth: 1)
+]
 == 第一次运行
 在项目根目录打开终端。用 Windows PowerShell 时，如果已有 delta.exe，跳过第一行。否则先准备支持 C++17 的 g++。
 #code("g++ -std=c++17 -O2 src/main.cpp -o delta.exe\n./delta.exe textbook/lessons/01.dml","Windows · Linux 下把 delta.exe 换成 delta")
@@ -223,6 +227,22 @@ Atom 和 Name 都允许单个大写字母。把第 7 行的 X 换成 P，运行�
 BigWord 也接受单个大写字母，所以原证明仍然能通过。再试着把证明中的 P 全部换成 PA。
 
 小写字母和全小写单词分别用 SmallLetter 和 SmallWord。Capitalized 接受 Alice，拒绝 ALICE 和 A。Any 允许字母起首，后面可以带数字和下划线。使用时都要加上 `ident::`。
+
+#chapter[实战　从赋值后的目标倒推]
+希望程序执行完 `y ← x` 后，y 与 x 相等。执行前需要什么条件？
+
+先把目标 y = x 中的 y 换成赋值右边的 x，得到 x = x。这个等式是赋值前要满足的条件。Hoare 逻辑把前置条件、程序、后置条件合写成一个三元组。
+#code("Triple(x = x,y ← x,y = x)","从左到右读作前提、程序、结果")
+现在多做一步。先让 x 增加一，再把它复制给 y。下面是 examples/hoare.dml 里的第一份证明。
+#code("symbol x, y : Var;\nexpr $any : Assertion = Zero = Zero;\n"+"proof CopyNext in Hoare : Triple($any,Seq(x ← S(x),y ← x),y = x) {\n    1. Triple(S(x) = S(x),x ← S(x),x = x) by Assignment;\n    2. Triple(x = x,y ← x,y = x) by Assignment;\n    3. Triple(S(x) = S(x),Seq(x ← S(x),y ← x),y = x) by Sequence from 1,2;\n    4. $any ⇒ S(x) = S(x) by Refl;\n    5. y = x ⇒ y = x by Id;\n    6. Triple($any,Seq(x ← S(x),y ← x),y = x) by Consequence from 4,3,5;\n}","CopyNext")
+第 2 行就是上面的赋值。它要求执行前有 x = x。把这个等式作为第 1 行的目标，将两处 x 都换成 S(x)，就得到 S(x) = S(x)。中间的条件相同，所以第 3 行用 Sequence 把两步接起来。
+
+第 4 行用等号自反说明，从恒成立的 0 = 0 就能得到所需的前提。第 5 行保留原结论。第 6 行用 Consequence 换掉前提。
+
+在项目根目录运行完整示例。Windows 下把 delta 换成 delta.exe。
+#code("./delta --brief theories/hoare.dml examples/hoare.dml","运行")
+#output("PASS Hoare.CopyNext\nPASS Hoare.Reset\nPASS Hoare.Countdown")
+练习：只把第 1 行前提改成 `S(x) = x`，再运行。检查器会拒绝，因为右边的 x 也必须替换。后两份证明分别处理条件分支和循环。循环只保证程序退出时满足后置条件。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

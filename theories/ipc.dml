@@ -1,21 +1,27 @@
+// IPC. Only MP has premises. Negation can be written as an implication to Bot.
 language Intuitionistic {
- sort Index; sort Prop;
- ctor Z():Index; ctor S(Index):Index; ctor P(Index):Prop;
- ctor Imp(Prop,Prop):Prop; ctor Bot():Prop;
- ctor And(Prop,Prop):Prop; ctor Or(Prop,Prop):Prop;
+    Index ::= Z | S(Index);
+    Prop ::= P(Index) | Bot
+           | Prop "∧" Prop as And left 40
+           | Prop "∨" Prop as Or left 30
+           | Prop "→" Prop as Imp right 20;
 }
 system IPC using Intuitionistic {
- judgment Th(Prop);
- rule A(a:Prop,b:Prop){ conclude Th(Imp(a,Imp(b,a))); }
- rule B(a:Prop,b:Prop,c:Prop){ conclude Th(Imp(Imp(a,Imp(b,c)),Imp(Imp(a,b),Imp(a,c)))); }
- rule MP(a:Prop,b:Prop){ premise Th(Imp(a,b)); premise Th(a); conclude Th(b); }
- rule Pair(a:Prop,b:Prop){ conclude Th(Imp(a,Imp(b,And(a,b)))); }
- rule Left(a:Prop,b:Prop){ conclude Th(Imp(And(a,b),a)); }
- rule Right(a:Prop,b:Prop){ conclude Th(Imp(And(a,b),b)); }
- rule InL(a:Prop,b:Prop){ conclude Th(Imp(a,Or(a,b))); }
- rule InR(a:Prop,b:Prop){ conclude Th(Imp(b,Or(a,b))); }
- rule Cases(a:Prop,b:Prop,c:Prop){
-  conclude Th(Imp(Imp(a,c),Imp(Imp(b,c),Imp(Or(a,b),c))));
- }
- rule Absurd(a:Prop){ conclude Th(Imp(Bot,a)); }
+    derive Prop;
+    axiom A($a:Prop,$b:Prop): $a → ($b → $a);
+    axiom B($a:Prop,$b:Prop,$c:Prop):
+        ($a → ($b → $c)) → (($a → $b) → ($a → $c));
+    rule MP($a:Prop,$b:Prop) {
+        premise $a → $b;
+        premise $a;
+        conclude $b;
+    }
+    axiom Pair($a:Prop,$b:Prop): $a → ($b → ($a ∧ $b));
+    axiom Left($a:Prop,$b:Prop): ($a ∧ $b) → $a;
+    axiom Right($a:Prop,$b:Prop): ($a ∧ $b) → $b;
+    axiom InL($a:Prop,$b:Prop): $a → ($a ∨ $b);
+    axiom InR($a:Prop,$b:Prop): $b → ($a ∨ $b);
+    axiom Cases($a:Prop,$b:Prop,$c:Prop):
+        ($a → $c) → (($b → $c) → (($a ∨ $b) → $c));
+    axiom Absurd($a:Prop): Bot → $a;
 }

@@ -1,6 +1,6 @@
 # Delta 开发交接
 
-适用于本目录及子目录。与用户用中文沟通。基线为 0.13.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
+适用于本目录及子目录。与用户用中文沟通。基线为 0.14.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
 
 ## 版本与提交
 
@@ -14,7 +14,7 @@
 ## 第一次进入项目
 
 1. 先读 [PHILOSOPHY.md](PHILOSOPHY.md)，理解“系统间关系”和“内部化”在本项目中的含义。读 [ARCHITECTURE.md](ARCHITECTURE.md) 确认信任边界。
-2. 写 DML 前读 [DML.md](DML.md)。先看 textbook/lessons 的独立示例。用 --legacy 复查 0.5 脚本时看 examples/surface.dml、theories/sets.dml 和 theories/zf.dml。研究 Translation 时再看 examples/tt.dml、std/hoare.dml 与 examples/fold.dml。
+2. 写 DML 前读 [DML.md](DML.md)。先看 textbook/lessons 的独立示例。用 --legacy 复查 0.5 脚本时看 examples/surface.dml 和 tests/legacy/v05 下的 sets.dml、zf.dml。研究 Translation 时再看 examples/tt.dml、std/hoare.dml 与 examples/fold.dml。
 3. 读 [ROADMAP.md](ROADMAP.md) 区分现状、建议和未决问题。若只接到“熟悉项目”，先报告理解和基线，不直接按路线图改代码。
 4. 先检查本地变动。若有 Git 仓库，保留用户未提交的工作。修改前后运行相关用例和完整回归。构建命令见下。
 
@@ -36,10 +36,12 @@
 make test
 ./delta textbook/lessons/01.dml
 ./delta examples/conditions.dml
+./delta --brief theories/hoare.dml examples/hoare.dml
+./delta --brief theories/sets.dml theories/fol.dml theories/checks/sets.dml theories/zf.dml examples/zf.dml
 ./delta --legacy examples/surface.dml
 ./delta --legacy examples/tt.dml
 ./delta --legacy std/hoare.dml examples/fold.dml
-./delta --legacy theories/sets.dml theories/fol.dml theories/zf.dml tests/zf.dml
+./delta --legacy tests/legacy/v05/sets.dml tests/legacy/v05/fol.dml tests/legacy/v05/zf.dml tests/zf.dml
 ```
 
 Windows PowerShell 已安装 g++ 和 Python 启动器时可用下列命令。已在 Windows 用 MSYS2 UCRT64 g++ 和 python -B -X utf8 通过回归。
@@ -49,6 +51,6 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta.exe
 py -3 -X utf8 tests/test.py .\delta.exe
 ```
 
-- 基线 373 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
+- 基线 400 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
 - 改规则或语法时补一个正例和至少一个会被错误实现接受的反例。改内部化时测试源程序篡改或依赖改变。改表示格式时解释兼容性，并保留对旧表示的可核查比较。
 - 行为变更同步修订相关手册、示例和路线图。向用户说明实际测试、已知缺陷和自行决定的事项。元概念通常用自然语言解释，公式留给明确指定的对象系统。

@@ -1,0 +1,44 @@
+// Finite Post canonical systems. The grammar is an explicit judgment parameter.
+language Strings {
+ sort Id; sort Word; sort Pattern; sort Patterns; sort Env; sort Grammar;
+ ctor Z():Id; ctor S(Id):Id;
+ ctor End():Word; ctor Put(Id,Word):Word;
+ ctor Nil():Pattern; ctor Lit(Id,Pattern):Pattern; ctor Hole(Id,Pattern):Pattern;
+ ctor Done():Patterns; ctor Need(Pattern,Patterns):Patterns;
+ ctor Empty():Env; ctor Bind(Id,Word,Env):Env;
+ ctor Stop():Grammar; ctor Add(Patterns,Pattern,Grammar):Grammar;
+}
+fn append(w:Word,v:Word)->Word {
+ match w { End=>v, Put(i,r)=>Put(i,append(r,v)) }
+}
+fn lookup(i:Id,e:Env)->Word {
+ match e { Bind(j,w,r)=>choose(eq(i,j),w,i,r), Empty=>End }
+}
+fn choose(b:Bool,w:Word,i:Id,r:Env)->Word {
+ match b { true=>w, false=>lookup(i,r) }
+}
+fn fill(p:Pattern,e:Env)->Word {
+ match p { Nil=>End, Lit(i,r)=>Put(i,fill(r,e)), Hole(i,r)=>append(lookup(i,e),fill(r,e)) }
+}
+fn fits(p:Pattern,e:Env,w:Word)->Bool { eq(fill(p,e),w) }
+fn member(g:Grammar,h:Patterns,p:Pattern)->Bool {
+ match g {
+  Stop=>false,
+  Add(hh,pp,r)=>search(eq(Entry(hh,pp),Entry(h,p)),r,h,p)
+ }
+}
+fn search(b:Bool,r:Grammar,h:Patterns,p:Pattern)->Bool {
+ match b { true=>true, false=>member(r,h,p) }
+}
+system Post using Strings {
+ judgment Has(Grammar,Word);
+ judgment Ready(Grammar,Patterns,Env);
+ rule None(g:Grammar,e:Env){ conclude Ready(g,Done,e); }
+ rule More(g:Grammar,p:Pattern,h:Patterns,e:Env,w:Word){
+  premise Has(g,w); premise Ready(g,h,e);
+  where fits(p,e,w); conclude Ready(g,Need(p,h),e);
+ }
+ rule Apply(g:Grammar,h:Patterns,p:Pattern,e:Env,w:Word){
+  premise Ready(g,h,e); where member(g,h,p); where fits(p,e,w); conclude Has(g,w);
+ }
+}

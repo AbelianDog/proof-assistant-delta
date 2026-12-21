@@ -1,4 +1,4 @@
-# DML 0.13.0 使用手册
+# DML 0.14.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -163,6 +163,19 @@ proof schema Twice($p:Fm,$q:Fm,$r:Fm) in S : $r {
 可就地实现，也可在系统内写 `condition even($w:Word);`，在系统外写 `implement Pairs.even { ... }`。实现沿用声明中的形参。缺少实现时依赖它的核验失败。禁止重复实现。完整实例见[第四课](textbook/lessons/04.dml)。
 
 实现体先写可选的 `private tail($t:Word)->Word { ... }` 等私有辅助计算，最后写一个表达式或 match。辅助计算允许返回对象表达式或 Bool。可用 true、false、结构比较 eq、构造子、形参、递归与本条件内的辅助计算。match 按顺序匹配，带 $ 的模式名绑定子树，重复名要求相同，_ 通配，裸名 x 匹配固定对象名。没有分支命中会报错。条件须返回 Bool。没有终止保证。顶层 fn 已移除。
+
+### 例子：Hoare 赋值规则
+
+[Hoare 系统](theories/hoare.dml)把赋值前后的断言放在同一条结论中。符号 ← 属于这个对象语言。以下代码在加载 theories/hoare.dml 后运行。
+
+```dml
+symbol x : Var;
+proof Increment in Hoare : Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) {
+    1. Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) by Assignment;
+}
+```
+
+检查器从后置条件 x = S(Zero) 出发，将 x 换成 S(x)，再与给定的前置条件比较。即使你能用算术证明 x = Zero 与这个前置条件等价，Assignment 本身也只检查句法代入。改变前提要另证蕴涵，再用 Consequence。见[完整示例](examples/hoare.dml)。
 
 ## 系统与语言扩张
 

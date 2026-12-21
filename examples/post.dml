@@ -1,0 +1,43 @@
+// Grammar: start with the empty word. From X produce a X b.
+expr $a : Id = Z;
+expr $b : Id = S(Z);
+expr $hole : Pattern = Hole(Z,Nil);
+expr $wrap : Pattern = Lit($a,Hole(Z,Lit($b,Nil)));
+expr $inputs : Patterns = Need($hole,Done);
+expr $g : Grammar = Add(Done,Nil,Add($inputs,$wrap,Stop));
+
+proof schema Wrap($w:Word,$result:Word) in Post : Has($g,$result) {
+    1. premise Has($g,$w);
+    2. Ready($g,Done,Bind(Z,$w,Empty)) by None;
+    3. Ready($g,$inputs,Bind(Z,$w,Empty)) by More from 1,2;
+    4. Has($g,$result) by Apply from 3 with $p := $wrap;
+}
+
+expr $ab : Word = Put($a,Put($b,End));
+expr $aabb : Word = Put($a,Put($a,Put($b,Put($b,End))));
+proof TwoPairs in Post : Has($g,$aabb) {
+    1. Ready($g,Done,Empty) by None;
+    2. Has($g,End) by Apply from 1 with $p := Nil;
+    3. Has($g,$ab) by proof Post.Wrap from 2;
+    4. Has($g,$aabb) by proof Post.Wrap from 3;
+}
+
+// A second grammar has two facts a and b. Its last production joins X and Y.
+expr $first : Pattern = Lit($a,Nil);
+expr $second : Pattern = Lit($b,Nil);
+expr $other : Pattern = Hole(S(Z),Nil);
+expr $join : Pattern = Hole(Z,$other);
+expr $both : Patterns = Need($hole,Need($other,Done));
+expr $concat : Grammar = Add(Done,$first,Add(Done,$second,Add($both,$join,Stop)));
+expr $left : Word = Put($a,End);
+expr $right : Word = Put($b,End);
+expr $env : Env = Bind(Z,$left,Bind(S(Z),$right,Empty));
+
+proof Join in Post : Has($concat,$ab) {
+    1. Ready($concat,Done,$env) by None;
+    2. Has($concat,$left) by Apply from 1 with $p := $first;
+    3. Has($concat,$right) by Apply from 1 with $p := $second;
+    4. Ready($concat,Need($other,Done),$env) by More from 3,1;
+    5. Ready($concat,$both,$env) by More from 2,4;
+    6. Has($concat,$ab) by Apply from 5 with $p := $join;
+}

@@ -39,7 +39,7 @@ run('no privileged H',fold,1,'unknown endpoint')
 
 sys.path.insert(0,str(root/'tests/legacy'))
 import build,zf
-def file(name): return source(('tests/legacy/' if name in ('sets','zf','algebra','group') else 'theories/')+name+'.dml')
+def file(name): return source(('tests/legacy/' if name in ('sets','zf','algebra','group') else 'tests/legacy/v05/')+name+'.dml')
 def example(name): return source('tests/legacy/'+name+'_test.dml' if name in ('group','zf') else 'tests/'+name+'.dml')
 sets=file('sets')+file('zf')
 alg=file('algebra')+file('group')
@@ -102,10 +102,10 @@ for line in file('zf').splitlines():
     count+=1
     print('ok closed',line.split('(')[0])
 
-def current(*names):
-    return ''.join(source('theories/'+name+'.dml') for name in names)
-sets=current('sets','fol','zf')
-alg=current('algebra','fol','group')
+def legacy05(*names):
+    return ''.join(source('tests/legacy/v05/'+name+'.dml') for name in names)
+sets=legacy05('sets','fol','zf')
+alg=legacy05('algebra','fol','group')
 run('named group',alg+source('tests/group.dml'))
 run('named sets',sets+source('tests/zf.dml'))
 for title,expr in [('constant binder','Forall(e,Eq(x,e))'),
@@ -192,8 +192,8 @@ def quoted_system(path):
     with tempfile.TemporaryDirectory() as d:
         f=Path(d)/'quote.dml'
         f.write_text('print system_code(ZFCI);')
-        return subprocess.check_output([exe,*mode,root/'theories/sets.dml',root/'theories/fol.dml',root/path,f],timeout=5)
-if quoted_system('theories/zf.dml')!=quoted_system('tests/legacy/zf03.dml'):
+        return subprocess.check_output([exe,*mode,root/'tests/legacy/v05/sets.dml',root/'tests/legacy/v05/fol.dml',root/path,f],timeout=5)
+if quoted_system('tests/legacy/v05/zf.dml')!=quoted_system('tests/legacy/zf03.dml'):
     raise RuntimeError('ZFCI expansion changed')
 count+=1
 print('ok ZFCI expansion')
@@ -751,7 +751,7 @@ exercise=letters.replace('P, Q : Atom','P, Q, PA : Atom')
 run('lesson ten rejects long letter',exercise,1,'does not match Atom')
 run('lesson ten accepts capital words',exercise.replace('BigLetter','BigWord',1)
     .replace('P → (q → P)','PA → (q → PA)'),0,'Imp(@PA, Imp(@q, @PA))')
-glivenko='\n'.join(source(f) for f in ('theories/ipc06.dml',
+glivenko='\n'.join(source(f) for f in ('theories/ipc.dml',
     'theories/glivenko/lemmas.dml','theories/glivenko/example.dml'))
 run('Glivenko three images, MP and recovery',glivenko,0,'PASS CPL.Recover')
 mutation('Glivenko rejects identity map',glivenko,'{ NN($a) }','{ $a }','line goal mismatch')
@@ -763,4 +763,84 @@ mutation('Glivenko translated premises ordered',glivenko,'by proof IPC.NNMP from
          'by proof IPC.NNMP from 3,1','schema premise mismatch')
 mutation('Glivenko cannot import classical elimination into IPC',glivenko,
          '$dne by proof IPC.NNElimination($p)','$dne by Eliminate','unknown rule Eliminate')
+# Compare every migrated rule, including parameter order and side-condition calls.
+def theory(*files):
+    return '\n'.join(source('theories/'+name+'.dml') for name in files)+'\n'
+
+def exported_rules(text,system,legacy=False):
+    with tempfile.TemporaryDirectory() as tmp:
+        f=Path(tmp)/'rules.dml'
+        f.write_text(text+f'\nprint system_code({system});')
+        result=subprocess.check_output([exe,*(('--legacy',) if legacy else ()),f],text=True,timeout=5)
+    pending=re.findall(r'[^(),\s]+|[()]',result)[::-1]
+    def advance(): return pending.pop()
+    def read(head):
+        children=[]
+        if pending and pending[-1]=='(':
+            advance()
+            while pending[-1]!=')':
+                children.append(read(advance()))
+            advance()
+        if legacy and head=='Th':
+            assert len(children)==1
+            return children[0]
+        return (re.sub(r'^(?:#(?:ZF|FOL|Post)\.|\$)','',head),tuple(children))
+    rules={}
+    while pending:
+        head=advance()
+        if head=='Rule':
+            rule=read(head)
+            rules[rule[1][0][0]]=rule
+    return rules
+
+for system,files in [('IPC',['ipc']),('K',['k']),('Post',['post']),
+                     ('Group',['algebra','fol','group']),('ZFCI',['sets','fol','zf'])]:
+    old=exported_rules(legacy05(*files),system,True)
+    new=exported_rules(theory(*files),system)
+    if not old or old!=new:
+        raise RuntimeError('changed rules '+system+' '+str([k for k in old.keys()|new.keys() if old.get(k)!=new.get(k)]))
+    count+=1
+    print('ok migrated rules',system,len(new))
+
+assert source('theories/ipc.dml')==source('theories/ipc06.dml')
+run('current IPC',theory('ipc')+source('examples/ipc06.dml'),0,'PASS IPC.Result')
+modal=theory('k')+source('examples/k.dml')
+run('current K distribution',modal,0,'PASS K.BoxWeakening')
+mutation('K requires a theorem',modal,'Necessitate from 1','Necessitate','wrong premise count')
+group=theory('algebra','fol','checks/algebra','group')
+run('current group and equality',group+source('examples/group.dml'),0,'PASS Algebra.Substitute')
+run('group law is not logical',group+'proof Bad in Algebra : x · e = x { 1. x · e = x by RightUnit; }',1,'unknown rule')
+run('algebra rejects capture inside inverse',group+'''
+proof Bad in FOL : (∀x y, x = y) → (∀y, Inv(y) = y) {
+    1. (∀x y, x = y) → (∀y, Inv(y) = y) by Inst with $t := Inv(y);
+}''',1,'condition rejected')
+sets=theory('sets','fol','checks/sets','zf')
+zfExample=sets+source('examples/zf.dml')
+run('current separation replacement choice and inaccessible',zfExample,0,'PASS ZFCI.Large')
+mutation('separation rejects free result',zfExample,'x ∈ a ∧ x ∈ z by Separation','x ∈ a ∧ x ∈ b by Separation','condition rejected')
+mutation('replacement checks renamed copy',zfExample,'∀u, u = x','∀u, u = y','condition rejected')
+run('set substitution under shadowing',sets+'''
+proof Shadow in FOL : (∀x, ∃x, x ∈ y) → (∃x, x ∈ y) {
+    1. (∀x, ∃x, x ∈ y) → (∃x, x ∈ y) by Inst with $t := y;
+}''')
+run('sets reject capture',sets+'''
+proof Capture in FOL : (∀x, ∃y, x ∈ y) → (∃y, y ∈ y) {
+    1. (∀x, ∃y, x ∈ y) → (∃y, y ∈ y) by Inst with $t := y;
+}''',1,'condition rejected')
+post=theory('post')+source('examples/post.dml')
+run('current Post with two grammars',post,0,'PASS Post.Join')
+mutation('current Post shares environment',post,'Bind(S(Z),$right,Empty)','Bind(S(Z),$left,Empty)','condition rejected')
+mutation('current Post validates production',post,'with $p := Nil','with $p := $hole','condition rejected')
+hoare=theory('hoare')+source('examples/hoare.dml')
+run('Hoare sequence branch and loop',hoare,0,'PASS Hoare.Countdown')
+mutation('Hoare substitutes every occurrence',hoare,'Triple(S(x) = S(x),x ←','Triple(S(x) = x,x ←','condition rejected')
+mutation('Hoare sequence intermediate state',hoare,'Sequence from 1,2','Sequence from 2,1','premise mismatch')
+mutation('Hoare needs both branches',hoare,'Branch from 4,7','Branch from 4,4','premise mismatch')
+mutation('Hoare loop checks invariant',hoare,'Loop from 4','Loop from 2','premise mismatch')
+mutation('Hoare checks exit guard',hoare,'$inv ∧ ¬¬$done','$inv ∧ ¬$done','conclusion mismatch')
+mutation('Hoare rejects clobbered invariant',hoare,'x ← Pred(x)','y ← Pred(x)','condition rejected')
+run('Hoare substitution inside nested assertions',hoare+'''
+proof Nested in Hoare : Triple(¬(S(x) + y = y) ∧ S(x) = y,x ← S(x),¬(x + y = y) ∧ x = y) {
+    1. Triple(¬(S(x) + y = y) ∧ S(x) = y,x ← S(x),¬(x + y = y) ∧ x = y) by Assignment;
+}''')
 print(count,'tests passed')

@@ -1,0 +1,87 @@
+// Partial correctness over natural-valued variables.
+// Pred(Zero) = Zero. The assertion calculus below uses no arithmetic oracle.
+language Imperative {
+    Var ::= ident::SmallLetter;
+    Term ::= Var | Zero | S(Term) | Pred(Term) | Term "+" Term as Add left 60;
+    Assertion ::= Term "=" Term as Equal non 50
+                | "¬" Assertion as Not prefix 40
+                | Assertion "∧" Assertion as And left 30;
+    Command ::= Skip | Var "←" Term as Assign non 20
+              | Seq(Command,Command)
+              | If(Assertion,Command,Command)
+              | While(Assertion,Command);
+    Claim ::= Assertion "⇒" Assertion as Entails non 10
+            | Triple(Assertion,Command,Assertion);
+}
+
+system Hoare using Imperative {
+    derive Claim;
+    condition substituted($x:Var,$t:Term,$post:Assertion,$pre:Assertion);
+
+    axiom SkipRule($p:Assertion): Triple($p,Skip,$p);
+    rule Assignment($x:Var,$t:Term,$p:Assertion,$q:Assertion) {
+        where substituted($x,$t,$q,$p);
+        conclude Triple($p,$x ← $t,$q);
+    }
+    rule Sequence($p:Assertion,$r:Assertion,$q:Assertion,$c:Command,$d:Command) {
+        premise Triple($p,$c,$r);
+        premise Triple($r,$d,$q);
+        conclude Triple($p,Seq($c,$d),$q);
+    }
+    rule Branch($p:Assertion,$b:Assertion,$q:Assertion,$c:Command,$d:Command) {
+        premise Triple($p ∧ $b,$c,$q);
+        premise Triple($p ∧ ¬$b,$d,$q);
+        conclude Triple($p,If($b,$c,$d),$q);
+    }
+    rule Loop($i:Assertion,$b:Assertion,$c:Command) {
+        premise Triple($i ∧ $b,$c,$i);
+        conclude Triple($i,While($b,$c),$i ∧ ¬$b);
+    }
+    rule Consequence($p:Assertion,$u:Assertion,$c:Command,$v:Assertion,$q:Assertion) {
+        premise $p ⇒ $u;
+        premise Triple($u,$c,$v);
+        premise $v ⇒ $q;
+        conclude Triple($p,$c,$q);
+    }
+
+    // Small assertion calculus, independent of command execution.
+    axiom Id($p:Assertion): $p ⇒ $p;
+    axiom Refl($p:Assertion,$t:Term): $p ⇒ $t = $t;
+    axiom Left($p:Assertion,$q:Assertion): $p ∧ $q ⇒ $p;
+    axiom Right($p:Assertion,$q:Assertion): $p ∧ $q ⇒ $q;
+    axiom DoubleNeg($p:Assertion): ¬¬$p ⇒ $p;
+    rule Both($p:Assertion,$q:Assertion,$r:Assertion) {
+        premise $p ⇒ $q;
+        premise $p ⇒ $r;
+        conclude $p ⇒ $q ∧ $r;
+    }
+    rule Chain($p:Assertion,$q:Assertion,$r:Assertion) {
+        premise $p ⇒ $q;
+        premise $q ⇒ $r;
+        conclude $p ⇒ $r;
+    }
+}
+
+// Check pre = post[x := t]. Do not substitute again inside the inserted t.
+implement Hoare.substituted {
+    private variable($v:Var,$x:Var,$t:Term)->Term {
+        match eq($v,$x) { true => $t, false => $v }
+    }
+    private term($r:Term,$x:Var,$t:Term)->Term {
+        match $r {
+            Zero => Zero,
+            S($a) => S(term($a,$x,$t)),
+            Pred($a) => Pred(term($a,$x,$t)),
+            Add($a,$b) => Add(term($a,$x,$t),term($b,$x,$t)),
+            _ => variable($r,$x,$t)
+        }
+    }
+    private replace($r:Assertion,$x:Var,$t:Term)->Assertion {
+        match $r {
+            Equal($a,$b) => Equal(term($a,$x,$t),term($b,$x,$t)),
+            Not($a) => Not(replace($a,$x,$t)),
+            And($a,$b) => And(replace($a,$x,$t),replace($b,$x,$t))
+        }
+    }
+    eq(replace($post,$x,$t),$pre)
+}

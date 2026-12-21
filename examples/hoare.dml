@@ -1,0 +1,47 @@
+symbol x, y : Var;
+expr $any : Assertion = Zero = Zero;
+
+// Work backwards. After x increases, y copies the new value of x.
+proof CopyNext in Hoare : Triple($any,Seq(x ← S(x),y ← x),y = x) {
+    1. Triple(S(x) = S(x),x ← S(x),x = x) by Assignment;
+    2. Triple(x = x,y ← x,y = x) by Assignment;
+    3. Triple(S(x) = S(x),Seq(x ← S(x),y ← x),y = x) by Sequence from 1,2;
+    4. $any ⇒ S(x) = S(x) by Refl;
+    5. y = x ⇒ y = x by Id;
+    6. Triple($any,Seq(x ← S(x),y ← x),y = x) by Consequence from 4,3,5;
+}
+
+// If x is already zero, skip. Otherwise set it to zero.
+expr $done : Assertion = x = Zero;
+expr $reset : Command = If($done,Skip,x ← Zero);
+proof Reset in Hoare : Triple($any,$reset,$done) {
+    1. $any ∧ $done ⇒ $done by Right;
+    2. Triple($done,Skip,$done) by SkipRule;
+    3. $done ⇒ $done by Id;
+    4. Triple($any ∧ $done,Skip,$done) by Consequence from 1,2,3;
+
+    5. $any ∧ ¬$done ⇒ $any by Left;
+    6. Triple($any,x ← Zero,$done) by Assignment;
+    7. Triple($any ∧ ¬$done,x ← Zero,$done) by Consequence from 5,6,3;
+    8. Triple($any,$reset,$done) by Branch from 4,7;
+}
+
+// Preserve y = 0. At exit the guard is false, so x = 0 as well.
+expr $inv : Assertion = y = Zero;
+expr $step : Command = x ← Pred(x);
+expr $loop : Command = While(¬$done,$step);
+expr $exit : Assertion = $inv ∧ ¬¬$done;
+proof Countdown in Hoare : Triple($inv,$loop,$inv ∧ $done) {
+    1. $inv ∧ ¬$done ⇒ $inv by Left;
+    2. Triple($inv,$step,$inv) by Assignment;
+    3. $inv ⇒ $inv by Id;
+    4. Triple($inv ∧ ¬$done,$step,$inv) by Consequence from 1,2,3;
+    5. Triple($inv,$loop,$exit) by Loop from 4;
+
+    6. $exit ⇒ $inv by Left;
+    7. $exit ⇒ ¬¬$done by Right;
+    8. ¬¬$done ⇒ $done by DoubleNeg;
+    9. $exit ⇒ $done by Chain from 7,8;
+    10. $exit ⇒ $inv ∧ $done by Both from 6,9;
+    11. Triple($inv,$loop,$inv ∧ $done) by Consequence from 3,5,10;
+}

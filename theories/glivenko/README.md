@@ -3,10 +3,10 @@
 从仓库根目录运行。Windows 下将 ./delta 换成 ./delta.exe。
 
 ```sh
-./delta --brief theories/ipc06.dml theories/glivenko/lemmas.dml theories/glivenko/example.dml
+./delta --brief theories/ipc.dml theories/glivenko/lemmas.dml theories/glivenko/example.dml
 ```
 
-[目标 IPC](../ipc06.dml) 采用 Hilbert 演算。这里的 CPL 在同一语言上给 IPC 加入 ¬¬A → A 这一公理模式。与 [PA 实验](../classical/pa/hilbert.dml) 的蕴涵和假片段采用不同公理基，两个同名 CPL 请分开加载。只有 CPL 能用 Eliminate。IPC 不会继承子系统的公理。
+[目标 IPC](../ipc.dml) 采用 Hilbert 演算。这里的 CPL 在同一语言上给 IPC 加入 ¬¬A → A 这一公理模式。与 [PA 实验](../classical/pa/hilbert.dml) 的蕴涵和假片段采用不同公理基，两个同名 CPL 请分开加载。只有 CPL 能用 Eliminate。IPC 不会继承子系统的公理。
 
 ## 先读翻译
 

@@ -11,19 +11,3 @@ language FirstOrder {
          | "∀" Name Fm as Forall binder
          | "∃" Name Fm as Exists binder;
 }
-fn absent(i:Name,t:Term)->Bool { no(eq(i,t)) }
-fn substT(i:Name,t:Term,u:Term)->Term {
-    match eq(i,u) { true=>t, false=>u }
-}
-fn atomFresh(i:Name,p:Fm)->Bool {
-    match p {
-        Eq(a,b)=>both(absent(i,a),absent(i,b)),
-        In(a,b)=>both(absent(i,a),absent(i,b))
-    }
-}
-fn atomSub(i:Name,t:Term,p:Fm)->Fm {
-    match p {
-        Eq(a,b)=>Eq(substT(i,t,a),substT(i,t,b)),
-        In(a,b)=>In(substT(i,t,a),substT(i,t,b))
-    }
-}

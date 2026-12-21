@@ -1,92 +1,73 @@
-// Load sets.dml and fol.dml first.
-fn different(i:Name,j:Name)->Bool { no(eq(i,j)) }
-
 system ZF extends FOL {
-    rule Ext() {
-        conclude Th(∀x y, (∀z, z ∈ x ↔ z ∈ y) → x = y);
-    }
-    rule EmptySet() {
-        conclude Th(∃x, ∀y, ¬(y ∈ x));
-    }
-    rule Pair() {
-        conclude Th(∀x y, ∃z, ∀w, w ∈ z ↔ w = x ∨ w = y);
-    }
-    rule Union() {
-        conclude Th(∀a, ∃b, ∀x, x ∈ b ↔ ∃y, y ∈ a ∧ x ∈ y);
-    }
-    rule Power() {
-        conclude Th(∀a, ∃b, ∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ a);
-    }
-    rule Infinity() {
-        conclude Th(∃a,
+    condition different($i:Name,$j:Name) { eq(eq($i,$j),false) }
+
+    axiom Ext: ∀x y, (∀z, z ∈ x ↔ z ∈ y) → x = y;
+    axiom EmptySet: ∃x, ∀y, ¬(y ∈ x);
+    axiom Pair: ∀x y, ∃z, ∀w, w ∈ z ↔ w = x ∨ w = y;
+    axiom Union: ∀a, ∃b, ∀x, x ∈ b ↔ ∃y, y ∈ a ∧ x ∈ y;
+    axiom Power: ∀a, ∃b, ∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ a;
+    axiom Infinity: ∃a,
             (∃x, x ∈ a ∧ ∀z, ¬(z ∈ x)) ∧
-            (∀x, x ∈ a → ∃y, y ∈ a ∧ ∀z, z ∈ y ↔ z ∈ x ∨ z = x));
+            (∀x, x ∈ a → ∃y, y ∈ a ∧ ∀z, z ∈ y ↔ z ∈ x ∨ z = x);
+    axiom Foundation: ∀a, (∃x, x ∈ a) → ∃x, x ∈ a ∧ ∀y, y ∈ x → ¬(y ∈ a);
+    rule Separation($x:Name,$a:Name,$b:Name,$p:Fm) {
+        where different($x,$a); where different($x,$b); where different($a,$b);
+        where fresh($a,$p); where fresh($b,$p);
+        conclude ∀$a, ∃$b, ∀$x, $x ∈ $b ↔ $x ∈ $a ∧ $p;
     }
-    rule Foundation() {
-        conclude Th(∀a, (∃x, x ∈ a) → ∃x, x ∈ a ∧ ∀y, y ∈ x → ¬(y ∈ a));
-    }
-    rule Separation(x:Name,a:Name,b:Name,p:Fm) {
-        where different(x,a); where different(x,b); where different(a,b);
-        where fresh(a,p); where fresh(b,p);
-        conclude Th(∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ p);
-    }
-    rule Replacement(x:Name,y:Name,a:Name,b:Name,u:Name,p:Fm,q:Fm) {
-        where different(x,y); where different(x,a); where different(x,b);
-        where different(y,a); where different(y,b); where different(a,b);
-        where different(u,x); where different(u,y);
-        where different(u,a); where different(u,b);
-        where fresh(a,p); where fresh(b,p); where fresh(u,p);
-        where instance(y,u,p,q);
-        conclude Th(∀a,
-            (∀x, x ∈ a → ∃y, p ∧ ∀u, q → y = u) →
-            (∃b, ∀y, y ∈ b ↔ ∃x, x ∈ a ∧ p));
+    rule Replacement($x:Name,$y:Name,$a:Name,$b:Name,$u:Name,$p:Fm,$q:Fm) {
+        where different($x,$y); where different($x,$a); where different($x,$b);
+        where different($y,$a); where different($y,$b); where different($a,$b);
+        where different($u,$x); where different($u,$y);
+        where different($u,$a); where different($u,$b);
+        where fresh($a,$p); where fresh($b,$p); where fresh($u,$p);
+        where instance($y,$u,$p,$q);
+        conclude ∀$a,
+            (∀$x, $x ∈ $a → ∃$y, $p ∧ ∀$u, $q → $y = $u) →
+            (∃$b, ∀$y, $y ∈ $b ↔ ∃$x, $x ∈ $a ∧ $p);
     }
 }
 
-abbr PairOf(p:Name,x:Name,y:Name):Fm =
-    ∀w4, w4 ∈ p ↔ w4 = x ∨ w4 = y;
+abbr PairOf($p:Name,$x:Name,$y:Name):Fm =
+    ∀w4, w4 ∈ $p ↔ w4 = $x ∨ w4 = $y;
 
-abbr Edge(r:Name,x:Name,y:Name):Fm =
-    ∃w1 w2 w3, w3 ∈ r ∧
-        (PairOf(w1,x,x) ∧ (PairOf(w2,x,y) ∧ PairOf(w3,w1,w2)));
+abbr Edge($r:Name,$x:Name,$y:Name):Fm =
+    ∃w1 w2 w3, w3 ∈ $r ∧
+        (PairOf(w1,$x,$x) ∧ (PairOf(w2,$x,$y) ∧ PairOf(w3,w1,w2)));
 
-abbr NonemptyFamily(a:Name):Fm = ∀x, x ∈ a → ∃y, y ∈ x;
-abbr Selects(b:Name,a:Name):Fm =
-    ∀x, x ∈ a → ∃y, y ∈ x ∧
-        (Edge(b,x,y) ∧ ∀z, z ∈ x ∧ Edge(b,x,z) → y = z);
+abbr NonemptyFamily($a:Name):Fm = ∀x, x ∈ $a → ∃y, y ∈ x;
+abbr Selects($b:Name,$a:Name):Fm =
+    ∀x, x ∈ $a → ∃y, y ∈ x ∧
+        (Edge($b,x,y) ∧ ∀z, z ∈ x ∧ Edge($b,x,z) → y = z);
 
 system ZFC extends ZF {
-    rule Choice() {
-        conclude Th(∀a, NonemptyFamily(a) → ∃b, Selects(b,a));
-    }
+    axiom Choice: ∀a, NonemptyFamily(a) → ∃b, Selects(b,a);
 }
 
-abbr Transitive(a:Name):Fm = ∀v1, v1 ∈ a → ∀v2, v2 ∈ v1 → v2 ∈ a;
-abbr Limit(a:Name):Fm =
-    (∃v1, v1 ∈ a) ∧ (∀v1, v1 ∈ a → ∃v2, v2 ∈ a ∧ v1 ∈ v2);
-abbr Ordinal(k:Name):Fm = Transitive(k) ∧ ∀x, x ∈ k → Transitive(x);
-abbr AboveOmega(k:Name):Fm = ∃a, a ∈ k ∧ Limit(a);
+abbr Transitive($a:Name):Fm = ∀v1, v1 ∈ $a → ∀v2, v2 ∈ v1 → v2 ∈ $a;
+abbr Limit($a:Name):Fm =
+    (∃v1, v1 ∈ $a) ∧ (∀v1, v1 ∈ $a → ∃v2, v2 ∈ $a ∧ v1 ∈ v2);
+abbr Ordinal($k:Name):Fm = Transitive($k) ∧ ∀x, x ∈ $k → Transitive(x);
+abbr AboveOmega($k:Name):Fm = ∃a, a ∈ $k ∧ Limit(a);
 
 // Every map from a smaller ordinal into k has bounded range.
-abbr Total(r:Name,a:Name,k:Name):Fm =
-    ∀i, i ∈ a → ∃u, u ∈ k ∧ Edge(r,i,u);
-abbr Single(r:Name,a:Name,k:Name):Fm =
-    ∀i, i ∈ a → ∀u w, (u ∈ k ∧ w ∈ k) ∧ (Edge(r,i,u) ∧ Edge(r,i,w)) → u = w;
-abbr Bounded(r:Name,a:Name,k:Name):Fm =
-    ∃j, j ∈ k ∧ ∀i u, i ∈ a ∧ (u ∈ k ∧ Edge(r,i,u)) → u ∈ j;
-abbr Regular(k:Name):Fm =
-    ∀a, a ∈ k → ∀r, Total(r,a,k) ∧ Single(r,a,k) → Bounded(r,a,k);
+abbr Total($r:Name,$a:Name,$k:Name):Fm =
+    ∀i, i ∈ $a → ∃u, u ∈ $k ∧ Edge($r,i,u);
+abbr Single($r:Name,$a:Name,$k:Name):Fm =
+    ∀i, i ∈ $a → ∀u w, (u ∈ $k ∧ w ∈ $k) ∧ (Edge($r,i,u) ∧ Edge($r,i,w)) → u = w;
+abbr Bounded($r:Name,$a:Name,$k:Name):Fm =
+    ∃j, j ∈ $k ∧ ∀i u, i ∈ $a ∧ (u ∈ $k ∧ Edge($r,i,u)) → u ∈ j;
+abbr Regular($k:Name):Fm =
+    ∀a, a ∈ $k → ∀r, Total(r,a,$k) ∧ Single(r,a,$k) → Bounded(r,a,$k);
 
 // Every k-indexed family of subsets of a has two equal rows.
-abbr SameRow(r:Name,a:Name,i:Name,j:Name):Fm =
-    ∀u, u ∈ a → (Edge(r,i,u) ↔ Edge(r,j,u));
-abbr StrongLimit(k:Name):Fm =
-    ∀a, a ∈ k → ∀r, ∃i j, (i ∈ k ∧ j ∈ k) ∧ (¬(i = j) ∧ SameRow(r,a,i,j));
-abbr StronglyInaccessible(k:Name):Fm =
-    Ordinal(k) ∧ (Limit(k) ∧ (AboveOmega(k) ∧ (Regular(k) ∧ StrongLimit(k))));
+abbr SameRow($r:Name,$a:Name,$i:Name,$j:Name):Fm =
+    ∀u, u ∈ $a → (Edge($r,$i,u) ↔ Edge($r,$j,u));
+abbr StrongLimit($k:Name):Fm =
+    ∀a, a ∈ $k → ∀r, ∃i j, (i ∈ $k ∧ j ∈ $k) ∧ (¬(i = j) ∧ SameRow(r,a,i,j));
+abbr StronglyInaccessible($k:Name):Fm =
+    Ordinal($k) ∧ (Limit($k) ∧ (AboveOmega($k) ∧ (Regular($k) ∧ StrongLimit($k))));
 
 system ZFCI extends ZFC {
-    rule Inaccessible() {
-        conclude Th(∃k, StronglyInaccessible(k));
-    }
+    axiom Inaccessible: ∃k, StronglyInaccessible(k);
 }

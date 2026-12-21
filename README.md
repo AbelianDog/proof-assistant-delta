@@ -1,8 +1,10 @@
-# Delta 0.13.0
+# Delta 0.14.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [十个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.14 将 [theories 中的形式系统](theories/README.md)统一到当前语法，新增 [Hoare 部分正确性](theories/hoare.dml)及[顺序、分支和循环证明](examples/hoare.dml)。
 
 0.13 支持 `Atom ::= p | q | ident::BigLetter;`。固定名字可以直接使用，符合类别的新名字用 symbol 登记。见[第十课](textbook/lessons/10.dml)。
 
@@ -65,18 +67,18 @@ proof Result in S : Q {
 
 ## 试一份完整理论
 
-运行 `./delta.exe theories/ipc06.dml examples/ipc06.dml`。第一个文件给出直觉主义命题逻辑的公理模式和 MP，第二个文件用五步证明模板推导恒等式，再作析取引入。
+运行 `./delta.exe theories/ipc.dml examples/ipc06.dml`。第一个文件给出直觉主义命题逻辑的公理模式和 MP，第二个文件用五步证明模板推导恒等式，再作析取引入。
 
 ## 旧文件如何运行
 
 0.7 直接写对象公式，元变量声明和使用都带美元符号。0.6 的双括号文件用 `./delta --v06 tests/legacy/v06/lessons/02.dml`。
 
-当前版本默认采用分行证明和直接的对象表达式。旧理论与历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
+当前版本默认采用分行证明和直接的对象表达式。旧理论存于 tests/legacy/v05，历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
 
 ```sh
 ./delta --legacy examples/tt.dml
 ./delta --legacy std/hoare.dml examples/fold.dml
-./delta --legacy theories/sets.dml theories/fol.dml theories/zf.dml tests/zf.dml
+./delta --legacy tests/legacy/v05/sets.dml tests/legacy/v05/fol.dml tests/legacy/v05/zf.dml tests/zf.dml
 ```
 
 新示例 [conditions.dml](examples/conditions.dml) 展示语言扩张与条件替换。[旧手册](DML-0.5.md) 和 [旧版示例说明](README-0.5.md) 可用于对照。

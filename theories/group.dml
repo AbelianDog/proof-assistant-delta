@@ -1,10 +1,10 @@
+// The signature alone does not assume that its operations form a group.
 system Algebra extends FOL {}
+
 system Group extends Algebra {
- rule Assoc(a:Term,b:Term,c:Term){
-   conclude Th((a · b) · c = a · (b · c));
- }
- rule LeftUnit(a:Term){ conclude Th(e · a = a); }
- rule RightUnit(a:Term){ conclude Th(a · e = a); }
- rule LeftInv(a:Term){ conclude Th(Inv(a) · a = e); }
- rule RightInv(a:Term){ conclude Th(a · Inv(a) = e); }
+    axiom Assoc($a:Term,$b:Term,$c:Term): ($a · $b) · $c = $a · ($b · $c);
+    axiom LeftUnit($a:Term): e · $a = $a;
+    axiom RightUnit($a:Term): $a · e = $a;
+    axiom LeftInv($a:Term): Inv($a) · $a = e;
+    axiom RightInv($a:Term): $a · Inv($a) = e;
 }

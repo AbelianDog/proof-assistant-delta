@@ -1,0 +1,14 @@
+// First prove the universal statement, then substitute a compound term.
+expr $t : Term = y · e;
+proof InverseProduct in Group : $t · Inv($t) = e {
+    1. x · Inv(x) = e by RightInv;
+    2. ∀x, x · Inv(x) = e by Gen from 1;
+    3. (∀x, x · Inv(x) = e) → $t · Inv($t) = e by Inst with $t := $t;
+    4. $t · Inv($t) = e by MP from 3,2;
+}
+
+// Replacing t by e in the left factor only uses equality, not a group axiom.
+proof Substitute in Algebra : $t = e → ($t · e = e → e · e = e) {
+    1. $t = e → ($t · e = e → e · e = e)
+       by Leibniz with $x := x, $p := x · e = e;
+}

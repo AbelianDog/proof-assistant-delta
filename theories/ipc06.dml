@@ -1,4 +1,4 @@
-// Same axiom schemes as ipc.dml, with direct formula conclusions.
+// IPC. Only MP has premises. Negation can be written as an implication to Bot.
 language Intuitionistic {
     Index ::= Z | S(Index);
     Prop ::= P(Index) | Bot

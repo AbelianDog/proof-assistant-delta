@@ -1,0 +1,9 @@
+expr $p : Prop = P(Z);
+expr $q : Prop = P(S(Z));
+
+proof BoxWeakening in K : □$p → □($q → $p) {
+    1. $p → ($q → $p) by A;
+    2. □($p → ($q → $p)) by Necessitate from 1;
+    3. □($p → ($q → $p)) → (□$p → □($q → $p)) by Distribution;
+    4. □$p → □($q → $p) by MP from 3,2;
+}

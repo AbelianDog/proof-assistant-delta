@@ -1,0 +1,76 @@
+// A binder stops the search for the name it binds.
+implement FOL.fresh {
+    private both($a:Bool,$b:Bool)->Bool {
+        match $a { true => $b, false => false }
+    }
+    private absent($n:Name,$r:Term)->Bool {
+        match $r {
+            Inv($a) => absent($n,$a),
+            Mul($a,$b) => both(absent($n,$a),absent($n,$b)),
+            _ => eq(eq($n,$r),false)
+        }
+    }
+    private below($n:Name,$m:Name,$r:Fm)->Bool {
+        match eq($n,$m) { true => true, false => fresh($n,$r) }
+    }
+    match $p {
+        Eq($a,$b) => both(absent($x,$a),absent($x,$b)),
+        Not($a) => fresh($x,$a),
+        And($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Or($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Imp($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Iff($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Forall($m,$a) => below($x,$m,$a),
+        Exists($m,$a) => below($x,$m,$a)
+    }
+}
+
+// Compare the proposed result with capture-free substitution in the source.
+implement FOL.instance {
+    private both($a:Bool,$b:Bool)->Bool {
+        match $a { true => $b, false => false }
+    }
+    private absent($n:Name,$r:Term)->Bool {
+        match $r {
+            Inv($a) => absent($n,$a),
+            Mul($a,$b) => both(absent($n,$a),absent($n,$b)),
+            _ => eq(eq($n,$r),false)
+        }
+    }
+    private leaf($n:Name,$t:Term,$r:Term)->Term {
+        match eq($n,$r) { true => $t, false => $r }
+    }
+    private sub($n:Name,$t:Term,$r:Term)->Term {
+        match $r {
+            Inv($a) => Inv(sub($n,$t,$a)),
+            Mul($a,$b) => Mul(sub($n,$t,$a),sub($n,$t,$b)),
+            _ => leaf($n,$t,$r)
+        }
+    }
+    // If the binder occurs in t, the body must have no free n.
+    // Here m differs from n. Replacing n by m leaves a unchanged iff n is absent.
+    private safe($n:Name,$t:Term,$m:Name,$a:Fm,$b:Fm)->Bool {
+        match absent($m,$t) {
+            true => instance($n,$t,$a,$b),
+            false => both(eq($a,$b),instance($n,$m,$a,$a))
+        }
+    }
+    private under($n:Name,$t:Term,$m:Name,$a:Fm,$b:Fm)->Bool {
+        match eq($m,$n) { true => eq($a,$b), false => safe($n,$t,$m,$a,$b) }
+    }
+    match Imp($p,$q) {
+        Imp(Eq($a,$b),$r) => eq(Eq(sub($x,$t,$a),sub($x,$t,$b)),$r),
+        Imp(Not($a),Not($b)) => instance($x,$t,$a,$b),
+        Imp(And($a,$b),And($c,$d)) =>
+            both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        Imp(Or($a,$b),Or($c,$d)) =>
+            both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        Imp(Imp($a,$b),Imp($c,$d)) =>
+            both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        Imp(Iff($a,$b),Iff($c,$d)) =>
+            both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        Imp(Forall($m,$a),Forall($m,$b)) => under($x,$t,$m,$a,$b),
+        Imp(Exists($m,$a),Exists($m,$b)) => under($x,$t,$m,$a,$b),
+        _ => false
+    }
+}

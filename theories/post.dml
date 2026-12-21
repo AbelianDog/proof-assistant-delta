@@ -1,44 +1,71 @@
-// Finite Post canonical systems. The grammar is an explicit judgment parameter.
+// A production has a list of input patterns and one output pattern.
+// An environment supplies the same word for each occurrence of a hole.
 language Strings {
- sort Id; sort Word; sort Pattern; sort Patterns; sort Env; sort Grammar;
- ctor Z():Id; ctor S(Id):Id;
- ctor End():Word; ctor Put(Id,Word):Word;
- ctor Nil():Pattern; ctor Lit(Id,Pattern):Pattern; ctor Hole(Id,Pattern):Pattern;
- ctor Done():Patterns; ctor Need(Pattern,Patterns):Patterns;
- ctor Empty():Env; ctor Bind(Id,Word,Env):Env;
- ctor Stop():Grammar; ctor Add(Patterns,Pattern,Grammar):Grammar;
+    Id ::= Z | S(Id);
+    Word ::= End | Put(Id,Word);
+    Pattern ::= Nil | Lit(Id,Pattern) | Hole(Id,Pattern);
+    Patterns ::= Done | Need(Pattern,Patterns);
+    Env ::= Empty | Bind(Id,Word,Env);
+    Grammar ::= Stop | Add(Patterns,Pattern,Grammar);
+
+    Claim ::= Has(Grammar,Word) | Ready(Grammar,Patterns,Env);
 }
-fn append(w:Word,v:Word)->Word {
- match w { End=>v, Put(i,r)=>Put(i,append(r,v)) }
-}
-fn lookup(i:Id,e:Env)->Word {
- match e { Bind(j,w,r)=>choose(eq(i,j),w,i,r), Empty=>End }
-}
-fn choose(b:Bool,w:Word,i:Id,r:Env)->Word {
- match b { true=>w, false=>lookup(i,r) }
-}
-fn fill(p:Pattern,e:Env)->Word {
- match p { Nil=>End, Lit(i,r)=>Put(i,fill(r,e)), Hole(i,r)=>append(lookup(i,e),fill(r,e)) }
-}
-fn fits(p:Pattern,e:Env,w:Word)->Bool { eq(fill(p,e),w) }
-fn member(g:Grammar,h:Patterns,p:Pattern)->Bool {
- match g {
-  Stop=>false,
-  Add(hh,pp,r)=>search(eq(Entry(hh,pp),Entry(h,p)),r,h,p)
- }
-}
-fn search(b:Bool,r:Grammar,h:Patterns,p:Pattern)->Bool {
- match b { true=>true, false=>member(r,h,p) }
-}
+
 system Post using Strings {
- judgment Has(Grammar,Word);
- judgment Ready(Grammar,Patterns,Env);
- rule None(g:Grammar,e:Env){ conclude Ready(g,Done,e); }
- rule More(g:Grammar,p:Pattern,h:Patterns,e:Env,w:Word){
-  premise Has(g,w); premise Ready(g,h,e);
-  where fits(p,e,w); conclude Ready(g,Need(p,h),e);
- }
- rule Apply(g:Grammar,h:Patterns,p:Pattern,e:Env,w:Word){
-  premise Ready(g,h,e); where member(g,h,p); where fits(p,e,w); conclude Has(g,w);
- }
+    derive Claim;
+    condition fits($p:Pattern,$e:Env,$w:Word);
+    condition member($g:Grammar,$h:Patterns,$p:Pattern);
+
+    // Ready records the remaining hypotheses checked with one environment.
+    axiom None($g:Grammar,$e:Env): Ready($g,Done,$e);
+    rule More($g:Grammar,$p:Pattern,$h:Patterns,$e:Env,$w:Word) {
+        premise Has($g,$w);
+        premise Ready($g,$h,$e);
+        where fits($p,$e,$w);
+        conclude Ready($g,Need($p,$h),$e);
+    }
+    rule Apply($g:Grammar,$h:Patterns,$p:Pattern,$e:Env,$w:Word) {
+        premise Ready($g,$h,$e);
+        where member($g,$h,$p);
+        where fits($p,$e,$w);
+        conclude Has($g,$w);
+    }
+}
+
+implement Post.member {
+    private search($found:Bool,$rest:Grammar,$inputs:Patterns,$out:Pattern)->Bool {
+        match $found { true => true, false => member($rest,$inputs,$out) }
+    }
+    match $g {
+        Stop => false,
+        Add($inputs,$out,$rest) =>
+            search(eq(Need($out,$inputs),Need($p,$h)),$rest,$h,$p)
+    }
+}
+
+implement Post.fits {
+    private append($left:Word,$right:Word)->Word {
+        match $left {
+            End => $right,
+            Put($i,$tail) => Put($i,append($tail,$right))
+        }
+    }
+    // Use the first binding. Unbound holes stand for the empty word.
+    private lookup($i:Id,$env:Env)->Word {
+        match $env {
+            Empty => End,
+            Bind($j,$word,$rest) => choose(eq($i,$j),$word,$i,$rest)
+        }
+    }
+    private choose($same:Bool,$word:Word,$i:Id,$rest:Env)->Word {
+        match $same { true => $word, false => lookup($i,$rest) }
+    }
+    private fill($pattern:Pattern,$env:Env)->Word {
+        match $pattern {
+            Nil => End,
+            Lit($i,$tail) => Put($i,fill($tail,$env)),
+            Hole($i,$tail) => append(lookup($i,$env),fill($tail,$env))
+        }
+    }
+    eq(fill($p,$e),$w)
 }
