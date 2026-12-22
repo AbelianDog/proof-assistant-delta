@@ -1,0 +1,35 @@
+translation Inspect: Delta.Syntax -> Contexts {
+    map cases($p:Code)->Ast { branchesOf($p) }
+    encoding book: Data {
+        empty = Nil;
+        more($x,$xs) = Cons($x,$xs);
+        node($name,$xs) = Raw($name,$xs);
+        case "Code" = Book;
+        case "ProgramV1" = Root;
+        case "Translation" = Group;
+        case "Endpoints" = Ends;
+        case "Dependencies"(*) = Defs;
+        case "System"(*) = Theory;
+        case "Language"(*) = Grammar;
+        case "CPL" = Classical;
+        case "IPC" = Intuition;
+        case "Abbreviation" = Decl;
+        case "Function" = Fn;
+        case "Params" = ParamsOf;
+        case "$a" = Param;
+        case "$a" = Arg;
+        case "Prop" = Formula;
+        case "Unit" = Plain;
+        case "Case" = Arm;
+        case "_" = Any;
+        case "Ctor" = Constant;
+        case "Ctor" = Binary;
+        case "Imp" = ArrowName;
+        case "Bot" = BottomNode;
+        case "Imp" = ImpNode;
+    }
+}
+snapshot $g = program(Glivenko.formula);
+print Inspect.cases($g);
+translate Inspect { $book = book($g); }
+verify $book = Inspect.book($g);

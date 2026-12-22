@@ -6,6 +6,8 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 
 0.23 新增 [Delta.Syntax](textbook/lessons/16.delta)。在同一程序包中选取入口，读取分支，直接在 translation 内声明编码。[三行证明](theories/classical/pa/derived-totality.delta)从实际程序取得五个见证，再调用普通证明模板。
 
+另见 [Glivenko 实验](theories/glivenko/README.md#用-deltasyntax-研究公式翻译本身)。在独立的 Contexts 演算中核对实际缩写，证明公式翻译的全定义性和句法单射性。
+
 [全定义性证明](theories/classical/pa/TOTALITY.md)在用户定义的 Folds 中证明，每个有限编号和每个合式命题公式经这份翻译都有输出。证明只读取程序，使用两次结构归纳。
 
 0.22 可以把程序和一次执行直接写成目标语言的构造子。见[第十五课](textbook/lessons/15.delta)、[两行表的审阅规则](examples/execution.delta)和[由第三个系统核验 Code.letter 的递归调用](theories/classical/pa/trace.delta)。

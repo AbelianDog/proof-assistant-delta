@@ -38,6 +38,7 @@ make test
 ./delta textbook/lessons/14.delta
 ./delta textbook/lessons/15.delta
 ./delta textbook/lessons/16.delta
+./delta --brief --fuel=2000000 theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta theories/glivenko/contexts.delta theories/glivenko/read.delta theories/glivenko/properties.delta
 ./delta --brief examples/execution.delta
 ./delta --brief --fuel=2000000 theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/encoding.delta theories/fold-logic.delta theories/classical/pa/totality.delta
 ./delta --brief --fuel=2000000 theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/encoding.delta theories/fold-logic.delta theories/classical/pa/study.delta theories/classical/pa/fold-proofs.delta theories/classical/pa/derived-totality.delta
@@ -59,6 +60,6 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta.exe
 py -3 -X utf8 tests/test.py .\delta.exe
 ```
 
-- 基线 612 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
+- 基线 622 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
 - 改规则或语法时补一个正例和至少一个会被错误实现接受的反例。改内部化时测试源程序篡改或依赖改变。改表示格式时解释兼容性，并保留对旧表示的可核查比较。
 - 行为变更同步修订相关手册、示例和路线图。向用户说明实际测试、已知缺陷和自行决定的事项。元概念通常用自然语言解释，公式留给明确指定的对象系统。

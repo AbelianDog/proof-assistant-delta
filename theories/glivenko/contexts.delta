@@ -1,0 +1,82 @@
+// One hole name, possibly repeated. Plugging fills every occurrence.
+// A value of Context describes a whole formula as a function of the input.
+language ContextLanguage {
+    Context ::= Hole | Falsity | Arrow(Context,Context);
+    Data ::= Nil | Cons(Data,Data) | Raw(nat,Data)
+           | Book(Data,Data) | Root(Data,Data) | Group(Data,Data) | Ends(Data,Data)
+           | Defs(Data) | Theory(Data) | Grammar(Data) | Classical | Intuition
+           | Decl(Data,Data,Data,Data) | Fn(Data,Data,Data,Data,Data)
+           | ParamsOf(Data) | Param(Data) | Arg | Formula | Plain | Arm(Data,Data) | Any
+           | Constant(Data,Data) | Binary(Data,Data,Data,Data) | ArrowName
+           | BottomNode | ImpNode(Data,Data);
+    Claim ::= Reads(Data,Context) | Acts(Data,Context)
+            | Recoverable(Context) | Total(Data) | Injective(Data);
+}
+
+system Contexts using ContextLanguage {
+    derive Claim;
+    // Decode the abbreviation body by the free constructors of this language.
+    axiom Input: Reads(Arg,Hole);
+    axiom Bottom: Reads(BottomNode,Falsity);
+    rule Apply($x:Data,$y:Data,$c:Context,$d:Context) {
+        premise Reads($x,$c);
+        premise Reads($y,$d);
+        conclude Reads(ImpNode($x,$y),Arrow($c,$d));
+    }
+
+    // The sole branch calls the sole unary abbreviation on its own argument.
+    // Match its name by the same lossless label in both positions.
+    condition wrapper($p:Data,$body:Data) {
+        private hasBottom($xs:Data)->Bool {
+            match $xs {
+                Cons(Constant(BottomNode,Formula),_) => true,
+                Cons(_,$tail) => hasBottom($tail),
+                _ => false
+            }
+        }
+        private hasArrow($xs:Data)->Bool {
+            match $xs {
+                Cons(Binary(ArrowName,Formula,Formula,Formula),_) => true,
+                Cons(_,$tail) => hasArrow($tail),
+                _ => false
+            }
+        }
+        private both($x:Bool,$y:Bool)->Bool {
+            match $x { true => $y, false => false }
+        }
+        match $p {
+            Book(Root($entry,Group(_,Ends(Classical,Intuition))),
+              Defs(Cons(Theory(Cons(Classical,Cons(Grammar($g),_))),
+                   Cons(Theory(Cons(Intuition,Cons(Grammar($g),_))),
+                   Cons(Decl(Raw($n,Nil),ParamsOf(Param(Formula)),Formula,$actual),
+                   Cons(Fn($entry,ParamsOf(Param(Formula)),Formula,Plain,
+                           Arm(Any,Raw($n,Cons(Arg,Nil)))),Nil)))))) => both(eq($body,$actual),both(hasBottom($g),hasArrow($g))),
+            _ => false
+        }
+    }
+    rule Expand($p:Data,$body:Data,$c:Context) {
+        premise Reads($body,$c);
+        where wrapper($p,$body);
+        conclude Acts($p,$c);
+    }
+    rule Exists($p:Data,$c:Context) {
+        premise Acts($p,$c);
+        conclude Total($p);
+    }
+
+    // Equality of two implications gives equality of their left and right parts.
+    axiom Here: Recoverable(Hole);
+    rule GoLeft($c:Context,$d:Context) {
+        premise Recoverable($c);
+        conclude Recoverable(Arrow($c,$d));
+    }
+    rule GoRight($c:Context,$d:Context) {
+        premise Recoverable($d);
+        conclude Recoverable(Arrow($c,$d));
+    }
+    rule Cancel($p:Data,$c:Context) {
+        premise Acts($p,$c);
+        premise Recoverable($c);
+        conclude Injective($p);
+    }
+}

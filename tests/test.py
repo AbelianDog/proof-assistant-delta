@@ -1253,5 +1253,41 @@ assert values[0]==formula_book, 'nested encoding changed the original structural
 values[1:]=[v.replace('@u','u').replace('@v','v') for v in values[1:]]
 objects=''.join(f'expr ${n} : {"Data" if n=="program" else "Output"} = {v};' for n,v in zip(names,values))
 total_test('replay generated witnesses without Study or source',fold_logic+arithmetic('fold-proofs')+objects+study[study.index('proof LetterTotal'):])
+# A nonrecursive translation. Check the abbreviation body, not just its name.
+contexts=source('theories/glivenko/contexts.delta')
+read_context=source('theories/glivenko/read.delta')
+properties=source('theories/glivenko/properties.delta')
+def context_test(title,src,error=''):
+    run(title,src,1 if error else 0,error or 'PASS Contexts.Faithful',fuel=2000000,timeout=30)
+context_test('Glivenko formula context, totality and injectivity',glivenko+contexts+read_context+properties)
+# Drop the unrelated example proofs so they cannot reject the mutation first.
+bare=glivenko.split('expr $p : Prop')[0]
+experiment=bare+contexts+read_context+properties
+context_test('same call but one negation in the abbreviation',
+    experiment.replace('Not(Not($a))','Not($a)'),'condition rejected #Contexts.wrapper')
+context_test('constant argument instead of the input',experiment.replace('{ NN($a) }','{ NN(Bot) }'),
+    'condition rejected #Contexts.wrapper')
+context_test('recovery cannot descend into falsity',experiment.replace('by GoLeft from 2','by GoRight from 2'),
+    'premise mismatch')
+context_test('proof map quotation remains unsupported',bare+'print program(Glivenko.lift);',
+    'ProgramV1 does not support proof maps')
+book=internalization.output(exe,glivenko+contexts+read_context+'print $book;',2000000)[-1]
+context_test('Glivenko replay with only the encoded book',contexts+'expr $book:Data='+book+';'+properties)
+context_test('reject detached book with wrong argument',contexts+'expr $book:Data='+book.replace(
+    'Cons(Arg, Nil)','Cons(BottomNode, Nil)')+';'+properties,'condition rejected #Contexts.wrapper')
+context_test('renaming the wrapper preserves its action',experiment.replace('NN(', 'TwiceNeg('))
+constant=bare.replace('Not(Not($a))','Bot')+contexts+read_context+'''
+proof Constant in Contexts : Total($book) {
+    1. Reads(BottomNode,Falsity) by Bottom;
+    2. Acts($book,Falsity) by Expand from 1;
+    3. Total($book) by Exists from 2;
+}
+'''
+run('constant map remains total',constant,0,'PASS Contexts.Constant',fuel=2000000)
+context_test('a constant has no hole to recover',constant+'''
+proof Invalid in Contexts : Recoverable(Falsity) {
+    1. Recoverable(Falsity) by Here;
+}
+''','conclusion mismatch')
 mode=[]
 print(count,'tests passed')

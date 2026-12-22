@@ -610,4 +610,14 @@ ok derive changed letter witness
 ok reject a forged derived witness
 ok reject a recursive call on the parent in witness construction
 ok replay generated witnesses without Study or source
-612 tests passed
+ok Glivenko formula context, totality and injectivity
+ok same call but one negation in the abbreviation
+ok constant argument instead of the input
+ok recovery cannot descend into falsity
+ok proof map quotation remains unsupported
+ok Glivenko replay with only the encoded book
+ok reject detached book with wrong argument
+ok renaming the wrapper preserves its action
+ok constant map remains total
+ok a constant has no hole to recover
+622 tests passed

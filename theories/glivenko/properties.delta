@@ -1,0 +1,23 @@
+// Negation is an implication to falsity.
+abbr Neg($c:Context):Context = Arrow($c,Falsity);
+
+proof Action in Contexts : Acts($book,Neg(Neg(Hole))) {
+    1. Reads(Arg,Hole) by Input;
+    2. Reads(BottomNode,Falsity) by Bottom;
+    3. Reads(ImpNode(Arg,BottomNode),Neg(Hole)) by Apply from 1,2;
+    4. Reads(ImpNode(ImpNode(Arg,BottomNode),BottomNode),Neg(Neg(Hole))) by Apply from 3,2;
+    5. Acts($book,Neg(Neg(Hole))) by Expand from 4;
+}
+
+proof Defined in Contexts : Total($book) {
+    1. Acts($book,Neg(Neg(Hole))) by proof Contexts.Action;
+    2. Total($book) by Exists from 1;
+}
+
+proof Faithful in Contexts : Injective($book) {
+    1. Acts($book,Neg(Neg(Hole))) by proof Contexts.Action;
+    2. Recoverable(Hole) by Here;
+    3. Recoverable(Neg(Hole)) by GoLeft from 2;
+    4. Recoverable(Neg(Neg(Hole))) by GoLeft from 3;
+    5. Injective($book) by Cancel from 1,4;
+}

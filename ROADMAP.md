@@ -6,6 +6,8 @@
 
 [第十六课](textbook/lessons/16.delta)覆盖程序引用、入口选择、编译后分支读取和 translation 内的编码。[Folds 实例](theories/classical/pa/derived-totality.delta)用 map 构造见证，用证明模板复核。对应 A、B 的首版和 C 的专用实验。后续要检验另一套文法、在理论内证明通用定理，并衡量 PA 中的核验成本。
 
+[Glivenko 试验](theories/glivenko/properties.delta)核验了整式双重否定的作用、全定义性与句法单射性。后续应区分直接填入输入和递归调用，并减少手工读取缩写表的工作。
+
 ## 0.22 已交付
 
 [全定义性实验](theories/classical/pa/TOTALITY.md)在 Folds 中核验了 Code.letter 和 Code.formula 的全称存在定理。结构归纳、存在量词及五种分支的求值规则都在 DML 中。与实际执行的对应目前是外部论证。后续可研究更一般的程序片段、输出唯一性和推导保持性。
@@ -168,4 +170,4 @@ proofmap 的显式分支可读取源规则参数并通过一元映射转换。�
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 612 项，含 textbook 十六课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 622 项，含 textbook 十六课及错误练习。Visual Studio 构建仍待验证。
