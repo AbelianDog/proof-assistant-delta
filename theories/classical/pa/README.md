@@ -1,14 +1,14 @@
 # 在 PA 中研究经典命题逻辑
 
-本目录是独立实验。不要同时加载上级目录的旧 CPL 和 Pure。两个版本使用了不同的 Hilbert 公理基。此处目标是无前提定理与重言式的对应，目前完成了源演算、PA 的定义与首批编码检验。
+本目录是独立实验。不要同时加载上级目录的旧 CPL 和 Pure。两个版本使用了不同的 Hilbert 公理基。此处目标是无前提定理与重言式的对应，目前完成了源演算、PA 的定义与编码的三类分离证明。
 
 从仓库根目录运行，Windows 下将 ./delta 换成 ./delta.exe。
 
 ```sh
-./delta --brief theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/addition.delta theories/classical/pa/encoding.delta theories/classical/pa/example.delta
+./delta --brief --fuel=500000 theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/addition.delta theories/classical/pa/encoding.delta theories/classical/pa/example.delta theories/classical/pa/separation.delta
 ```
 
-应看到 PA.ZeroPlus、PA.SuccPlus、PA.AddComm、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。
+应看到 PA.ZeroPlus、PA.SuccPlus、PA.AddComm、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。最后应看到 PA.ArrowNotLetter 和 PA.IdentityNotSecond。完整推导需要高于默认值的预算。
 
 ## 两个独立的系统
 
@@ -44,12 +44,35 @@ fold formula 的右侧直接使用孩子的译文。Atom 中的编号由前面�
 | 第 i 个字母 | 2i+1 |
 | 蕴涵 | 2+2·((a+b)²+a) |
 
-在标准自然数中，三类分别落在零、奇数、正偶数。固定 s=a+b 时，配对值在 s² 到 s²+s 之间，严格小于 (s+1)²，所以能恢复 s，再恢复 a 和 b。这是外部论证。配对只用 PA 已有的加乘符号，但展开平方会复制子项，偏斜长公式的译文可能指数增长。当前方案用于检验接口，尚未选定大规模证明的编码格式。
+在标准自然数中，三类分别落在零、奇数、正偶数。固定 s=a+b 时，配对值在 s² 到 s²+s 之间，严格小于 (s+1)²，所以能恢复 s，再恢复 a 和 b。配对单射性目前只有这段外部论证。三类的分离已在 PA 内证明。配对只用 PA 已有的加乘符号，但展开平方会复制子项，偏斜长公式的译文可能指数增长。当前方案用于检验接口，尚未选定大规模证明的编码格式。
 
 旧实验中不同字母编号允许重合。这里 PA.AboveOne 由后继单射与零不是后继推出 ∀x S(S(x))≠S(0)。PA.Distinct 用具体译文实例化它，得到第二个字母与第一个字母的编码不同。PA.IdentityNotFirst 同理区分 p₀→p₀ 与 p₀。改动 Code 使两个编号重合，会在 Universal 的代入检查处失败。
 
+## 为什么任何蕴涵码都不会是字母码
+
+[separation.delta](separation.delta) 中的 Twice、LetterCode 和 ArrowCode 都是[编码文件](encoding.delta)中的算术项缩写。令 i 为字母下标，n 为配对的结果。PA 证明了以下三个闭公式，这里用常用数学记号书写。
+
+| 定理 | 结论 |
+|---|---|
+| LetterNotFalse | ∀i (2i+1 ≠ 0) |
+| ArrowNotFalse | ∀n (2n+2 ≠ 0) |
+| ArrowNotLetter | ∀n ∀i (2n+2 ≠ 2i+1) |
+
+前两项直接用后继非零。第三项允许 n 取任意值，所以即使还没有证明配对函数的单射性，也能先证明这一步。
+
+1. DoubleStep 从乘法、加法递归方程得到 2(x+1) = 2x+2。
+2. EvenOdd 对 x 归纳证明 ∀y (2x ≠ 2y+1)。当 x 为零，用等号对称性和后继非零。
+3. 在归纳步，把 y 分成零与后继。若 y 为零，左边至少有两个后继，右边只有一个。若 y 为后继，假设两边相等，消去两层后继就与归纳假设冲突。Cases 用现有归纳公理导出这次分类，Distribute 检查 y 在归纳假设中没有自由出现。
+4. 把 x 换成 n+1，再用 DoubleStep 改写，得到 ArrowNotLetter。
+
+## 这和翻译程序有什么关系
+
+蕴涵分支直接使用 ArrowCode。字母分支按 Z、Next 递归添加后继。LetterBase 和 LetterStep 证明算术项 LetterCode 的初值和递推式与这两条分支一致。对有限源编号作外部结构归纳，便可逐个构造译文等于该算术项的 PA 证明。这里没有在 PA 中定义 DML 程序的执行。
+
+IdentityNotSecond 实际取出 Code 产生的 p₀→p₀、p₁ 和配对项。先将配对项、1 依次代入一般定理，再用字母的两个方程改写到实际译文。证明不需要展开求出那个平方的数值。改变蕴涵分支的配对值，即便奇偶性仍对，原来的特化也会失败。
+
 ## 仍待证明
 
-以上是具体实例。一般编码的单射性、解码、有限序列、合法推导与有限赋值的算术定义，以及它们与实际 CPL 的对应仍待建立。随后才能分别对推导与公式进行归纳，证明可靠性、真值引理与完全性。当前没有把这些性质或 Prove、Sat 的预期含义作为 PA 公理。
+一般编码的单射性、解码、有限序列、合法推导与有限赋值的算术定义，以及它们与实际 CPL 的对应仍待建立。随后才能分别对推导与公式进行归纳，证明可靠性、真值引理与完全性。当前没有把这些性质或 Prove、Sat 的预期含义作为 PA 公理。
 
 分阶段证明目标与验收条件见[证明计划](PLAN.md)。

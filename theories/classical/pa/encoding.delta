@@ -1,4 +1,7 @@
 // Children in a fold already denote their images.
+abbr Twice($t:Term):Term = S(S(Zero)) × $t;
+abbr LetterCode($i:Term):Term = S(Twice($i));
+abbr ArrowCode($n:Term):Term = S(S(Twice($n)));
 abbr PairCode($a:Term,$b:Term):Term = ($a + $b) × ($a + $b) + $a;
 translation Code: CPL -> PA {
     fold letter: Index -> Term {
@@ -9,6 +12,6 @@ translation Code: CPL -> PA {
     fold formula: Prop -> Term {
         F => Zero;
         Atom($i) => $i;
-        $a → $b => S(S(S(S(Zero)) × PairCode($a,$b)));
+        $a → $b => ArrowCode(PairCode($a,$b));
     }
 }

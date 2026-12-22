@@ -298,6 +298,11 @@ ok PA distinguishes actual letter codes
 ok PA distinguishes implication and first letter
 ok PA rejects collapsed letter index
 ok PA rejects erased implication
+ok PA separates arbitrary arrow payloads and letters
+ok PA specializes separation to actual translated terms
+ok PA rejects changed arrow payload despite correct parity
+ok PA rejects identifying arrow and letter tags
+ok PA rejects an extra successor in the letter equation
 ok PA raw induction instance
 ok PA rejects wrong induction base
 ok PA rejects mismatched induction step
@@ -491,4 +496,4 @@ ok lesson twelve other state
 ok lesson twelve identity
 ok count inherited rules
 ok partial counting is explicit
-493 tests passed
+498 tests passed

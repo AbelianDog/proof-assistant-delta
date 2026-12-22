@@ -590,8 +590,20 @@ run('PA proves left zero by induction',addition,0,'PASS PA.ZeroPlus')
 run('PA distinguishes actual letter codes',project,0,'PASS PA.Distinct')
 run('PA distinguishes implication and first letter',project,0,'PASS PA.IdentityNotFirst')
 mutation('PA rejects collapsed letter index',project,'S(S($j))','$j','condition rejected')
-mutation('PA rejects erased implication',project,'S(S(S(S(Zero)) × PairCode($a,$b)))',
+mutation('PA rejects erased implication',project,'ArrowCode(PairCode($a,$b))',
          '$a','condition rejected')
+separation=arithmetic('separation')
+separated=project+separation
+run('PA separates arbitrary arrow payloads and letters',separated,0,'PASS PA.ArrowNotLetter',fuel=500000)
+run('PA specializes separation to actual translated terms',separated,0,'PASS PA.IdentityNotSecond',fuel=500000)
+run('PA rejects changed arrow payload despite correct parity',
+    separated.replace('ArrowCode(PairCode($a,$b))','ArrowCode(S(PairCode($a,$b)))').replace('$t := S(S(Zero)) × $pair','$t := S(S(Zero)) × S($pair)'),
+    1,'condition rejected',fuel=500000)
+run('PA rejects identifying arrow and letter tags',separated.replace('= S(S(Twice($n)));','= S(Twice($n));'),
+    1,'condition rejected',fuel=500000)
+run('PA rejects an extra successor in the letter equation',
+    project+separation.replace('S(S(LetterCode(x)))','S(S(S(LetterCode(x))))'),
+    1,'unexplained context difference',fuel=500000)
 induction=addition.split('proof ZeroPlus')[0]+'''
 proof Instance in PA : Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) {
     1. Zero + Zero = Zero ⇒ ((∀x, $left ⇒ $next) ⇒ (∀x, $left)) by Induction;

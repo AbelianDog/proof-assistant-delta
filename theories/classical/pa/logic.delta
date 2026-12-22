@@ -98,3 +98,11 @@ proof schema IfEqual($a:Term,$b:Term,$u:Formula,$v:Formula) in FOL : $a = $b ⇒
        with $x := slot, $p via context($u,$v,$a,$b,slot);
     3. $a = $b ⇒ $v by proof FOL.ApplyUnder from 2,1;
 }
+
+proof schema Contra($a:Formula,$b:Formula) in FOL : Not($b) ⇒ Not($a) {
+    1. premise $a ⇒ $b;
+    2. Not($b) ⇒ ($a ⇒ Not($b)) by K;
+    3. ($a ⇒ Not($b)) ⇒ (($a ⇒ $b) ⇒ Not($a)) by Compose;
+    4. Not($b) ⇒ (($a ⇒ $b) ⇒ Not($a)) by proof FOL.Chain from 2,3;
+    5. Not($b) ⇒ Not($a) by proof FOL.ApplyUnder from 4,1;
+}

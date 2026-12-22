@@ -1,0 +1,110 @@
+// The arithmetic shapes used by Code. No new PA symbols or axioms.
+abbr Apart($a:Term,$b:Term):Formula = Not(Twice($a) = LetterCode($b));
+
+proof schema DoubleStep($t:Term) in PA : Twice(S($t)) = S(S(Twice($t))) {
+    1. Twice(S($t)) = Twice($t) + S(S(Zero)) by MulSucc;
+    2. Twice($t) + S(S(Zero)) = S(Twice($t) + S(Zero)) by AddSucc;
+    3. Twice(S($t)) = S(Twice($t) + S(Zero)) by proof FOL.Forward from 2,1;
+    4. Twice($t) + S(Zero) = S(Twice($t) + Zero) by AddSucc;
+    5. Twice(S($t)) = S(S(Twice($t) + Zero)) by proof FOL.Forward from 4,3;
+    6. Twice($t) + Zero = Twice($t) by AddZero;
+    7. Twice(S($t)) = S(S(Twice($t))) by proof FOL.Forward from 6,5;
+}
+
+// To prove H implies every P, it suffices to handle zero and all successors.
+// Generalize only after moving H inside the implication.
+proof schema Cases($v:Var,$h:Formula,$p:Formula,$zero:Formula,$nextP:Formula)
+in PA : $h ⇒ (∀$v, $p) {
+    1. premise $zero;
+    2. premise $h ⇒ $nextP;
+    3. $nextP ⇒ ($p ⇒ $nextP) by K;
+    4. $h ⇒ ($p ⇒ $nextP) by proof FOL.Chain from 2,3;
+    5. ∀$v, $h ⇒ ($p ⇒ $nextP) by Gen from 4;
+    6. (∀$v, $h ⇒ ($p ⇒ $nextP)) ⇒ ($h ⇒ (∀$v, $p ⇒ $nextP)) by Distribute;
+    7. $h ⇒ (∀$v, $p ⇒ $nextP) by MP from 6,5;
+    8. $zero ⇒ ((∀$v, $p ⇒ $nextP) ⇒ (∀$v, $p)) by Induction;
+    9. (∀$v, $p ⇒ $nextP) ⇒ (∀$v, $p) by MP from 8,1;
+    10. $h ⇒ (∀$v, $p) by proof FOL.Chain from 7,9;
+}
+
+proof EvenZero in PA : ∀y, Apart(Zero,y) {
+    1. Zero = Zero by Refl;
+    2. Zero = LetterCode(y) ⇒ LetterCode(y) = Zero by proof FOL.IfEqual from 1;
+    3. Not(LetterCode(y) = Zero) by Nonzero;
+    4. Not(Zero = LetterCode(y)) by proof FOL.Chain from 2,3;
+    5. Twice(Zero) = Zero by MulZero;
+    6. Apart(Zero,y) by proof FOL.Backward from 5,4;
+    7. ∀y, Apart(Zero,y) by Gen from 6;
+}
+
+expr $ih : Formula = ∀y, Apart(x,y);
+proof EvenStep in PA : $ih ⇒ (∀y, Apart(S(x),y)) {
+    // y = 0. The left side has at least two successors.
+    1. Twice(S(x)) = S(S(Twice(x))) by proof PA.DoubleStep(x);
+    2. Twice(Zero) = Zero by MulZero;
+    3. ∀x, Not(S(S(x)) = S(Zero)) by proof PA.AboveOne;
+    4. Not(S(S(Twice(x))) = S(Zero)) by proof FOL.Specialize from 3 with $t := Twice(x);
+    5. Not(Twice(S(x)) = S(Zero)) by proof FOL.Backward from 1,4;
+    6. Apart(S(x),Zero) by proof FOL.Backward from 2,5;
+
+    // y + 1. Peel two successors from both sides.
+    7. $ih ⇒ Apart(x,y) by Universal with $t := y;
+    8. S(Twice(x)) = S(LetterCode(y)) ⇒ Twice(x) = LetterCode(y) by Injective;
+    9. S(S(Twice(x))) = S(S(LetterCode(y))) ⇒ S(Twice(x)) = S(LetterCode(y)) by Injective;
+    10. S(S(Twice(x))) = S(S(LetterCode(y))) ⇒ Twice(x) = LetterCode(y) by proof FOL.Chain from 9,8;
+    11. Twice(S(x)) = S(S(LetterCode(y))) ⇒ Twice(x) = LetterCode(y) by proof FOL.Backward from 1,10;
+    12. Twice(S(y)) = S(S(Twice(y))) by proof PA.DoubleStep(y);
+    13. Twice(S(x)) = LetterCode(S(y)) ⇒ Twice(x) = LetterCode(y) by proof FOL.Backward from 12,11;
+    14. Apart(x,y) ⇒ Apart(S(x),S(y)) by proof FOL.Contra from 13;
+    15. $ih ⇒ Apart(S(x),S(y)) by proof FOL.Chain from 7,14;
+    16. $ih ⇒ (∀y, Apart(S(x),y)) by proof PA.Cases from 6,15;
+}
+
+proof EvenOdd in PA : ∀x y, Apart(x,y) {
+    1. ∀y, Apart(Zero,y) by proof PA.EvenZero;
+    2. $ih ⇒ (∀y, Apart(S(x),y)) by proof PA.EvenStep;
+    3. ∀x y, Apart(x,y) by proof PA.Induct from 1,2;
+}
+
+// The arithmetic form LetterCode(i) follows the same two equations as Code.letter.
+proof LetterBase in PA : LetterCode(Zero) = $p {
+    1. Twice(Zero) = Zero by MulZero;
+    2. $p = $p by Refl;
+    3. LetterCode(Zero) = $p by proof FOL.Backward from 1,2;
+}
+proof LetterStep in PA : ∀x, LetterCode(S(x)) = S(S(LetterCode(x))) {
+    1. Twice(S(x)) = S(S(Twice(x))) by proof PA.DoubleStep(x);
+    2. LetterCode(S(x)) = LetterCode(S(x)) by Refl;
+    3. LetterCode(S(x)) = S(S(LetterCode(x))) by proof FOL.Forward from 1,2;
+    4. ∀x, LetterCode(S(x)) = S(S(LetterCode(x))) by Gen from 3;
+}
+
+proof LetterNotFalse in PA : ∀x, Not(LetterCode(x) = Zero) {
+    1. Not(LetterCode(x) = Zero) by Nonzero;
+    2. ∀x, Not(LetterCode(x) = Zero) by Gen from 1;
+}
+proof ArrowNotFalse in PA : ∀x, Not(ArrowCode(x) = Zero) {
+    1. Not(ArrowCode(x) = Zero) by Nonzero;
+    2. ∀x, Not(ArrowCode(x) = Zero) by Gen from 1;
+}
+
+// x ranges over all payloads, including numbers outside the image of PairCode.
+proof ArrowNotLetter in PA : ∀x y, Not(ArrowCode(x) = LetterCode(y)) {
+    1. ∀x y, Apart(x,y) by proof PA.EvenOdd;
+    2. ∀y, Apart(S(x),y) by proof FOL.Specialize from 1 with $t := S(x);
+    3. Twice(S(x)) = ArrowCode(x) by proof PA.DoubleStep(x);
+    4. ∀y, Not(ArrowCode(x) = LetterCode(y)) by proof FOL.Forward from 3,2;
+    5. ∀x y, Not(ArrowCode(x) = LetterCode(y)) by Gen from 4;
+}
+
+// Use the actual translation of p0 -> p0 and p1, without evaluating the square.
+proof IdentityNotSecond in PA : Not($id = $q) {
+    1. ∀x y, Not(ArrowCode(x) = LetterCode(y)) by proof PA.ArrowNotLetter;
+    2. ∀y, Not($id = LetterCode(y)) by proof FOL.Specialize from 1 with $t := $pair;
+    3. Not($id = LetterCode(S(Zero))) by proof FOL.Specialize from 2 with $t := S(Zero);
+    4. ∀x, LetterCode(S(x)) = S(S(LetterCode(x))) by proof PA.LetterStep;
+    5. LetterCode(S(Zero)) = S(S(LetterCode(Zero))) by proof FOL.Specialize from 4 with $t := Zero;
+    6. LetterCode(Zero) = $p by proof PA.LetterBase;
+    7. LetterCode(S(Zero)) = $q by proof FOL.Forward from 6,5;
+    8. Not($id = $q) by proof FOL.Forward from 7,3;
+}
