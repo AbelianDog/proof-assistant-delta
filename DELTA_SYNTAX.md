@@ -1,5 +1,7 @@
 # Delta.Syntax · 如何在一个理论里研究翻译
 
+初读请先看[从程序引用到内部证明](SYNTAX_GUIDE.md)。那里按 0.23 的运行结果解释每一步，再回到这里讨论后续方案。
+
 设计稿，基于 0.22.0。文中的新记法用于评审，尚不能执行。现有可运行的起点是 [Code](theories/classical/pa/encoding.delta)、[FormulaTotal](theories/classical/pa/totality.delta) 和[证明说明](theories/classical/pa/TOTALITY.md)。
 
 ## 0.23 实施记录

@@ -275,6 +275,8 @@ snapshot 接受 system_code、reify 或 program，保存当时的引用。之后
 
 ### 选择入口和保存程序（0.23）
 
+想了解程序引用、编码和理论内证明之间的关系，先读 [Delta.Syntax 与 Translation](SYNTAX_GUIDE.md)。
+
 运行 [第十六课](textbook/lessons/16.delta)。下面只列出使用部分。
 
 ```delta
