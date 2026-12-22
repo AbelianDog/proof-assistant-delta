@@ -1,0 +1,94 @@
+// Read compiled definitions, not executions. Both entry points are kept.
+representation Inspect in Folds : Data {
+    empty = Nil;
+    more($x,$xs) = Cons($x,$xs);
+    node($name,$xs) = Raw($name,$xs);
+    case "Code" = Book;
+    case "ProgramV1" = Entry;
+    case "Dependencies"(*) = Definitions;
+    case "Translation" = Group;
+    case "Endpoints" = Ends;
+    case "CPL" = FromSystem;
+    case "PA" = ToSystem;
+    case "System"(*) = Theory;
+    case "Language" = Grammar;
+    case "Sort" = SortOf;
+    case "Ctor" = Constant;
+    case "Ctor" = Unary;
+    case "Ctor" = Binary;
+    case "Next" = IxSucc;
+    case "Atom" = AtomName;
+    case "Imp" = ArrowName;
+    case "Function" = TwoCases;
+    case "Function" = ThreeCases;
+    case "Params" = Param;
+    case "$value" = Typed;
+    case "$value" = Input;
+    case "Case" = Arm;
+    case "Code.letter" = Letters;
+    case "Code.letter" = OnIndex;
+    case "Code.formula" = Formulas;
+    case "Code.formula" = OnFormula;
+    case "Index" = Indices;
+    case "Prop" = Propositions;
+    case "Term" = Terms;
+    case "Z" = ZTag;
+    case "Next" = NextTag;
+    case "F" = FalseTag;
+    case "Atom" = AtomTag;
+    case "Imp" = ArrowTag;
+    case "$j" = Prev;
+    case "$i" = IndexArg;
+    case "$a" = Lhs;
+    case "$b" = Rhs;
+    case "Zero" = ZeroTag;
+    case "S" = SuccTag;
+    case "Add" = AddTag;
+    case "Mul" = MulTag;
+}
+
+internalize $letters = Inspect(Code.letter);
+internalize $program = Inspect(Code.formula);
+
+// The same proof works for the standalone entry and its copy in Code.formula.
+// Every instantiation checks the two actual branch bodies in the given book.
+proof schema IndicesTotal($p:Data) in Folds : forall i, exists u, Eval($p,Letters,i,u) {
+    1. Eval($p,Letters,Start,Up(O)) by InitialValue;
+    2. exists u, Eval($p,Letters,Start,u) by Introduce from 1 with $t := Up(O);
+    3. Eval($p,Letters,i,u) implies Eval($p,Letters,Advance(i),Up(Up(u))) by NextValue;
+    4. (exists u, Eval($p,Letters,i,u)) implies (exists u, Eval($p,Letters,Advance(i),u))
+       by Transport from 3 with $t := Up(Up(u));
+    5. forall i, exists u, Eval($p,Letters,i,u) by IndexInduction from 2,4;
+}
+
+proof LetterTotal in Folds : forall i, exists u, Eval($letters,Letters,i,u) {
+    1. forall i, exists u, Eval($letters,Letters,i,u) by proof Folds.IndicesTotal($letters);
+}
+
+// A symbolic witness built from two independent child results. No input
+// formula or execution trace is supplied to the proof.
+expr $sum : Output = Plus(u,v);
+expr $pair : Output = Plus(Times($sum,$sum),u);
+expr $image : Output = Up(Up(Times(Up(Up(O)),$pair)));
+
+proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u) {
+    // False.
+    1. Eval($program,Formulas,Bottom,O) by FalseValue;
+    2. exists u, Eval($program,Formulas,Bottom,u) by Introduce from 1 with $t := O;
+
+    // Atom(i). Use the result for the letter subroutine in this very program.
+    3. forall i, exists u, Eval($program,Letters,i,u) by proof Folds.IndicesTotal($program);
+    4. Eval($program,Letters,i,u) implies Eval($program,Formulas,Letter(i),u) by LetterValue;
+    5. (exists u, Eval($program,Letters,i,u)) implies (exists u, Eval($program,Formulas,Letter(i),u))
+       by Transport from 4 with $t := u;
+    6. forall i, exists u, Eval($program,Formulas,Letter(i),u) by UnderAll from 3,5;
+
+    // a -> b. Use u for the result on a and v for the result on b.
+    7. Eval($program,Formulas,a,u) implies (Eval($program,Formulas,b,v) implies
+           Eval($program,Formulas,Arrow(a,b),$image)) by ArrowValue;
+    8. (exists u, Eval($program,Formulas,a,u)) implies
+       ((exists v, Eval($program,Formulas,b,v)) implies
+        (exists u, Eval($program,Formulas,Arrow(a,b),u)))
+       by Combine from 7 with $t := $image;
+    9. forall a, exists u, Eval($program,Formulas,a,u) by FormulaInduction from 2,6,8 with $y := b;
+}

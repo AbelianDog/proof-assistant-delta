@@ -577,4 +577,16 @@ ok wrong matched object
 ok list case requires a unary constructor
 ok list case requires list operations
 ok wrong variadic label
-579 tests passed
+ok two closed totality theorems by structural induction
+ok universal proofs without loading CPL, PA or any translation
+ok wrong induction variable
+ok wrong output witness
+ok changing the program between induction cases
+ok wrong implication witness
+ok cannot assume both children have the same output
+ok induction checks both subformulas
+ok wrong structure of the source language
+ok changed letter fold invalidates old witness
+ok constant letter map is still total with its own witness
+ok self call on unchanged input cannot pass as a child call
+591 tests passed

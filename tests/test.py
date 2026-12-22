@@ -1174,4 +1174,48 @@ mutation('list case requires a unary constructor',lesson15,'case "On" = Light','
 mutation('list case requires list operations',audit,'case "Args" = Argument','case "Args"(*) = Argument','expected child list and unary')
 run('wrong variadic label',letters.replace('case "Dependencies"','case "Other"'),1,
     'condition rejected #Reader.result',fuel=2000000)
+# Totality uses ProgramV1 only. The proofs quantify over inputs, not trace samples.
+fold_logic=source('theories/fold-logic.delta')
+cpl_pa=arithmetic('hilbert','logic','substitution','pa','encoding')
+total=arithmetic('totality')
+mode=['--brief']
+def total_test(title,src,error=''):
+    run(title,src,1 if error else 0,error or 'PASS Folds.FormulaTotal',fuel=2000000,timeout=30)
+
+proofs=total[total.index('proof schema IndicesTotal'):]
+prefix=cpl_pa+fold_logic+total[:total.index('proof schema IndicesTotal')]
+reported=internalization.output(exe,prefix+proofs+'\nprint $letters; print $program;',2000000)
+assert 'PASS Folds.LetterTotal' in reported and 'PASS Folds.FormulaTotal' in reported
+index_book,formula_book=reported[-2:]
+assert 'Entry(Letters,' in index_book and 'Entry(Formulas,' in formula_book
+count+=1
+print('ok two closed totality theorems by structural induction')
+detached=fold_logic+f'expr $letters:Data={index_book}; expr $program:Data={formula_book};\n'
+total_test('universal proofs without loading CPL, PA or any translation',detached+proofs)
+total_test('wrong induction variable',detached+proofs.replace('$y := b','$y := a'),'condition rejected #Inductive.absent')
+total_test('wrong output witness',detached+proofs.replace('$t := $image','$t := O'),'condition rejected #Inductive.witness')
+total_test('changing the program between induction cases',detached+proofs.replace('IndicesTotal($program)','IndicesTotal($letters)'),'line goal mismatch')
+total_test('wrong implication witness',detached+proofs.replace('Times($sum,$sum),u','Times($sum,$sum),v'),'condition rejected #Folds.equation')
+total_test('cannot assume both children have the same output',detached+proofs.replace('Plus(u,v)','Plus(u,u)')
+    .replace('Formulas,b,v','Formulas,b,u').replace('exists v,','exists u,'),'condition rejected #Inductive.freshOutput')
+total_test('induction checks both subformulas',detached+proofs.replace('Formulas,b,v','Formulas,a,v').replace('Arrow(a,b)','Arrow(a,a)'),
+    'condition rejected #Inductive.instance')
+total_test('wrong structure of the source language',detached.replace('Unary(IxSucc, Indices, Indices)',
+    'Unary(IxSucc, Indices, Propositions)')+proofs,'condition rejected #Folds.equation')
+collapsed=prefix.replace('Next($j) => S(S($j))','Next($j) => $j')
+total_test('changed letter fold invalidates old witness',collapsed+proofs,'condition rejected #Folds.equation')
+total_test('constant letter map is still total with its own witness',collapsed+proofs.replace('Up(Up(u))','u'))
+# Keep all three pattern shapes, but ask the last branch to recurse on its entire input.
+loop=cpl_pa.split('    fold formula:')[0]+'''
+    map formula($value:Prop)->Term {
+        match $value {
+            F => Zero, Atom($i) => Code.letter($i),
+            Imp($a,$b) => Code.formula($value)
+        }
+    }
+}
+'''
+total_test('self call on unchanged input cannot pass as a child call',loop+fold_logic+total,
+    'condition rejected #Folds.equation')
+mode=[]
 print(count,'tests passed')

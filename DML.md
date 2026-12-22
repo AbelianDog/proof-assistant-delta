@@ -319,6 +319,8 @@ print execution(Flip.twice($start));
 - print execution 展示程序和调用树。Call 按顺序列出函数名、参数、匹配对象、分支序号、有序子调用与返回值。分支从 1 起算。verify 会重跑给定调用并核对记录。两种表示都可以保存执行记录。
 - 要从记录推出结论，需在目标系统中给出规则和证明。见[运行方式及证据边界](INTERNALIZATION.md)。
 
+[全定义性证明](theories/classical/pa/TOTALITY.md)演示另一种用法。只传映射名，取出程序定义后，在独立理论中用结构归纳证明所有输入都有输出。量词和归纳原则均由该理论声明。
+
 ### fold 按构造子翻译
 
 在 [PA 编码](theories/classical/pa/encoding.delta) 中，先用 fold letter 将 Index 译成 Term，再写

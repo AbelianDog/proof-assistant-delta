@@ -1,0 +1,266 @@
+// A small many-sorted logic for reasoning about two mutually typed folds.
+// All arithmetic symbols here build output syntax. They do not compute.
+language FoldLanguage {
+    // ProgramV1. Names are assigned by the representation, not the evaluator.
+    FunctionName ::= Letters | Formulas;
+    Data ::= FunctionName | Nil | Cons(Data,Data) | Raw(nat,Data)
+           | Book(Data,Data) | Entry(Data,Data) | Definitions(Data)
+           | TwoCases(Data,Data,Data,Data,Data,Data)
+           | ThreeCases(Data,Data,Data,Data,Data,Data,Data)
+           | Group(Data,Data) | Ends(Data,Data) | FromSystem | ToSystem
+           | Theory(Data) | Grammar(Data,Data,Data,Data,Data,Data,Data,Data)
+           | SortOf(Data) | Constant(Data,Data) | Unary(Data,Data,Data)
+           | Binary(Data,Data,Data,Data) | IxSucc | AtomName | ArrowName
+           | Param(Data) | Typed(Data) | Input | Arm(Data,Data)
+           | Indices | Propositions | Terms
+           | ZTag | NextTag(Data) | FalseTag | AtomTag(Data) | ArrowTag(Data,Data)
+           | Prev | IndexArg | Lhs | Rhs | OnIndex(Data) | OnFormula(Data)
+           | ZeroTag | SuccTag(Data) | AddTag(Data,Data) | MulTag(Data,Data);
+    // Disjoint variable sorts keep input substitution out of output binders.
+    IVar ::= identifier(i);
+    PVar ::= identifier(a,b);
+    OVar ::= identifier(u,v,w);
+    InVar ::= IVar | PVar;
+    Ix ::= IVar | Start | Advance(Ix);
+    Wff ::= PVar | Bottom | Letter(Ix) | Arrow(Wff,Wff);
+    Source ::= Ix | Wff;
+    Output ::= OVar | O | Up(Output) | Plus(Output,Output) | Times(Output,Output);
+    Claim ::= Eval(Data,FunctionName,Source,Output)
+            | Claim "implies" Claim as Then right 10
+            | "forall" InVar Claim as Always binder
+            | "exists" OVar Claim as Some binder;
+    Branch ::= Initial | Later | FalseCase | Variable | Conditional;
+    Comparison ::= Compare(Data,Output) | CompareClaims(Claim,Claim);
+}
+
+// Only the logical fragment needed below. Free variables in proved statements
+// are arbitrary. No rule permits generalization over undischarged premises.
+system Inductive using FoldLanguage {
+    derive Claim;
+    condition distinct($x:OVar,$y:OVar) { eq(eq($x,$y),false) }
+    condition freshOutput($x:OVar,$p:Claim);
+    condition witness($x:OVar,$t:Output,$p:Claim,$q:Claim);
+    condition instance($x:InVar,$t:Source,$p:Claim,$q:Claim);
+    condition absent($x:InVar,$p:Claim);
+
+    rule Introduce($x:OVar,$p:Claim,$q:Claim,$t:Output) {
+        premise $q;
+        where witness($x,$t,$p,$q);
+        conclude exists $x, $p;
+    }
+    // If P(u) implies Q(t(u)), then existence of u implies existence of w.
+    rule Transport($x:OVar,$z:OVar,$p:Claim,$q:Claim,$r:Claim,$t:Output) {
+        premise $p implies $r;
+        where witness($z,$t,$q,$r);
+        where freshOutput($x,Some($z,$q));
+        conclude (exists $x, $p) implies (exists $z, $q);
+    }
+    rule Combine($x:OVar,$y:OVar,$z:OVar,$p:Claim,$q:Claim,$r:Claim,$s:Claim,$t:Output) {
+        premise $p implies ($q implies $s);
+        where witness($z,$t,$r,$s);
+        where freshOutput($x,$q);
+        where freshOutput($y,$p);
+        where freshOutput($x,Some($z,$r));
+        where freshOutput($y,Some($z,$r));
+        where distinct($x,$y);
+        conclude (exists $x, $p) implies ((exists $y, $q) implies (exists $z, $r));
+    }
+    rule UnderAll($x:InVar,$p:Claim,$q:Claim) {
+        premise forall $x, $p;
+        premise $p implies $q;
+        conclude forall $x, $q;
+    }
+    rule IndexInduction($x:IVar,$p:Claim,$zero:Claim,$next:Claim) {
+        premise $zero;
+        premise $p implies $next;
+        where instance($x,Start,$p,$zero);
+        where instance($x,Advance($x),$p,$next);
+        conclude forall $x, $p;
+    }
+    rule FormulaInduction($x:PVar,$y:PVar,$n:IVar,$p:Claim,
+                          $f:Claim,$atom:Claim,$right:Claim,$arrow:Claim) {
+        premise $f;
+        premise forall $n, $atom;
+        premise $p implies ($right implies $arrow);
+        where absent($y,$p);
+        where absent($n,$p);
+        where instance($x,Bottom,$p,$f);
+        where instance($x,Letter($n),$p,$atom);
+        where instance($x,$y,$p,$right);
+        where instance($x,Arrow($x,$y),$p,$arrow);
+        conclude forall $x, $p;
+    }
+}
+
+// Substitution is deliberately restricted to atoms and, for input variables,
+// atoms under one output existential. No other formula shape is accepted.
+implement Inductive.witness {
+    private sub($x:OVar,$t:Output,$s:Output)->Output {
+        match $s {
+            O => O,
+            Up($a) => Up(sub($x,$t,$a)),
+            Plus($a,$b) => Plus(sub($x,$t,$a),sub($x,$t,$b)),
+            Times($a,$b) => Times(sub($x,$t,$a),sub($x,$t,$b)),
+            _ => leaf($x,$t,$s)
+        }
+    }
+    private leaf($x:OVar,$t:Output,$s:Output)->Output {
+        match eq($x,$s) { true => $t, false => $s }
+    }
+    match $p {
+        Eval($code,$f,$a,$value) => eq(Eval($code,$f,$a,sub($x,$t,$value)),$q),
+        _ => false
+    }
+}
+
+implement Inductive.freshOutput {
+    private both($p:Bool,$q:Bool)->Bool { match $p { true => $q, false => false } }
+    private free($x:OVar,$s:Output)->Bool {
+        match $s {
+            Up($a) => free($x,$a),
+            Plus($a,$b) => both(free($x,$a),free($x,$b)),
+            Times($a,$b) => both(free($x,$a),free($x,$b)),
+            _ => eq(eq($x,$s),false)
+        }
+    }
+    private bound($x:OVar,$y:OVar,$s:Output)->Bool {
+        match eq($x,$y) { true => true, false => free($x,$s) }
+    }
+    match $p {
+        Eval(_,_,_,$v) => free($x,$v),
+        Some($y,Eval(_,_,_,$v)) => bound($x,$y,$v),
+        _ => false
+    }
+}
+
+implement Inductive.instance {
+    private leaf($x:InVar,$t:Source,$s:Source)->Source {
+        match eq($x,$s) { true => $t, false => $s }
+    }
+    private sub($x:InVar,$t:Source,$s:Source)->Source {
+        match $s {
+            Advance($a) => Advance(sub($x,$t,$a)),
+            Letter($a) => Letter(sub($x,$t,$a)),
+            Arrow($a,$b) => Arrow(sub($x,$t,$a),sub($x,$t,$b)),
+            _ => leaf($x,$t,$s)
+        }
+    }
+    // In a plain existence claim the output binder can be renamed: it
+    // occurs exactly once in its own sort, never in the program or input.
+    match CompareClaims($p,$q) {
+        CompareClaims(Some($y,Eval($c,$f,$a,$y)),Some($z,Eval($c,$f,$b,$z))) =>
+            eq(sub($x,$t,$a),$b),
+        CompareClaims(Some($y,Eval($c,$f,$a,$v)),Some($y,Eval($c,$f,$b,$v))) =>
+            eq(sub($x,$t,$a),$b),
+        _ => false
+    }
+}
+
+implement Inductive.absent {
+    private both($p:Bool,$q:Bool)->Bool { match $p { true => $q, false => false } }
+    private fresh($x:InVar,$s:Source)->Bool {
+        match $s {
+            Advance($a) => fresh($x,$a),
+            Letter($a) => fresh($x,$a),
+            Arrow($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+            _ => eq(eq($x,$s),false)
+        }
+    }
+    match $p { Some(_,Eval(_,_,$a,_)) => fresh($x,$a), _ => false }
+}
+
+// An operational definition of Eval. The premises concern individual calls.
+// No execution rule concludes a quantified statement.
+system Folds extends Inductive {
+    condition equation($p:Data,$row:Branch,$x:Output,$y:Output,$z:Output);
+
+    rule InitialValue($p:Data,$z:Output) {
+        where equation($p,Initial,O,O,$z);
+        conclude Eval($p,Letters,Start,$z);
+    }
+    rule NextValue($p:Data,$i:Ix,$x:Output,$z:Output) {
+        where equation($p,Later,$x,O,$z);
+        conclude Eval($p,Letters,$i,$x) implies Eval($p,Letters,Advance($i),$z);
+    }
+    rule FalseValue($p:Data,$z:Output) {
+        where equation($p,FalseCase,O,O,$z);
+        conclude Eval($p,Formulas,Bottom,$z);
+    }
+    rule LetterValue($p:Data,$i:Ix,$x:Output,$z:Output) {
+        where equation($p,Variable,$x,O,$z);
+        conclude Eval($p,Letters,$i,$x) implies Eval($p,Formulas,Letter($i),$z);
+    }
+    rule ArrowValue($p:Data,$a:Wff,$b:Wff,$x:Output,$y:Output,$z:Output) {
+        where equation($p,Conditional,$x,$y,$z);
+        conclude Eval($p,Formulas,$a,$x) implies
+                (Eval($p,Formulas,$b,$y) implies Eval($p,Formulas,Arrow($a,$b),$z));
+    }
+}
+
+// Read the actual compiled cases. This compares ONE branch with a proposed
+// expression in the child results. It never calls the program on an input.
+implement Folds.equation {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private fits($e:Data,$z:Output,$row:Branch,$x:Output,$y:Output)->Bool {
+        match Compare($e,$z) {
+            Compare(ZeroTag,O) => true,
+            Compare(SuccTag($a),Up($u)) => fits($a,$u,$row,$x,$y),
+            Compare(AddTag($a,$b),Plus($u,$v)) =>
+                both(fits($a,$u,$row,$x,$y),fits($b,$v,$row,$x,$y)),
+            Compare(MulTag($a,$b),Times($u,$v)) =>
+                both(fits($a,$u,$row,$x,$y),fits($b,$v,$row,$x,$y)),
+            Compare(OnIndex(Prev),_) => both(eq($row,Later),eq($x,$z)),
+            Compare(OnIndex(IndexArg),_) => both(eq($row,Variable),eq($x,$z)),
+            Compare(OnFormula(Lhs),_) => both(eq($row,Conditional),eq($x,$z)),
+            Compare(OnFormula(Rhs),_) => both(eq($row,Conditional),eq($y,$z)),
+            _ => false
+        }
+    }
+    // The input quantifiers range over exactly the two free source sorts.
+    // Reject additional constructors, inclusions or open symbol classes.
+    private source($ds:Data)->Bool {
+        match $ds {
+            Cons(Theory(Cons(FromSystem,Cons(Grammar(_,
+                SortOf(Indices),Constant(ZTag,Indices),Unary(IxSucc,Indices,Indices),
+                SortOf(Propositions),Constant(FalseTag,Propositions),
+                Unary(AtomName,Propositions,Indices),
+                Binary(ArrowName,Propositions,Propositions,Propositions)),_))),_) => true,
+            Cons(_,$tail) => source($tail),
+            _ => false
+        }
+    }
+    private find($ds:Data,$row:Branch,$x:Output,$y:Output,$z:Output)->Bool {
+        match $ds {
+            Cons(TwoCases(Letters,Param(Typed(Indices)),Terms,Input,
+                          Arm(ZTag,$base),Arm(NextTag(Prev),$step)),$tail) =>
+                indexCase($row,$base,$step,$tail,$x,$y,$z),
+            Cons(ThreeCases(Formulas,Param(Typed(Propositions)),Terms,Input,
+                            Arm(FalseTag,$f),Arm(AtomTag(IndexArg),$atom),
+                            Arm(ArrowTag(Lhs,Rhs),$arrow)),$tail) =>
+                formulaCase($row,$f,$atom,$arrow,$tail,$x,$y,$z),
+            Cons(_,$rest) => find($rest,$row,$x,$y,$z),
+            _ => false
+        }
+    }
+    private indexCase($row:Branch,$a:Data,$b:Data,$tail:Data,$x:Output,$y:Output,$z:Output)->Bool {
+        match $row {
+            Initial => fits($a,$z,$row,$x,$y),
+            Later => fits($b,$z,$row,$x,$y),
+            _ => find($tail,$row,$x,$y,$z)
+        }
+    }
+    private formulaCase($row:Branch,$a:Data,$b:Data,$c:Data,$tail:Data,
+                        $x:Output,$y:Output,$z:Output)->Bool {
+        match $row {
+            FalseCase => fits($a,$z,$row,$x,$y),
+            Variable => fits($b,$z,$row,$x,$y),
+            Conditional => fits($c,$z,$row,$x,$y),
+            _ => find($tail,$row,$x,$y,$z)
+        }
+    }
+    match $p {
+        Book(Entry(_,Group(_,Ends(FromSystem,ToSystem))),Definitions($ds)) =>
+            both(source($ds),find($ds,$row,$x,$y,$z)),
+        _ => false
+    }
+}

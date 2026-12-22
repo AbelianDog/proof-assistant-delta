@@ -121,6 +121,10 @@ empty 和 more 必须能区分。每个 case 独占其结果构造子，且不�
 
 两个例子只检查各自声明的程序片段，均以给定的程序树为研究对象。它们没有检查所有外围声明的合法性，也没有为任意输入证明终止性。要确认给定的树对应正在运行的源程序，仍要在原环境里做内部化或 verify。
 
+## 不提供输入的全称证明
+
+[全定义性实验](theories/classical/pa/TOTALITY.md)只读取 ProgramV1。Folds 对编号和公式归纳，分别证明 Code.letter 和 Code.formula 对任意合式输入有输出。Reader 和 Audit 的目标是核验一份给定的有限记录，Folds 解决的是能否为每个输入构造结果的问题。
+
 ## 如何检验和继续
 
 [独立测试](tests/internalization.py)在 Python 中以标准自然数计算实际 PA 项，直接从数值解码，再比对 program、reify 和两个 system_code。另有一棵固定的 Flip.twice 参考树。[回归](tests/test.py)还把导出的字放进新进程，分别修改入口、私有计算、缩写、侧条件、规则、端点或一个位。任一变化都应使原核对失败。
