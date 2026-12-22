@@ -1,0 +1,26 @@
+snapshot $root = program(Code.formula);
+snapshot $letters = entry($root, Code.letter);
+expr $initial : Branch = Initial;
+expr $later : Branch = Later;
+expr $bottom : Branch = FalseCase;
+expr $variable : Branch = Variable;
+expr $conditional : Branch = Conditional;
+translate Study {
+    $program = book($root);
+    $zero = witness($letters,$initial);
+    $next = witness($letters,$later);
+    $falseImage = witness($root,$bottom);
+    $atom = witness($root,$variable);
+    $image = witness($root,$conditional);
+}
+
+proof LetterTotal in Folds : forall i, exists u, Eval($program,Letters,i,u) {
+    1. forall i, exists u, Eval($program,Letters,i,u)
+       by proof Folds.Indices($program,$zero,$next);
+}
+
+proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u) {
+    1. forall i, exists u, Eval($program,Letters,i,u) by proof Folds.LetterTotal;
+    2. forall a, exists u, Eval($program,Formulas,a,u)
+       by proof Folds.FormulasTotal($program,$falseImage,$atom,$image) from 1;
+}

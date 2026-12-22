@@ -2,6 +2,10 @@
 
 设计稿，基于 0.22.0。文中的新记法用于评审，尚不能执行。现有可运行的起点是 [Code](theories/classical/pa/encoding.delta)、[FormulaTotal](theories/classical/pa/totality.delta) 和[证明说明](theories/classical/pa/TOTALITY.md)。
 
+## 0.23 实施记录
+
+[第十六课](textbook/lessons/16.delta)实现 A、B 的首版读取与编码接口。[Folds 的三行证明](theories/classical/pa/derived-totality.delta)用已有的 map 和 proof schema 完成 C 的见证构造和分支核验。暂未实现下文的 research、study、by equation 语法、通用结构递归定理或 PA 内部的 Eval。
+
 ## 先看研究者要写什么
 
 我们已经写过一次从 CPL 到 PA 的翻译。假常量译成零，字母译成编号的像，蕴涵译成两个子式的像经过配对后得到的算术项。现在问，每个命题公式都有译文吗？

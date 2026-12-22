@@ -1,4 +1,4 @@
-# Delta 0.22.0 实现地图
+# Delta 0.23.0 实现地图
 
 ## 证明行的展开与核验
 
@@ -9,6 +9,12 @@ replay 保持同行号的证明记录与已核验结论一一对应。同系统�
 ## 带前提的证明模板
 
 src/lines.inc 在 Script 中记录前提行数。解析时限制引用方向和直接父系统关系。调用时 replay 先匹配目标和有序前提，再将已有证明记录填入模板开头，逐行核验实例。带前提的父模板在调用系统中重放，使子系统的证明可作为输入。封闭的父证明仍按原机制迁移。模板名不会成为新的规则，Translation 读取展开后的证明树。
+
+## 程序入口与受限编码
+
+0.23 的 Delta.Syntax 是内建源端点，无公理和推导规则。selectEntry 只从 program 快照的 Dependencies 读取具名函数。选择结果是 Code(EntryV1(限定名),原包)，保留完整 ProgramV1。verifySnapshot 刷新原根后重新选择。inspectProgram 提供的视图只供计算，不能证明数据来源。encoding 与 representation 共用 representationDef、encodeChecked 和 checkEncoding。translate 仅接受已登记的程序快照作为编码输入。
+
+[Study](theories/classical/pa/study.delta) 读取 Cases 构造见证。[两个模板](theories/classical/pa/fold-proofs.delta)仍逐行经过原有核验路径。见证构造器的错误可由 Folds.equation 拒绝。C++ 无 CPL 专用代码。
 
 ## 结构表示和具体执行记录
 

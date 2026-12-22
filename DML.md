@@ -1,4 +1,4 @@
-# DML 0.22.0 使用手册
+# DML 0.23.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -272,6 +272,33 @@ verify $before;
 snapshot 接受 system_code、reify 或 program，保存当时的引用。之后仍可读取旧值。verify 在同一次运行中重做查询，引用树相同打印 CURRENT，不同报 stale snapshot。它只比较已捕获的内容。快照不能当作对象表达式或证明。
 
 在 [Replay](theories/classical/replay.delta) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
+
+### 选择入口和保存程序（0.23）
+
+运行 [第十六课](textbook/lessons/16.delta)。下面只列出使用部分。
+
+```delta
+snapshot $p = program(Flip.twice);
+snapshot $f = entry($p, Flip.once);
+print Read.cases($f);
+translate Read { $copy = save($f); }
+verify $copy = Read.save($f);
+verify $f;
+```
+
+结果为 `Cases(Case(On, Off), Case(Off, On))`。entry 的第一项必须是由 program 保存的原始快照，第二项必须是这份包内的公开映射限定名。选择另一个入口时仍从 $p 开始。缺失的映射不会从当前环境补入。verify $f 重取最初的根程序再选择入口。verify $copy 对照保存的 $f，故源定义变化后两项检查可能给出不同结果。
+
+在 `translation Read: Delta.Syntax -> Archive` 的 map 中，对参数 `$p:Code` 可用以下只读操作。原包使用默认入口，选取记录使用指定入口。它们只读编译结果，不调用入口。
+
+| 操作 | 返回的树 |
+|---|---|
+| entryOf($p) | 当前入口的限定名 |
+| packageOf($p) | 去掉选取记录后的原始 Code |
+| definitionOf($p) | 完整 Function 节点 |
+| parametersOf($p)、resultOf($p) | Params 和结果类别 |
+| subjectOf($p)、branchesOf($p) | 匹配对象和按原顺序排列的 Cases，逐项为 Case(模式,右侧) |
+
+在同一个翻译中写 `encoding save: Data { ... }`，花括号内沿用下面 representation 的模板。目标系统由翻译端点给出。可写 `internalize $copy = Read.save($f);` 或用上面的 translate 块。两者都在登记表达式前逐项核对编码。只有 internalize 还接受直接的入口名及一次运行。普通 map 的函数体不能把 encoding 当成一般函数调用。旧 representation 也可取程序快照。原有 DML.Syntax 和旧编码格式保留。
 
 ### 将程序本身表示到对象系统
 

@@ -589,4 +589,25 @@ ok wrong structure of the source language
 ok changed letter fold invalidates old witness
 ok constant letter map is still total with its own witness
 ok self call on unchanged input cannot pass as a child call
-591 tests passed
+ok choose an entry in a saved program
+ok read ordered branches
+ok qualified syntax names only
+ok no lookup outside the saved closure
+ok entry rejects system snapshot
+ok encoding outside syntax translation
+ok no duplicate encoding
+ok entry is not the standalone program
+ok reject system in program view
+ok check selected entry against current dependencies
+ok inspect historical entry after symbol
+ok program view definitionOf
+ok program view resultOf
+ok program view parametersOf
+ok program view subjectOf
+ok program view packageOf
+ok derive five witnesses from one package
+ok derive changed letter witness
+ok reject a forged derived witness
+ok reject a recursive call on the parent in witness construction
+ok replay generated witnesses without Study or source
+612 tests passed

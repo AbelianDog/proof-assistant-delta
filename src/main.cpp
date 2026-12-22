@@ -351,6 +351,7 @@ struct Runtime {
     #include "proofs.inc"
     void systemDef(Parser&p){
         string s=p.name(),base,l;
+        require(!sigils||s!="Delta.Syntax","reserved syntax endpoint");
         if(p.take("extends")){
             base=p.name();
             require(systems.count(base),"unknown base "+base);
@@ -501,7 +502,7 @@ struct Runtime {
         auto name=p.metaName();p.expect("=");
         require(!expressions.count(name)&&!snapshots.count(name),"duplicate snapshot "+name);
         auto query=p.expr();p.expect(";");
-        require(query.tag=="system_code"||query.tag=="reify"||query.tag=="program","expected system_code or reify or program");
+        require(query.tag=="system_code"||query.tag=="reify"||query.tag=="program"||query.tag=="entry","expected system_code or reify or program or entry");
         snapshots.emplace(name,make_pair(query,observe(query)));
     }
     void verifySnapshot(Parser& p){
@@ -510,7 +511,8 @@ struct Runtime {
         p.expect(";");
         require(snapshots.count(name),"unknown snapshot "+name);
         auto& entry=snapshots.at(name);
-        require(observe(entry.first)==entry.second,"stale snapshot "+name);
+        auto current=entry.first.tag=="entry"?selectEntry(entry.first,true):observe(entry.first);
+        require(current==entry.second,"stale snapshot "+name);
         cout<<"CURRENT "<<name<<" = "<<entry.first<<"\n";
     }
     Tree inspectSystem(const string& op,const vector<Tree>& a){
@@ -548,6 +550,12 @@ struct Runtime {
         Types links{{"lastDigit","#lastDigit"},{"dropDigit","#dropDigit"},
                     {"systemName","#systemName"},{"rulesOf","#rulesOf"},
                     {"ruleNames","#ruleNames"},{"declarationsOf","#declarationsOf"}};
+        if(def.args[0].tag[0]!='#'){
+            auto group=def.args[0].tag.substr(0,def.args[0].tag.rfind('.'));
+            if(endpoints.count(group)&&endpoints.at(group).args[0].tag=="Delta.Syntax")
+                for(string view:{"entryOf","definitionOf","parametersOf","resultOf","subjectOf","branchesOf","packageOf"})
+                    links.emplace(view,"#syntax."+view);
+        }
         vector<Tree> helpers;
         while(p.take("private")){
             auto name=p.name(),id="#map."+def.args[0].tag+"."+name;
@@ -579,6 +587,7 @@ struct Runtime {
     }
     void function(Parser&p,string prefix=""){
         string n=prefix+p.name();
+        require(!syntaxEncodings.count(n),"duplicate encoding "+n);
         require(!plans.count(n),"duplicate proof map");
         if(!legacy)require(n.find('.',prefix.size())==string::npos,"expected local map name");
         checkFunctionConflict(n,signature.count(n));
@@ -639,6 +648,7 @@ struct Runtime {
         }
         vector<Tree> a;
         for(auto&v:t.args)a.push_back(eval(v,env,trace));
+        if(h.rfind("#syntax.",0)==0)return inspectProgram(h.substr(8),a);
         if(h=="#systemName"||h=="#rulesOf"||h=="#ruleNames"||h=="#declarationsOf")
             return inspectSystem(h.substr(1),a);
         if(h=="#lastDigit"||h=="#dropDigit"){
@@ -725,12 +735,15 @@ struct Runtime {
             else if(sigils&&p.take("translate"))translateBlock(p);
             else if(p.take("translation")){
                 string n=p.name();p.expect(":");string s=p.name();p.expect("->");string d=p.name();
-                require((systems.count(s)||s=="DML.Syntax")&&systems.count(d),"unknown endpoint");
+                require((systems.count(s)||s=="DML.Syntax"||(sigils&&s=="Delta.Syntax"))&&systems.count(d),"unknown endpoint");
                 require(!endpoints.count(n),"duplicate translation");
                 endpoints[n]=Tree("Endpoints",{Tree(s),Tree(d)});
                 p.expect("{");
                 while(!p.take("}")){
-                    if(sigils&&p.take("identity"))route(p,n,s,d,true);
+                    if(sigils&&p.take("encoding")){
+                        require(s=="Delta.Syntax","encoding requires Delta.Syntax");
+                        representationDef(p,n,d);
+                    }else if(sigils&&p.take("identity"))route(p,n,s,d,true);
                     else if(sigils&&p.take("compose"))route(p,n,s,d,false);
                     else if(sigils&&p.take("proofmap"))proofMap(p,n,s,d);
                     else if(sigils&&p.take("fold"))foldMap(p,n,s,d);

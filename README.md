@@ -1,8 +1,10 @@
-# Delta 0.22.0
+# Delta 0.23.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
-**[读教程 PDF](textbook/Delta.pdf)** · [十五个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+**[读教程 PDF](textbook/Delta.pdf)** · [十六个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.23 新增 [Delta.Syntax](textbook/lessons/16.delta)。在同一程序包中选取入口，读取分支，直接在 translation 内声明编码。[三行证明](theories/classical/pa/derived-totality.delta)从实际程序取得五个见证，再调用普通证明模板。
 
 [全定义性证明](theories/classical/pa/TOTALITY.md)在用户定义的 Folds 中证明，每个有限编号和每个合式命题公式经这份翻译都有输出。证明只读取程序，使用两次结构归纳。
 

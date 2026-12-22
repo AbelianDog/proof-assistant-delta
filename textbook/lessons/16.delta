@@ -1,0 +1,27 @@
+language Switch { State ::= On | Off; }
+system S using Switch {}
+translation Flip: S -> S {
+    fold once: State -> State { On => Off; Off => On; }
+    compose twice = Flip.once then Flip.once;
+}
+
+language Records { Data ::= Nil | Cons(Data,Data) | Raw(nat,Data); }
+system Archive using Records {}
+translation Read: Delta.Syntax -> Archive {
+    map name($p:Code)->Ast { entryOf($p) }
+    map cases($p:Code)->Ast { branchesOf($p) }
+    encoding save: Data {
+        empty = Nil;
+        more($x,$xs) = Cons($x,$xs);
+        node($label,$xs) = Raw($label,$xs);
+    }
+}
+
+snapshot $p = program(Flip.twice);
+snapshot $f = entry($p, Flip.once);
+print Read.name($p);
+print Read.name($f);
+print Read.cases($f);
+translate Read { $copy = save($f); }
+verify $copy = Read.save($f);
+verify $f;

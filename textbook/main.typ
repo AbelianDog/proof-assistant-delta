@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.22.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.23.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十四课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.22.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.23.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -307,6 +307,16 @@ internalize 从 Flip.twice 出发找出所需定义，编成一个字，再读�
 `$code` 保存程序，`$run` 还包含这次运行。加一行 `print $run;` 看目标表达式。View 用 Light 写 On，用 Dark 写 Off。没有专门取名的节点用 Raw 存标签，用 Nil 和 Cons 存子项。
 
 练习　把起始状态改为 Off。两个分支的顺序会变成 2、1。试运行 `./delta --brief examples/execution.delta`，看 Audit 怎样用自己的两条规则检查一次翻转。
+
+#chapter[第十六课　在一个程序里选入口]
+twice 调用了 once。我们想看这份程序中的 once 怎样处理 On 和 Off。运行 `./delta textbook/lessons/16.delta`。
+#lesson("16")
+#output("Flip.twice\nFlip.once\nCases(Case(On, Off), Case(Off, On))")
+前三行告诉我们，程序从 twice 开始。选中 once 后，第一支把 On 变成 Off，第二支把 Off 变成 On。这里没有给开关设置初始状态，也没有运行翻转。
+
+`$p` 保存程序，`$f` 在同一份程序里标出 once。`$copy` 是 Archive 里的一个 Data。第一条 verify 检查它能否按原样读回。第二条 verify 检查当前定义是否仍与快照相符。
+
+练习　把第一条 verify 的参数换成 Flip.once。为什么失败？单独引用 once 时，包里没有调用它的 twice，也没有选取入口的记录。改回 `$f` 即可。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

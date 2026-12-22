@@ -11,7 +11,7 @@ Tree program(const string& entry){
         languages.insert(sorts.at(type));
     };
     auto addSystem=[&](const string& s){
-        if(s=="DML.Syntax"||!systemsUsed.insert(s).second)return;
+        if(s=="DML.Syntax"||(sigils&&s=="Delta.Syntax")||!systemsUsed.insert(s).second)return;
         const auto& sys=systems.at(s);
         languages.insert(langOf(s));
         for(size_t i=2;i<sys.args.size();++i){
@@ -85,6 +85,56 @@ Tree program(const string& entry){
     }
     for(auto& key:done)deps.args.push_back(functions.at(key));
     return {"Code",{move(root),move(deps)}};
+}
+
+// A selection retains the original root, even when the selected function
+// also has a smaller standalone dependency closure.
+const Tree& programSnapshot(const string& name)const{
+    auto it=snapshots.find(name);
+    require(it!=snapshots.end()&&(it->second.first.tag=="program"||it->second.first.tag=="entry"),
+            "expected program snapshot "+name);
+    return it->second.second;
+}
+const Tree& entryDefinition(const Tree& package,const string& key){
+    require(package.tag=="Code"&&package.args.size()==2&&package.args[0].tag=="ProgramV1"&&
+            !package.args[0].args.empty()&&package.args[1].tag=="Dependencies","expected ProgramV1");
+    require(!key.empty()&&key[0]!='#'&&key.find('.')!=string::npos,"expected qualified entry");
+    for(auto& item:package.args[1].args){
+        tick();
+        if(item.tag=="Function"&&item.args.size()>=5&&item.args[0]==Tree(key))return item;
+    }
+    throw runtime_error("entry not in program snapshot "+key);
+}
+Tree selectEntry(const Tree& query,bool refresh){
+    require(query.args.size()==2&&query.args[0].args.empty()&&query.args[1].args.empty(),
+            "entry expects a program snapshot and qualified map");
+    auto& name=query.args[0].tag;
+    auto& saved=programSnapshot(name);
+    require(saved.args[0].tag=="ProgramV1","entry requires original program snapshot");
+    auto& key=query.args[1].tag;
+    auto package=refresh?observe(snapshots.at(name).first):saved;
+    entryDefinition(package,key);
+    Tree selected("Code",{Tree("EntryV1",{Tree(key)})});
+    selected.args.push_back(move(package));
+    return selected;
+}
+Tree inspectProgram(const string& op,const vector<Tree>& args){
+    require(args.size()==1&&args[0].tag=="Code"&&args[0].args.size()==2,op+" expects program");
+    auto& root=args[0].args[0];
+    bool selected=root.tag=="EntryV1";
+    require((selected&&root.args.size()==1)||(!selected&&root.tag=="ProgramV1"&&!root.args.empty()),
+            op+" expects program");
+    auto& package=selected?args[0].args[1]:args[0];
+    auto& key=root.args.front();
+    auto& def=entryDefinition(package,key.tag);
+    if(op=="packageOf")return package;
+    if(op=="entryOf")return def.args[0];
+    if(op=="definitionOf")return def;
+    if(op=="parametersOf")return def.args[1];
+    if(op=="resultOf")return def.args[2];
+    if(op=="subjectOf")return def.args[3];
+    require(op=="branchesOf","unknown program view");
+    return Tree("Cases",vector<Tree>(def.args.begin()+4,def.args.end()));
 }
 
 // Prefix stream of ordered trees. Tags use a dictionary in first-use order.
@@ -248,11 +298,21 @@ void structuralPatterns(Parser& p,Representation& r,const string& lang){
     }
 }
 
-void representationDef(Parser& p){
+set<string> syntaxEncodings;
+void representationDef(Parser& p,string group="",string target=""){
     auto name=p.name();
+    if(!group.empty()){
+        require(name.find('.')==string::npos,"expected local encoding name");
+        name=group+"."+name;
+        require(!functions.count(name)&&!plans.count(name)&&!signature.count(name)&&!macros.count(name),
+                "duplicate encoding "+name);
+        syntaxEncodings.insert(name);
+    }
     require(!representations.count(name),"duplicate representation "+name);
     Representation r;
-    p.expect("in");r.system=p.name();auto lang=langOf(r.system);
+    if(group.empty()){p.expect("in");r.system=p.name();}
+    else r.system=target;
+    auto lang=langOf(r.system);
     p.expect(":");r.type=p.name();
     require(sorts.count(r.type)&&sorts.at(r.type)==lang,"foreign representation sort");
     p.expect("{");
@@ -453,16 +513,28 @@ Tree execution(const Tree& call){
     result.args.push_back(move(trace.args.front()));
     return result;
 }
+Tree encodeChecked(const Representation& r,const Tree& code){
+    Packed packed;
+    if(r.structural)packed=packStructure(r,code);
+    else{
+        string bytes;map<string,size_t> tags;
+        writeProgram(code,tags,bytes);
+        packed=packBits(r,bytes,0,bytes.size()*8+1);
+    }
+    if(!r.wrap.tag.empty())packed=fillPattern(r.wrap,&packed);
+    checkEncoding(r,code,packed.term);
+    return move(packed.term);
+}
 void internalize(Parser& p,const string& name,bool verify){
     auto format=p.name();
     require(representations.count(format),"unknown representation "+format);
     const auto& r=representations.at(format);
-    p.expect("(");auto entry=p.name();
+    p.expect("(");auto entry=p.peek()=="$"?p.metaName():p.name();
     bool run=p.peek()=="(";
     Tree query(entry);
     if(run)query.args=p.list([&]{return p.expr();});
     p.expect(")");p.expect(";");
-    auto code=run?execution(query):program(entry);
+    auto code=run?execution(query):(entry[0]=='$'?programSnapshot(entry):program(entry));
     p.checkHeight(code);
     if(verify){
         require(expressions.count(name),"unknown encoded expression "+name);
@@ -473,16 +545,8 @@ void internalize(Parser& p,const string& name,bool verify){
         return;
     }
     require(!expressions.count(name)&&!snapshots.count(name),"duplicate expr "+name);
-    Packed packed;
-    if(r.structural)packed=packStructure(r,code);
-    else{
-        string bytes;map<string,size_t> tags;
-        writeProgram(code,tags,bytes);
-        packed=packBits(r,bytes,0,bytes.size()*8+1);
-    }
-    if(!r.wrap.tag.empty())packed=fillPattern(r.wrap,&packed);
-    checkEncoding(r,code,packed.term);
-    expressions.emplace(name,move(packed.term));
+    auto term=encodeChecked(r,code);
+    expressions.emplace(name,move(term));
     cout<<"INTERNALIZED "<<query;
     if(run&&query.args.empty())cout<<"()";
     cout<<" in "<<r.system<<" ["<<name<<" : "<<r.type<<"]\n";

@@ -262,7 +262,7 @@ Tree quotePlan(const string& key){
 map<pair<string,string>,string> folds;
 void foldMap(Parser& p,const string& group,const string& source,const string& target){
     auto local=p.name(),key=group+"."+local;
-    require(local.find('.')==string::npos&&!functions.count(key)&&!plans.count(key)&&
+    require(!syntaxEncodings.count(key)&&local.find('.')==string::npos&&!functions.count(key)&&!plans.count(key)&&
             !signature.count(key)&&!macros.count(key),"duplicate or invalid fold "+key);
     p.expect(":");auto input=p.name();p.expect("->");auto result=p.name();
     require(systems.count(source),"fold requires a source system");

@@ -1,0 +1,31 @@
+// Ordinary proof templates. No dependency on Study or the source files.
+proof schema Indices($program:Data,$zero:Output,$next:Output) in Folds : forall i, exists u, Eval($program,Letters,i,u) {
+    1. Eval($program,Letters,Start,$zero) by InitialValue;
+    2. exists u, Eval($program,Letters,Start,u) by Introduce from 1 with $t := $zero;
+    3. Eval($program,Letters,i,u) implies Eval($program,Letters,Advance(i),$next) by NextValue;
+    4. (exists u, Eval($program,Letters,i,u)) implies (exists u, Eval($program,Letters,Advance(i),u))
+       by Transport from 3 with $t := $next;
+    5. forall i, exists u, Eval($program,Letters,i,u) by IndexInduction from 2,4;
+}
+
+proof schema FormulasTotal($program:Data,$falseImage:Output,$atom:Output,$image:Output) in Folds : forall a, exists u, Eval($program,Formulas,a,u) {
+    1. premise forall i, exists u, Eval($program,Letters,i,u);
+    // False.
+    2. Eval($program,Formulas,Bottom,$falseImage) by FalseValue;
+    3. exists u, Eval($program,Formulas,Bottom,u) by Introduce from 2 with $t := $falseImage;
+
+    // Atom(i). Use the result for the letter subroutine in this very program.
+    4. Eval($program,Letters,i,u) implies Eval($program,Formulas,Letter(i),$atom) by LetterValue;
+    5. (exists u, Eval($program,Letters,i,u)) implies (exists u, Eval($program,Formulas,Letter(i),u))
+       by Transport from 4 with $t := $atom;
+    6. forall i, exists u, Eval($program,Formulas,Letter(i),u) by UnderAll from 1,5;
+
+    // a -> b. Use u for the result on a and v for the result on b.
+    7. Eval($program,Formulas,a,u) implies (Eval($program,Formulas,b,v) implies
+           Eval($program,Formulas,Arrow(a,b),$image)) by ArrowValue;
+    8. (exists u, Eval($program,Formulas,a,u)) implies
+       ((exists v, Eval($program,Formulas,b,v)) implies
+        (exists u, Eval($program,Formulas,Arrow(a,b),u)))
+       by Combine from 7 with $t := $image;
+    9. forall a, exists u, Eval($program,Formulas,a,u) by FormulaInduction from 3,6,8 with $y := b;
+}

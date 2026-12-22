@@ -10,6 +10,10 @@ internalize $program = Binary(Code.formula);
 
 translate 需要一个具体的命题公式 $first。internalize 不需要输入公式。它读取正在使用的 Code.formula，连同字母分支调用的 Code.letter、两个系统及其依赖，生成一个表示这份程序的 PA 闭项。更改输入公式会影响译文。更改没有在这次输入上执行的程序分支，也会影响程序编码。
 
+## 0.23 保存入口
+
+[第十六课](textbook/lessons/16.delta)演示同一程序包中选择入口。原包的树和字节保持 V1。只在显式选择时新增 `Code(EntryV1(入口名), 原包)`，它与单独抽取该入口得到的 ProgramV1 结构不同。EntryV1 的第二层原包仍保留默认入口。没有通用 node 模板的表示需自行覆盖新结构。对原包使用 [Study.book](theories/classical/pa/study.delta) 与旧 Inspect 得到逐项相同的项，回归中直接比较。
+
 ## 运行
 
 从仓库根目录运行。[第十四课](textbook/lessons/14.delta)使用普通二进制字，第二条命令在 [PA](theories/classical/pa/program.delta) 中使用算术项。加上 --brief 可以避免在终端输出整个算术项。

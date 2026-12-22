@@ -1,0 +1,80 @@
+// Shared structural encoding and witness construction for the CPL example.
+// The proposed Output is always checked independently by Folds.equation.
+translation Study: Delta.Syntax -> Folds {
+    encoding book: Data {
+        empty = Nil;
+        more($x,$xs) = Cons($x,$xs);
+        node($name,$xs) = Raw($name,$xs);
+        case "Code" = Book;
+        case "ProgramV1" = Entry;
+        case "Dependencies"(*) = Definitions;
+        case "Translation" = Group;
+        case "Endpoints" = Ends;
+        case "CPL" = FromSystem;
+        case "PA" = ToSystem;
+        case "System"(*) = Theory;
+        case "Language" = Grammar;
+        case "Sort" = SortOf;
+        case "Ctor" = Constant;
+        case "Ctor" = Unary;
+        case "Ctor" = Binary;
+        case "Next" = IxSucc;
+        case "Atom" = AtomName;
+        case "Imp" = ArrowName;
+        case "Function" = TwoCases;
+        case "Function" = ThreeCases;
+        case "Params" = Param;
+        case "$value" = Typed;
+        case "$value" = Input;
+        case "Case" = Arm;
+        case "Code.letter" = Letters;
+        case "Code.letter" = OnIndex;
+        case "Code.formula" = Formulas;
+        case "Code.formula" = OnFormula;
+        case "Index" = Indices;
+        case "Prop" = Propositions;
+        case "Term" = Terms;
+        case "Z" = ZTag;
+        case "Next" = NextTag;
+        case "F" = FalseTag;
+        case "Atom" = AtomTag;
+        case "Imp" = ArrowTag;
+        case "$j" = Prev;
+        case "$i" = IndexArg;
+        case "$a" = Lhs;
+        case "$b" = Rhs;
+        case "Zero" = ZeroTag;
+        case "S" = SuccTag;
+        case "Add" = AddTag;
+        case "Mul" = MulTag;
+    }
+
+    map witness($p:Code,$row:Branch)->Output {
+        private select($cases:Ast,$r:Branch)->Ast {
+            match Pick($r,$cases) {
+                Pick(Initial,Cases(Case(Z,$e),_)) => Body($e,None,None),
+                Pick(Later,Cases(_,Case(Next($j),$e))) => Body($e,$j,None),
+                Pick(FalseCase,Cases(Case(F,$e),_,_)) => Body($e,None,None),
+                Pick(Variable,Cases(_,Case(Atom($i),$e),_)) => Body($e,$i,None),
+                Pick(Conditional,Cases(_,_,Case(Imp($a,$b),$e))) => Body($e,$a,$b)
+            }
+        }
+        private child($arg:Ast,$left:Ast,$right:Ast)->Output {
+            match Found(eq($arg,$left),eq($arg,$right)) {
+                Found(true,false) => u,
+                Found(false,true) => v
+            }
+        }
+        private image($body:Ast)->Output {
+            match $body {
+                Body(Zero,_,_) => O,
+                Body(S($a),$l,$r) => Up(image(Body($a,$l,$r))),
+                Body(Add($a,$b),$l,$r) => Plus(image(Body($a,$l,$r)),image(Body($b,$l,$r))),
+                Body(Mul($a,$b),$l,$r) => Times(image(Body($a,$l,$r)),image(Body($b,$l,$r))),
+                Body(Code.letter($i),$l,$r) => child($i,$l,$r),
+                Body(Code.formula($a),$l,$r) => child($a,$l,$r)
+            }
+        }
+        image(select(branchesOf($p),$row))
+    }
+}

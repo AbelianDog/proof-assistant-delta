@@ -8,6 +8,18 @@
 
 最后应看到 `PASS Folds.LetterTotal` 和 `PASS Folds.FormulaTotal`。建议先读[证明的最后九行推理](totality.delta)，再读[研究理论的定义](../../fold-logic.delta)。
 
+## 0.23 由程序生成见证
+
+```sh
+./delta --brief --fuel=2000000 theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/encoding.delta theories/fold-logic.delta theories/classical/pa/study.delta theories/classical/pa/fold-proofs.delta theories/classical/pa/derived-totality.delta
+```
+
+先读[三行证明](derived-totality.delta)。两个定理现在都指向 Code.formula 的包，LetterTotal 取其中 Letters 入口。上面原版的 LetterTotal 单独打包，两个版本的 FormulaTotal 使用同一程序。请分开运行两组文件。
+
+[Study.witness](study.delta)从编译结果中取出分支，把对应子调用替换成 u、v，按目标构造子生成见证。例如把 Next 改成直接使用子结果，生成的见证会从 Up(Up(u)) 变成 u。[模板](fold-proofs.delta)仍需用 NextValue 核对实际程序。模板中五步和九步推理都可查看。三行指使用模板后的证明行数，未计程序声明、模板和见证生成代码。
+
+这些模板只适用于 Folds 的两个类别与五种分支。尚未证明任意结构递归程序都全定义。独立重验测试导出程序和五个见证，将打印的 @u、@v 还原为脚本中的 u、v，再只加载 Folds、模板、数据与最后两个证明。
+
 ## 定理里的量词
 
 [实际翻译](encoding.delta)从 CPL 的编号和公式生成 PA 的项。我们在第三个系统 Folds 中谈论这件事。以下两行只取程序定义。

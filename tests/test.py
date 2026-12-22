@@ -1218,4 +1218,40 @@ loop=cpl_pa.split('    fold formula:')[0]+'''
 total_test('self call on unchanged input cannot pass as a child call',loop+fold_logic+total,
     'condition rejected #Folds.equation')
 mode=[]
+# Delta.Syntax: selecting a dependency keeps the outer program intact.
+lesson16=source('textbook/lessons/16.delta')
+run('choose an entry in a saved program',lesson16,0,'CURRENT $f = entry($p, Flip.once)')
+run('read ordered branches',lesson16,0,'Cases(Case(On, Off), Case(Off, On))')
+run('qualified syntax names only',lesson16.replace('entry($p, Flip.once)','entry($p, once)'),1,'expected qualified entry')
+run('no lookup outside the saved closure',lesson16.replace('program(Flip.twice)','program(Flip.once)').replace(
+    'entry($p, Flip.once)','entry($p, Flip.twice)'),1,'entry not in program snapshot')
+run('entry rejects system snapshot',lesson16.replace('program(Flip.twice)','system_code(S)'),1,'expected program snapshot')
+run('encoding outside syntax translation',lesson16.replace('Delta.Syntax','S'),1,'encoding requires Delta.Syntax')
+run('no duplicate encoding',lesson16.replace('encoding save','encoding name'),1,'duplicate encoding')
+run('entry is not the standalone program',lesson16+'verify $copy = Read.save(Flip.once);',1,'structural label')
+run('reject system in program view',lesson16+'print Read.name(system_code(S));',1,'expects program')
+run('check selected entry against current dependencies',lesson16.replace('State ::= On | Off;',
+    'State ::= On | Off; Name ::= ident::SmallLetter;').replace('verify $f;', 'symbol x:Name; verify $f;'),1,'stale snapshot')
+run('inspect historical entry after symbol',lesson16.replace('State ::= On | Off;',
+    'State ::= On | Off; Name ::= ident::SmallLetter;').replace('verify $f;', 'symbol x:Name; print Read.name($f);'),0,'VERIFIED $copy')
+for view,out in [('definitionOf','Function(Flip.once'),('resultOf','State'),('parametersOf','Params($value(State))'),
+                 ('subjectOf','$value'),('packageOf','Code(ProgramV1(Flip.twice')]:
+    run('program view '+view,lesson16.replace('branchesOf',view),0,out)
+
+mode=['--brief']
+library=fold_logic+arithmetic('study','fold-proofs')
+study=arithmetic('derived-totality')
+new=cpl_pa+library+study
+total_test('derive five witnesses from one package',new)
+total_test('derive changed letter witness',new.replace('Next($j) => S(S($j))','Next($j) => $j'))
+total_test('reject a forged derived witness',new.replace('$atom,$image) from','$atom,$zero) from'),'condition rejected #Folds.equation')
+total_test('reject a recursive call on the parent in witness construction',loop+library+study,'no matching case in #map.Study.witness.child')
+names=['program','zero','next','falseImage','atom','image']
+values=internalization.output(exe,new+''.join('print $'+n+';' for n in names),2000000)[-len(names):]
+assert values[0]==formula_book, 'nested encoding changed the original structural representation'
+# print shows internal object identifiers. Restore the two Folds variable names for source.
+values[1:]=[v.replace('@u','u').replace('@v','v') for v in values[1:]]
+objects=''.join(f'expr ${n} : {"Data" if n=="program" else "Output"} = {v};' for n,v in zip(names,values))
+total_test('replay generated witnesses without Study or source',fold_logic+arithmetic('fold-proofs')+objects+study[study.index('proof LetterTotal'):])
+mode=[]
 print(count,'tests passed')

@@ -1,6 +1,10 @@
 # Delta 开发状态与待决问题
 
-基线为 0.22.0。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+基线为 0.23.0。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+
+## 0.23 已交付
+
+[第十六课](textbook/lessons/16.delta)覆盖程序引用、入口选择、编译后分支读取和 translation 内的编码。[Folds 实例](theories/classical/pa/derived-totality.delta)用 map 构造见证，用证明模板复核。对应 A、B 的首版和 C 的专用实验。后续要检验另一套文法、在理论内证明通用定理，并衡量 PA 中的核验成本。
 
 ## 0.22 已交付
 
@@ -32,7 +36,7 @@ proofmap 的显式分支可读取源规则参数并通过一元映射转换。�
 
 ## 当前主线：形式系统之间的翻译
 
-[Delta.Syntax 实施设计](DELTA_SYNTAX.md)提出五阶段验收方案。先固定可引用的程序句法，复用现有 Folds 检验写法，再用两套不同文法检验通用定理，最后在 PA 内核验算术化的命题。各阶段均为提案。
+[Delta.Syntax 实施设计](DELTA_SYNTAX.md)提出五阶段验收方案。先固定可引用的程序句法，复用现有 Folds 检验写法，再用两套不同文法检验通用定理，最后在 PA 内核验算术化的命题。进度见 0.23 已交付。
 
 先用两个已有项目检验设计。语言工程可以按研究中发现的具体需要推进，无须先完成模块系统。
 
@@ -109,7 +113,7 @@ proofmap 的显式分支可读取源规则参数并通过一元映射转换。�
 
 ## 0.6 已交付
 
-默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的十五个独立文件和 examples/conditions.delta 使用新语法。theories/ipc.delta 与 examples/ipc.delta 提供首个迁移的理论和分行证明。
+默认模式直接推导对象表达式，支持可选 derive、axiom、带侧条件的 rule、expr、分行 proof、proof schema 和限定名引用。私有辅助计算可以返回表达式。旧语法需显式选择 --legacy。textbook/lessons 的十六个独立文件和 examples/conditions.delta 使用新语法。theories/ipc.delta 与 examples/ipc.delta 提供首个迁移的理论和分行证明。
 
 一阶签名复用和理论迁移已在 0.14 验证。后续可研究 Fitch 假设块及证明依赖管理。Translation 已展示证明到数词和公式的两种输出，调用接口仍属实验。未实现多源系统、动态系统构造、封闭依赖重放或一般正确性证书。
 
@@ -164,4 +168,4 @@ proofmap 的显式分支可读取源规则参数并通过一元映射转换。�
 - 按用户声明的优先级打印表达式，验收时重新解析并比较原树，覆盖同级左右结合、连续量词和同名遮蔽。
 - 改善模板实参诊断，研究延迟到实例化时再卫生展开的方案。明确结构相等与 α 等价的各自用途。
 - 将大 Runtime 拆成可测试模块，先保留命令行行为、诊断、退出码和全部兼容性测试。避免把大型重构与改变推导规则混为一次提交。
-- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 591 项，含 textbook 十五课及错误练习。Visual Studio 构建仍待验证。
+- Windows PowerShell 已用 MSYS2 UCRT64 g++ 和 python -B -X utf8 跑通 612 项，含 textbook 十六课及错误练习。Visual Studio 构建仍待验证。

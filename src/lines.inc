@@ -252,6 +252,11 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
         require(proof.params.args.empty(),"instantiate schema first");
         return proof.goal;
     }
+    if(sigils&&t.tag=="entry")return selectEntry(t,false);
+    if(sigils&&syntaxEncodings.count(t.tag)){
+        require(t.args.size()==1&&t.args[0].args.empty(),"encoding expects one program snapshot");
+        return encodeChecked(representations.at(t.tag),programSnapshot(t.args[0].tag));
+    }
     if(sigils&&t.tag=="execution"){
         require(t.args.size()==1,"execution expects a map call");
         return execution(t.args[0]);
@@ -317,6 +322,14 @@ void translateBlock(Parser& p){
         auto name=p.metaName();p.expect("=");
         require(!expressions.count(name)&&!snapshots.count(name),"duplicate expr "+name);
         auto mapName=p.name(),key=group+"."+mapName;
+        if(syntaxEncodings.count(key)){
+            p.expect("(");auto input=p.metaName();p.expect(")");p.expect(";");
+            auto& r=representations.at(key);
+            auto result=encodeChecked(r,programSnapshot(input));
+            expressions.emplace(name,move(result));
+            cout<<"  "<<mapName<<"  "<<input<<" → "<<name<<" : "<<r.type<<"\n";
+            continue;
+        }
         require(mapName.find('.')==string::npos&&functions.count(key),"unknown map "+key);
         auto& def=functions.at(key).args;
         auto& type=def[2].tag;
