@@ -1,0 +1,32 @@
+// Only Direct.color is needed at the call site.
+language Inputs { Item ::= Ticket(nat); }
+language Numbers { Predicate ::= P(nat); }
+language Colors { Color ::= Red | Blue; }
+system Start using Inputs {}
+system Middle using Numbers {}
+system End using Colors {}
+
+translation Number: Start -> Middle {
+    fold label: Item -> Predicate { Ticket($i) => P($i); }
+}
+translation Paint: Middle -> End {
+    map color($p:Predicate)->Color {
+        private even($i:nat)->Bool {
+            match lastDigit($i) {
+                0 => true, 2 => true, 4 => true, 6 => true, 8 => true,
+                _ => false
+            }
+        }
+        private choose($i:nat)->Color {
+            match even($i) { true => Red, false => Blue }
+        }
+        match $p { P($i) => choose($i) }
+    }
+}
+translation Direct: Start -> End {
+    compose color = Number.label then Paint.color;
+}
+
+expr $ticket : Item = Ticket(1729);
+translate Direct { $result = color($ticket); }
+print $result;

@@ -1,8 +1,10 @@
-# Delta 0.18.0
+# Delta 0.19.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [十二个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.19 支持在 map 内定义私有辅助计算。[按编号奇偶分类](examples/parity.delta)展示了如何一次调用带分支的复合翻译。
 
 0.18 支持恒等翻译与复合。先试[翻转两次](textbook/lessons/12.delta)，再看[三个系统间的证明复合](examples/compose.delta)和 [Glivenko 往返实验](theories/glivenko/roundtrip.delta)。
 

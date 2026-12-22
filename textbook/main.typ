@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.18.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.19.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十一课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.18.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.19.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -271,6 +271,8 @@ once 负责翻转。keep 是恒等映射，输入什么就返回什么。twice �
 
 == 在不同系统之间复合
 运行 `./delta examples/compose.delta`。Count 把 A 译成 One，Paint 再把 One 译成 Red。Direct.color 把两步合在一起。Direct.send 则把两份证明翻译接起来。中间系统的证明也要通过检查，最后才能在 End 中引用结果。
+
+运行 `./delta examples/parity.delta`。试把 Ticket(1729) 改成 Ticket(1728)，输出从 Blue 变为 Red。第二段的 `lastDigit($i)` 取出末位，私有计算 even 判断它是否为偶数。调用者仍只写 `color($ticket)`。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

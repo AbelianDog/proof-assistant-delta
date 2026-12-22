@@ -441,6 +441,18 @@ ok plan includes witness binding
 ok translated projection returns supplied proof
 ok binding cannot override goal
 ok Glivenko replay with reduced budget
+ok private branching in second map
+ok decimal branch 0
+ok decimal branch 8
+ok decimal branch 12345678901234567890123456789012
+ok private helper included transitively
+ok private helper cannot be called externally
+ok digit needs numeral
+ok private return checked
+ok duplicate private name
+ok missing branch still fails through composition
+ok recursive decimal traversal reaches zero
+ok divergent branch remains incomplete
 ok composed expression and proof agree with sequential path
 ok composition retains unused constructor image
 ok right identity on expression and proof
@@ -460,4 +472,4 @@ ok round trip is not identity
 ok lesson twelve double flip
 ok lesson twelve other state
 ok lesson twelve identity
-462 tests passed
+474 tests passed

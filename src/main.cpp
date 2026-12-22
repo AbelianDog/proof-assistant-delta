@@ -494,6 +494,42 @@ struct Runtime {
         proof.args[0]=dest;
         for(auto& premise:proof.args[3].args)retag(premise,dest);
     }
+    void linkMapExpr(Tree& t,const Types& links){
+        Frame guard(depth);
+        if(links.count(t.tag)&&(!t.args.empty()||category(t.tag).empty()))t.tag=links.at(t.tag);
+        for(auto& child:t.args)linkMapExpr(child,links);
+    }
+    void mapBody(Parser& p,Tree& def){
+        Types links{{"lastDigit","#lastDigit"},{"dropDigit","#dropDigit"}};
+        vector<Tree> helpers;
+        while(p.take("private")){
+            auto name=p.name(),id="#map."+def.args[0].tag+"."+name;
+            require(islower((unsigned char)name[0])&&name.find('.')==string::npos&&
+                    name!="true"&&name!="false"&&name!="eq"&&name!="lastRule"&&name!="reify"&&name!="system_code"&&
+                    name!="endpoints"&&name!="split"&&name!="to_ast"&&name!="isBinder"&&
+                    name!="check"&&name!="infer"&&name!="lift"&&category(name).empty()&&
+                    links.emplace(name,id).second,"invalid or duplicate private map helper "+name);
+            auto pars=p.params();
+            p.expect("->");auto type=p.name();
+            auto valid=[&](const string& ty){return ty=="Bool"||ty=="nat"||sorts.count(ty);};
+            require(valid(type),"invalid map helper result");
+            for(auto& v:pars.args)require(valid(v.args[0].tag),"invalid map helper parameter");
+            helpers.emplace_back("Function",vector<Tree>{Tree(id),pars,Tree(type)});
+            p.expect("{");functionBody(p,helpers.back());
+        }
+        functionBody(p,def);
+        // Link calls in executable positions only. Patterns are object syntax.
+        auto link=[&](Tree& f){
+            linkMapExpr(f.args[3],links);
+            for(size_t i=4;i<f.args.size();++i)linkMapExpr(f.args[i].args[1],links);
+        };
+        link(def);
+        for(auto& f:helpers){
+            link(f);
+            auto id=f.args[0].tag;
+            functions.emplace(id,move(f));
+        }
+    }
     void function(Parser&p,string prefix=""){
         string n=prefix+p.name();
         require(!plans.count(n),"duplicate proof map");
@@ -504,7 +540,7 @@ struct Runtime {
         require(!pars.args.empty()||category(n).empty(),"ambiguous nullary function "+n);
         p.expect("->");string ty=p.name();p.expect("{");
         Tree def("Function",{Tree(n),pars,Tree(ty)});
-        functionBody(p,def);
+        if(sigils)mapBody(p,def);else functionBody(p,def);
         functions[n]=def;
     }
     void patternNames(Tree& t,const string& lang){
@@ -556,6 +592,12 @@ struct Runtime {
         }
         vector<Tree> a;
         for(auto&v:t.args)a.push_back(eval(v,env));
+        if(h=="#lastDigit"||h=="#dropDigit"){
+            require(a.size()==1&&numeral(a[0]),h.substr(1)+" expects one nat");
+            const auto& digits=a[0].tag;
+            if(h=="#lastDigit")return Tree(digits.substr(digits.size()-1));
+            return Tree(digits.size()==1?"0":digits.substr(0,digits.size()-1));
+        }
         if(!legacy&&h=="lastRule"){
             require(a.size()==1&&a[0].tag=="Step"&&a[0].args.size()==4,"expected proof record");
             return a[0].args[1];
