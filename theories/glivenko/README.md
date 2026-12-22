@@ -56,6 +56,14 @@ G(A → B) 是 ¬¬(A → B)，与 G(A) → G(B) 的句法不同。IPC.NNMP 解�
 
 自动版本逐步重建展开后的源推导，比手写的直接证明耗费更多预算。默认预算下可能得到 Incomplete。去掉最后一个文件即可运行较短的手写对照。
 
+## 往返翻译
+
+```sh
+./delta --brief --fuel=2000000 theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta theories/glivenko/roundtrip.delta
+```
+
+[roundtrip.delta](roundtrip.delta) 的 Include 沿 IPC 到 CPL 的包含关系逐步重建证明。RoundTrip.send 先用 Glivenko.lift，再用 Include.embed。取 A 为双重否定消去公理的一个实例，CPL.Returned 证明的是 ¬¬A。RecoverElimination 的第 2、3 行再用经典消去和 MP 恢复 A。若在第 1 行直接声称得到 A，检查器会拒绝。这一区别在两个系统共用同一语言时依然存在。
+
 ## 一般结论与核验范围
 
 对本项目的无前提演算，有 CPL ⊢ A 当且仅当 IPC ⊢ ¬¬A。正向按有限推导归纳。IPC 自身公理用 Intro，新增的消去公理用 NNElimination，唯一推理规则 MP 用 NNMP。反向利用 IPC 的每条规则均为 CPL 的规则，再在 CPL 中消去两次否定。

@@ -1,0 +1,18 @@
+language Switch { State ::= On | Off; }
+system S using Switch {}
+
+translation Flip: S -> S {
+    fold once: State -> State {
+        On => Off;
+        Off => On;
+    }
+    identity keep: State;
+    compose twice = Flip.once then Flip.once;
+}
+
+expr $start : State = On;
+translate Flip {
+    $one = once($start);
+    $two = twice($start);
+    $same = keep($start);
+}

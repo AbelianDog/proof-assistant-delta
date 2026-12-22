@@ -924,4 +924,47 @@ translate Test { proof Copy = move(S.Source); }
 run('translated projection returns supplied proof',projection,0,'PASS S.Copy')
 mutation('binding cannot override goal',projection,'$x := $a','$x := $b','translated conclusion mismatch')
 run('Glivenko replay with reduced budget',auto,0,'PASS IPC.CheckImage',fuel=2000000,timeout=60)
+compose=source('examples/compose.delta')
+run('composed expression and proof agree with sequential path',compose,0,'PASS End.Compare = Red')
+run('composition retains unused constructor image',compose+"""
+expr $other : Letter = B;
+expr $blue : Color = translate Direct.same($other);
+print $blue;
+""",0,'Blue')
+run('right identity on expression and proof',compose+"""
+translation Remain: End -> End {
+    identity color: Color;
+    identity keep: Proof;
+}
+translation Right: Start -> End {
+    compose color = Direct.color then Remain.color;
+    compose send = Direct.send then Remain.keep;
+}
+translate Right {
+    $right = color(Start.Input);
+    proof RightImage = send(Start.Input);
+}
+proof CheckRight in End : $direct {
+    1. $right by proof End.RightImage;
+}
+""",0,'PASS End.CheckRight = Red')
+run('reify nested proof composition',compose+'print reify(Direct.keep);',0,'ComposeProof(Direct.send, Start, End, Count.send, Paint.send)')
+run('expression composition includes earlier functions',compose+'print reify(Direct.same);',0,'Function(Paint.color,')
+mutation('identity must stay in one system',compose,'Stay: Start -> Start','Stay: Start -> End','identity requires')
+mutation('identity rejects foreign sort',compose,'identity letter: Letter','identity letter: Color','foreign identity sort')
+mutation('cannot compose backward',compose,'Count.number then Paint.color','Paint.color then Count.number','composition endpoint mismatch')
+mutation('cannot mix map and proofmap',compose,'Count.number then Paint.color','Count.number then Paint.send','cannot mix')
+mutation('no recursive composition',compose,'Count.number then Paint.color','Direct.color then Paint.color','expected earlier qualified map')
+run('reject different systems sharing one language',compose.replace('translation Paint: Middle','system Another using Numbers {}\ntranslation Paint: Another').replace('proofmap send via color { Unit => End.Output; }',''),1,'composition endpoint mismatch')
+mutation('composition checks intermediate sort',compose,'fold color: Number -> Color { One => Red; Two => Blue; }','map color($n:nat)->Color { Red }','composition sort mismatch')
+mutation('composition checks arity',compose.replace('proofmap send via color { Unit => End.Output; }',''),'fold color: Number -> Color { One => Red; Two => Blue; }','map color($n:Number,$m:Number)->Color { Red }','requires unary')
+directOnly=compose.split('// The intermediate')[0]+'translate Direct { proof Alone = send(Start.Input); }'
+mutation('cannot discard invalid intermediate evidence',directOnly.replace('system Middle using Numbers { derive Number;', 'system Middle using Numbers { derive Number; axiom Bad: Two;').replace('Unit => End.Output;', 'Unit => End.Output; Bad => End.Output;'),'Single in Middle : One { 1. One by Unit;', 'Single in Middle : Two { 1. Two by Bad;', 'translated conclusion mismatch First')
+roundtrip=glivenko+source('theories/glivenko/roundtrip.delta')
+run('Glivenko then inclusion requires classical recovery',roundtrip,0,'PASS CPL.RecoverElimination',fuel=2000000)
+run('round trip is not identity',roundtrip.replace('1. $returned by proof CPL.Returned','1. DNE($p) by proof CPL.Returned'),1,'line goal mismatch',fuel=2000000)
+switch=source('textbook/lessons/12.delta')
+run('lesson twelve double flip',switch,0,'twice  On ↦ On')
+run('lesson twelve other state',switch.replace('State = On','State = Off'),0,'twice  Off ↦ Off')
+run('lesson twelve identity',switch,0,'keep  On ↦ On')
 print(count,'tests passed')

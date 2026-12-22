@@ -4,15 +4,62 @@ struct Plan {
     map<string,string> cases;
     set<string> shared;
     map<string,Env> inputs;
+    vector<string> stages;
 };
 map<string,Plan> plans;
+
+// Only earlier, explicitly selected maps can be composed. Check the
+// intermediate system even if two systems have identical languages.
+void route(Parser& p,const string& group,const string& s,const string& d,bool identity){
+    auto local=p.name(),key=group+"."+local;
+    require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&
+            !plans.count(key)&&!signature.count(key)&&!macros.count(key),"invalid route name "+key);
+    string input,output;
+    Tree body("$value");
+    if(identity){
+        require(s==d,"identity requires the same system");
+        p.expect(":");input=output=p.name();p.expect(";");
+        if(input=="Proof"){
+            plans.emplace(key,Plan{s,d,"",{},{},{},{}});
+            return;
+        }
+        require(inLanguage(input,langOf(s)),"foreign identity sort "+input);
+    }else{
+        p.expect("=");auto first=p.name();p.expect("then");auto second=p.name();p.expect(";");
+        auto ends=[&](const string& name)->const vector<Tree>&{
+            auto dot=name.rfind('.');
+            auto owner=name.substr(0,dot);
+            require(dot!=string::npos&&endpoints.count(owner)&&(functions.count(name)||plans.count(name)),
+                    "expected earlier qualified map "+name);
+            return endpoints.at(owner).args;
+        };
+        auto& a=ends(first);auto& b=ends(second);
+        require(a[0].tag==s&&a[1]==b[0]&&b[1].tag==d,"composition endpoint mismatch "+key);
+        require(plans.count(first)==plans.count(second),"cannot mix proof and expression maps");
+        if(plans.count(first)){
+            plans.emplace(key,Plan{s,d,"",{},{},{},{first,second}});
+            return;
+        }
+        auto& f=functions.at(first).args;auto& g=functions.at(second).args;
+        require(f[1].args.size()==1&&g[1].args.size()==1,"composition requires unary maps");
+        input=f[1].args[0].args[0].tag;output=g[2].tag;
+        auto& mid=f[2].tag;auto& wanted=g[1].args[0].args[0].tag;
+        require(inLanguage(input,langOf(s))&&inLanguage(mid,langOf(a[1].tag))&&
+                inLanguage(wanted,langOf(a[1].tag))&&accepts(mid,wanted)&&inLanguage(output,langOf(d)),
+                "composition sort mismatch "+key);
+        body=Tree(second,{Tree(first,{body})});
+    }
+    Tree params("Params",{Tree("$value",{Tree(input)})});
+    functions.emplace(key,Tree("Function",{Tree(key),move(params),Tree(output),Tree("$value"),
+                                           Tree("Case",{Tree("_"),move(body)})}));
+}
 
 void proofMap(Parser& p,const string& group,const string& s,const string& d){
     auto local=p.name(),key=group+"."+local;
     require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&!plans.count(key),
             "invalid or duplicate proof map "+key);
     p.expect("via");
-    Plan plan{s,d,group+"."+p.name(),{},{},{}};
+    Plan plan{s,d,group+"."+p.name(),{},{},{},{}};
     require(functions.count(plan.formula)&&functions.at(plan.formula).args[1].args.size()==1,
             "expected earlier unary formula map");
     string common;
@@ -107,6 +154,23 @@ Image imageOf(const Plan& plan,const Tree& source){
     // tree once at registration instead of traversing all descendants here.
     return {move(goal),move(record)};
 }
+// No intermediate proof name is registered. Each stage must independently
+// produce a checked proof of its own formula image.
+Image runPlan(const string& key,const Tree& source){
+    Frame frame(depth);tick();
+    auto& plan=plans.at(key);
+    if(!plan.stages.empty()){
+        auto mid=runPlan(plan.stages[0],source);
+        return runPlan(plan.stages[1],mid.record);
+    }
+    if(plan.formula.empty()){
+        chargeProof(source);
+        return {check(plan.target,source),source};
+    }
+    auto image=imageOf(plan,source);
+    require(check(plan.target,image.record)==image.goal,"translated proof mismatch "+key);
+    return image;
+}
 void translatedProof(Parser& p,const string& group){
     auto name=p.name();p.expect("=");auto key=group+"."+p.name();
     require(plans.count(key),"unknown proof map "+key);
@@ -116,8 +180,7 @@ void translatedProof(Parser& p,const string& group){
             scripts.at(input).params.args.empty(),"expected concrete source proof "+input);
     auto dest=plan.target+"."+name;
     require(name.find('.')==string::npos&&!scripts.count(dest),"duplicate or invalid proof "+dest);
-    auto image=imageOf(plan,scripts.at(input).record);
-    require(check(plan.target,image.record)==image.goal,"translated proof mismatch "+key);
+    auto image=runPlan(key,scripts.at(input).record);
     Script result;
     result.system=plan.target;result.goal=move(image.goal);result.record=move(image.record);
     scripts.emplace(dest,move(result));
@@ -126,7 +189,34 @@ void translatedProof(Parser& p,const string& group){
 
 // Record the resolved cases and the transitive template bodies, not source locations.
 Tree quotePlan(const string& key){
+    Frame frame(depth);tick();
     auto& plan=plans.at(key);
+    if(plan.formula.empty()){
+        Tree route(plan.stages.empty()?"IdentityProof":"ComposeProof",{Tree(key),Tree(plan.source),Tree(plan.target)});
+        Tree links("Dependencies");
+        set<string> pending,done;
+        for(auto& stage:plan.stages){
+            route.args.emplace_back(stage);
+            pending.insert(stage);
+        }
+        // Preserve order in the route, but quote each referenced plan only once.
+        while(!pending.empty()){
+            tick();
+            auto name=*pending.begin();pending.erase(pending.begin());
+            if(!done.insert(name).second)continue;
+            auto& nested=plans.at(name);
+            if(nested.stages.empty())links.args.push_back(quotePlan(name));
+            else{
+                Tree entry("ComposeProof",{Tree(name),Tree(nested.source),Tree(nested.target)});
+                for(auto& stage:nested.stages){
+                    entry.args.emplace_back(stage);
+                    pending.insert(stage);
+                }
+                links.args.push_back(move(entry));
+            }
+        }
+        return {"Code",{move(route),move(links)}};
+    }
     Tree code("ProofMap",{Tree(key),systems.at(plan.source),systems.at(plan.target),Tree(plan.formula)});
     set<string> pending,done;
     for(auto& c:plan.cases){

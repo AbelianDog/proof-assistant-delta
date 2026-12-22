@@ -1,0 +1,31 @@
+// Run after example.delta. Every IPC rule is also available in CPL.
+proof schema Keep($p:Prop) in CPL : $p {
+    1. premise $p;
+}
+proof schema Apply($p:Prop,$q:Prop) in CPL : $q {
+    1. premise $p → $q;
+    2. premise $p;
+    3. $q by MP from 1,2;
+}
+translation Include: IPC -> CPL {
+    map formula($p:Prop)->Prop { $p }
+    proofmap embed via formula {
+        shared axioms => CPL.Keep;
+        MP => CPL.Apply;
+    }
+}
+translation RoundTrip: CPL -> CPL {
+    compose formula = Glivenko.formula then Include.formula;
+    compose send = Glivenko.lift then Include.embed;
+}
+
+// A round trip gives NN(A), not A. Elimination is a separate classical step.
+translate RoundTrip {
+    $returned = formula(CPL.Elimination);
+    proof Returned = send(CPL.Elimination);
+}
+proof RecoverElimination in CPL : DNE($p) {
+    1. $returned by proof CPL.Returned;
+    2. $returned → DNE($p) by Eliminate;
+    3. DNE($p) by MP from 2,1;
+}

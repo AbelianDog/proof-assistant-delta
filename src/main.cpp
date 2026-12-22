@@ -628,7 +628,9 @@ struct Runtime {
                 endpoints[n]=Tree("Endpoints",{Tree(s),Tree(d)});
                 p.expect("{");
                 while(!p.take("}")){
-                    if(sigils&&p.take("proofmap"))proofMap(p,n,s,d);
+                    if(sigils&&p.take("identity"))route(p,n,s,d,true);
+                    else if(sigils&&p.take("compose"))route(p,n,s,d,false);
+                    else if(sigils&&p.take("proofmap"))proofMap(p,n,s,d);
                     else if(sigils&&p.take("fold"))foldMap(p,n,s,d);
                     else{p.expect(legacy?"fn":"map");function(p,n+".");}
                 }

@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.17.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.18.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,12 +17,12 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十一课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.17.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.18.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
-  #set text(size: 10pt)
-  #set par(leading: 0.55em)
+  #set text(size: 9.6pt)
+  #set par(leading: 0.45em)
   #outline(title: [目录],depth: 1)
 ]
 == 第一次运行
@@ -258,6 +258,19 @@ Start 只有一条公理，能推出 A。我们约定 A 译成 C，B 译成 D。
 练习：把 First 右边的 End.Output 换成 End.Wrong。后者确实证明了 D，但 A 的译文是 C，所以会看到 translated conclusion mismatch。改回原名，删掉 B 的翻译分支，再观察 missing fold case。
 
 另一个练习：运行 `./delta examples/witness.delta`。Item(7) 译成 Exists，模板却要用 7 构造 Mark(7)。`with $w := $index` 把源规则的编号交给目标模板。删去这段再运行，看看为什么仅凭 Exists 推不出编号。
+
+#chapter[第十二课　把两次翻译接起来]
+开关只有 On 和 Off 两种状态。翻转两次，结果和原来一样吗？先猜下面三次调用各会得到什么，再运行 `./delta textbook/lessons/12.delta`。
+#lesson("12")
+#output("Flip : S -> S\n  once  On ↦ Off    [$one : State]\n  twice  On ↦ On    [$two : State]\n  keep  On ↦ On    [$same : State]")
+once 负责翻转。keep 是恒等映射，输入什么就返回什么。twice 从左向右执行 then 两边的映射。第一次调用得到 Off，第二次把 Off 送回 once，得到 On。
+
+练习一　把起始状态改成 Off。三行结果应当依次为 On、Off、Off。至此已经试遍了这门语言的两种状态。
+
+练习二　把 then 右边改成 Flip.keep，保留 Off 作为输入。第一次翻转得到 On，第二次保持 On，所以 twice 的结果变为 On。
+
+== 在不同系统之间复合
+运行 `./delta examples/compose.delta`。Count 把 A 译成 One，Paint 再把 One 译成 Red。Direct.color 把两步合在一起。Direct.send 则把两份证明翻译接起来。中间系统的证明也要通过检查，最后才能在 End 中引用结果。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

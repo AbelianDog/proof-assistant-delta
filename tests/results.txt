@@ -441,4 +441,23 @@ ok plan includes witness binding
 ok translated projection returns supplied proof
 ok binding cannot override goal
 ok Glivenko replay with reduced budget
-443 tests passed
+ok composed expression and proof agree with sequential path
+ok composition retains unused constructor image
+ok right identity on expression and proof
+ok reify nested proof composition
+ok expression composition includes earlier functions
+ok identity must stay in one system
+ok identity rejects foreign sort
+ok cannot compose backward
+ok cannot mix map and proofmap
+ok no recursive composition
+ok reject different systems sharing one language
+ok composition checks intermediate sort
+ok composition checks arity
+ok cannot discard invalid intermediate evidence
+ok Glivenko then inclusion requires classical recovery
+ok round trip is not identity
+ok lesson twelve double flip
+ok lesson twelve other state
+ok lesson twelve identity
+462 tests passed

@@ -1,0 +1,52 @@
+// Three independent languages. Translate both the formula and its evidence.
+language Letters { Letter ::= A | B; }
+language Numbers { Number ::= One | Two; }
+language Colors { Color ::= Red | Blue; }
+
+system Start using Letters { derive Letter; axiom First: A; }
+system Middle using Numbers { derive Number; axiom Unit: One; }
+system End using Colors { derive Color; axiom Stop: Red; }
+
+proof Input in Start : A { 1. A by First; }
+proof Single in Middle : One { 1. One by Unit; }
+proof Output in End : Red { 1. Red by Stop; }
+
+translation Count: Start -> Middle {
+    fold number: Letter -> Number { A => One; B => Two; }
+    proofmap send via number { First => Middle.Single; }
+}
+translation Paint: Middle -> End {
+    fold color: Number -> Color { One => Red; Two => Blue; }
+    proofmap send via color { Unit => End.Output; }
+}
+translation Stay: Start -> Start {
+    identity letter: Letter;
+    identity keep: Proof;
+}
+translation Direct: Start -> End {
+    compose color = Count.number then Paint.color;
+    compose send = Count.send then Paint.send;
+    compose same = Stay.letter then Direct.color;
+    compose keep = Stay.keep then Direct.send;
+}
+
+// The intermediate results are visible only on the step-by-step path.
+translate Count {
+    $one = number(Start.Input);
+    proof StepOne = send(Start.Input);
+}
+translate Paint {
+    $stepwise = color($one);
+    proof StepTwo = send(Middle.StepOne);
+}
+translate Direct {
+    $direct = color(Start.Input);
+    $same = same(Start.Input);
+    proof Result = send(Start.Input);
+    proof WithIdentity = keep(Start.Input);
+}
+proof Compare in End : $stepwise {
+    1. $direct by proof End.StepTwo;
+    2. $same by proof End.Result;
+    3. $stepwise by proof End.WithIdentity;
+}

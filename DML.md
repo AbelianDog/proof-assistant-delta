@@ -1,4 +1,4 @@
-# DML 0.17.0 使用手册
+# DML 0.18.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -281,6 +281,26 @@ Give => Marks.Introduce with $w := $index;
 左边的 $w 来自目标模板，右边的 $index 来自当前源规则的参数表。若要先转换编号，可在同一 translation 中先定义 `map number($i:nat)->nat { $i }`，再写 `with $w := number($index)`。此处直接使用组内的一元映射名。多个绑定用逗号分隔。shared axioms 没有统一的源参数表，不接受 with。
 
 参数在每个步骤重新取值，须与目标和所有前提一致。名称和重复绑定在声明时检查，类型和实际匹配在执行时检查。运行 `./delta examples/witness.delta`，再删掉 with 子句，比较结果。
+
+### 恒等与复合
+
+[第十二课](textbook/lessons/12.delta)演示同一系统内的复合。[三个系统的例子](examples/compose.delta)把字母译成编号，再把编号译成颜色。
+
+```delta
+translation Stay: Start -> Start {
+    identity letter: Letter;
+    identity keep: Proof;
+}
+translation Direct: Start -> End {
+    compose color = Count.number then Paint.color;
+    compose send = Count.send then Paint.send;
+}
+```
+
+- identity 要求两个端点是同一个系统。填入对象类别或 nat 得到一元恒等函数，填 Proof 得到恒等证明映射。
+- compose 从左往右执行。两边写已经定义的限定映射名，可以引用同组前面的映射。第一条的目标必须等于第二条的源，外侧端点必须与当前 translation 一致。使用相同语言的不同系统也不能混用。
+- 表达式映射须各有一个对象参数，前段的返回类别须能用作后段的输入。规则与普通类别包含相同。证明映射只能与证明映射复合。每一段独立核验，内部结果不占用证明名。
+- `translate Direct { proof Result = send(Start.Input); }` 登记 End.Result。用 `print reify(Direct.send);` 查看复合顺序及依赖。看到 composition endpoint mismatch 时先核对三个系统，看到 composition sort mismatch 时核对类别。
 
 ## 兼容模式
 
