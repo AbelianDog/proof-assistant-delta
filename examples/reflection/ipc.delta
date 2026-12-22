@@ -1,0 +1,3 @@
+snapshot $source = system_code(IPC);
+translate Number { $entry = mp($source); }
+verify $source;

@@ -245,6 +245,7 @@ void proofDef(Parser& p){
 }
 Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
     if(numeral(t))return t;
+    if(t.args.empty()&&snapshots.count(t.tag))return snapshots.at(t.tag).second;
     if(t.args.empty()&&expressions.count(t.tag))return expressions.at(t.tag);
     if(t.args.empty()&&scripts.count(t.tag)){
         auto& proof=scripts.at(t.tag);
@@ -306,7 +307,7 @@ void translateBlock(Parser& p){
     while(!p.take("}")){
         if(p.take("proof")){translatedProof(p,group);continue;}
         auto name=p.metaName();p.expect("=");
-        require(!expressions.count(name),"duplicate expr "+name);
+        require(!expressions.count(name)&&!snapshots.count(name),"duplicate expr "+name);
         auto mapName=p.name(),key=group+"."+mapName;
         require(mapName.find('.')==string::npos&&functions.count(key),"unknown map "+key);
         auto& def=functions.at(key).args;
@@ -322,7 +323,8 @@ void translateBlock(Parser& p){
         for(size_t i=0;i<inputs.size();++i){
             if(i)cout<<", ";
             if(def[1].args[i].args[0].tag=="Proof")cout<<call.args[i].tag<<" : ";
-            cout<<surface(inputs[i]);
+            if(def[1].args[i].args[0].tag=="Code")cout<<call.args[i];
+            else cout<<surface(inputs[i]);
         }
         cout<<" ↦ "<<surface(result)<<"    ["<<name<<" : "<<type<<"]\n";
         expressions.emplace(name,move(result));

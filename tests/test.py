@@ -924,6 +924,29 @@ translate Test { proof Copy = move(S.Source); }
 run('translated projection returns supplied proof',projection,0,'PASS S.Copy')
 mutation('binding cannot override goal',projection,'$x := $a','$x := $b','translated conclusion mismatch')
 run('Glivenko replay with reduced budget',auto,0,'PASS IPC.CheckImage',fuel=2000000,timeout=60)
+numbering=source('examples/rule-number.delta')
+for theory,name,tag,rank in [('classical/pa/hilbert','cpl','Classical',5),('ipc','ipc','Intuitionist',3),('k','k','ModalLogic',4)]:
+    code=source('theories/'+theory+'.delta')+'\n'+numbering+source('examples/reflection/'+name+'.delta')
+    run('reflect '+name+' rule order',code,0,'At('+tag+', '+'After('*(rank-1)+'First'+')'*rank)
+tiny='language L { T ::= A; } system IPC using L { axiom MP: A; axiom Other: A; }'
+driver=source('examples/reflection/ipc.delta')
+run('MP first',tiny+numbering+driver,0,'At(Intuitionist, First)')
+run('MP moved',tiny.replace('MP: A; axiom Other','Other: A; axiom MP')+numbering+driver,0,'At(Intuitionist, After(First))')
+run('missing MP',tiny.replace('MP','Missing')+numbering+driver,1,'no matching case')
+run('wrong quotation kind',tiny+numbering+driver.replace('system_code(IPC)','reify(Number.mp)'),1,'expects system_code')
+run('snapshot is separate from object syntax',tiny+numbering+driver+'expr $bad:T = $source;',1,'unknown metavariable')
+run('snapshot cannot shadow expression',tiny+'expr $source:T = A;'+numbering+driver,1,'duplicate snapshot')
+run('expression cannot shadow snapshot',tiny+numbering+driver+'expr $source:T = A;',1,'duplicate expr')
+run('program snapshot',tiny+numbering+'snapshot $f = reify(Number.mp); verify $f;',0,'CURRENT $f')
+opened='language L { T ::= ident::SmallLetter; } system S using L {} snapshot $old = system_code(S); symbol x:T;'
+run('symbol invalidates snapshot',opened+'verify $old;',1,'stale snapshot')
+run('fresh snapshot after symbol',opened+'snapshot $new = system_code(S); verify $new;',0,'CURRENT $new')
+run('implementation changes dependencies',tiny.replace('axiom MP','condition test(); axiom MP')+
+    'snapshot $old = system_code(IPC); implement IPC.test { true } verify $old;',1,'stale snapshot')
+views='translation View: DML.Syntax -> S { map grammar($s:Code)->Ast { declarationsOf($s) } }'
+run('fresh declarations visible',opened+views+'print View.grammar(system_code(S));',0,'Identifier(T, x)')
+run('snapshot preserves prior declarations',opened+views+'print View.grammar($old);',0,'IdentifierClass(T, SmallLetter), End')
+run('reflect rule bodies',tiny+views.replace('-> S','-> IPC').replace('declarationsOf','rulesOf')+'print View.grammar(system_code(IPC));',0,'Rule(MP, Params, Premises, Conditions, A)')
 parity=source('examples/parity.delta')
 run('private branching in second map',parity,0,'Ticket(1729) ↦ Blue')
 for number in ['0','8','12345678901234567890123456789012']:
@@ -980,4 +1003,7 @@ switch=source('textbook/lessons/12.delta')
 run('lesson twelve double flip',switch,0,'twice  On ↦ On')
 run('lesson twelve other state',switch.replace('State = On','State = Off'),0,'twice  Off ↦ Off')
 run('lesson twelve identity',switch,0,'keep  On ↦ On')
+lesson13=source('textbook/lessons/13.delta')
+run('count inherited rules',lesson13,0,'1\n2\nCURRENT $before')
+run('partial counting is explicit',lesson13.replace('axiom Stop: Off;', 'axiom Stop: Off; axiom Again: On;'),1,'no matching case')
 print(count,'tests passed')

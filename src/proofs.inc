@@ -36,7 +36,7 @@ Tree object(Parser& p,const string& l,const Types& vars){
 }
 void expressionDef(Parser& p){
     auto name=p.metaName();p.expect(":");auto ty=p.name();p.expect("=");
-    require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name),"invalid or duplicate expr "+name);
+    require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name)&&!snapshots.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
     if(localOps.count(l))p.ops=localOps.at(l);

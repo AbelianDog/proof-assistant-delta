@@ -1,4 +1,4 @@
-# DML 0.19.0 使用手册
+# DML 0.20.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -246,6 +246,30 @@ print $image;
 `translate` 写在 expr 等号之后，后接限定映射调用。声明的类必须属于目标语言，结果树必须属于该类。源证明参数须带系统名。保存后按普通对象表达式使用 `$image`。在 [一阶实例](theories/classical/instance.delta) 中，译出的项用作 Inst 的代入项，译出的公式用在目标中。推导仍需逐行核验。
 
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
+
+### 把系统定义传给翻译
+
+[第十三课](textbook/lessons/13.delta)可单独运行。参数 `$s:Code` 接收定义的树。用 `DML.Syntax` 作源端点，允许从语法数据生成目标对象。私有辅助计算也可以用 Ast 接收和返回树。
+
+```delta
+snapshot $before = system_code(One);
+print Inspect.count($before);
+print Inspect.count(system_code(Two));
+verify $before;
+```
+
+普通 map 和它的 private 辅助计算可以读取以下视图。传入 reify 所得的程序会报 expects system_code。
+
+| 调用 | 返回内容 |
+|---|---|
+| `systemName($s)` | 系统名 |
+| `ruleNames($s)` | 按登记顺序排列的规则名，含公理和继承的规则 |
+| `rulesOf($s)` | 规则树，含形参、有序前提、侧条件调用和结论 |
+| `declarationsOf($s)` | 语言登记项，含构造子、标识符类别及已登记名字 |
+
+列表使用 `More(首项,余项)` 和 End。读出条件调用不会执行条件。超过 256 项的列表报告 Incomplete。查阅[三个系统的例子](TRANSLATION.md#四参数化与反射)。
+
+snapshot 接受 system_code 或 reify，保存当时的引用。之后仍可读取旧值。verify 在同一次运行中重做查询，引用树相同打印 CURRENT，不同报 stale snapshot。它只比较已捕获的内容。快照不能当作对象表达式或证明。
 
 在 [Replay](theories/classical/replay.delta) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
 

@@ -1,0 +1,22 @@
+// Run with one of the three systems and its driver in examples/reflection/.
+language Catalog {
+    Origin ::= Classical | Intuitionist | ModalLogic;
+    Position ::= First | After(Position);
+    Entry ::= At(Origin,Position);
+}
+system Directory using Catalog {}
+
+translation Number: DML.Syntax -> Directory {
+    map mp($source:Code)->Entry {
+        private origin($name:Ast)->Origin {
+            match $name { CPL => Classical, IPC => Intuitionist, K => ModalLogic }
+        }
+        private position($rules:Ast)->Position {
+            match $rules {
+                More(MP,_) => First,
+                More(_,$rest) => After(position($rest))
+            }
+        }
+        At(origin(systemName($source)),position(ruleNames($source)))
+    }
+}

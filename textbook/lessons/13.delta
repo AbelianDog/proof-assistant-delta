@@ -1,0 +1,20 @@
+language Signals { Signal ::= On | Off; }
+system One using Signals { axiom Start: On; }
+system Two extends One { axiom Stop: Off; }
+
+translation Inspect: DML.Syntax -> One {
+    map count($s:Code)->nat {
+        private size($xs:Ast)->nat {
+            match $xs {
+                End => 0,
+                More(_,End) => 1,
+                More(_,More(_,End)) => 2
+            }
+        }
+        size(ruleNames($s))
+    }
+}
+snapshot $before = system_code(One);
+print Inspect.count($before);
+print Inspect.count(system_code(Two));
+verify $before;

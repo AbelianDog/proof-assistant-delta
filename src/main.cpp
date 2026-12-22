@@ -494,13 +494,57 @@ struct Runtime {
         proof.args[0]=dest;
         for(auto& premise:proof.args[3].args)retag(premise,dest);
     }
+    // Snapshots are metalevel values. Never put Code in the object environment.
+    map<string,pair<Tree,Tree>> snapshots;
+    void snapshotDef(Parser& p){
+        auto name=p.metaName();p.expect("=");
+        require(!expressions.count(name)&&!snapshots.count(name),"duplicate snapshot "+name);
+        auto query=p.expr();p.expect(";");
+        require(query.tag=="system_code"||query.tag=="reify","expected system_code or reify");
+        snapshots.emplace(name,make_pair(query,eval(query,{})));
+    }
+    void verifySnapshot(Parser& p){
+        auto name=p.metaName();p.expect(";");
+        require(snapshots.count(name),"unknown snapshot "+name);
+        auto& entry=snapshots.at(name);
+        require(eval(entry.first,{})==entry.second,"stale snapshot "+name);
+        cout<<"CURRENT "<<name<<" = "<<entry.first<<"\n";
+    }
+    Tree inspectSystem(const string& op,const vector<Tree>& a){
+        require(a.size()==1&&a[0].tag=="Code"&&a[0].args.size()==2&&
+                a[0].args[0].tag=="System"&&a[0].args[0].args.size()>=2,
+                op+" expects system_code");
+        const auto& items=a[0].args[0].args;
+        if(op=="systemName")return items[0];
+        bool grammarView=op=="declarationsOf";
+        require(items[1].tag=="Language"&&!items[1].args.empty(),"invalid reflected language");
+        const auto& entries=grammarView?items[1].args:items;
+        Tree result("End");
+        int length=0;
+        for(size_t i=entries.size();i>(grammarView?1u:2u);){
+            tick();
+            const auto& item=entries[--i];
+            if(!grammarView){
+                if(item.tag!="Rule")continue;
+                require(item.args.size()==5,"invalid reflected rule");
+            }
+            if(++length>256)throw Limit{};
+            vector<Tree> pair;
+            pair.push_back(op=="ruleNames"?item.args[0]:item);
+            pair.push_back(move(result));
+            result=Tree("More",move(pair));
+        }
+        return result;
+    }
     void linkMapExpr(Tree& t,const Types& links){
         Frame guard(depth);
         if(links.count(t.tag)&&(!t.args.empty()||category(t.tag).empty()))t.tag=links.at(t.tag);
         for(auto& child:t.args)linkMapExpr(child,links);
     }
     void mapBody(Parser& p,Tree& def){
-        Types links{{"lastDigit","#lastDigit"},{"dropDigit","#dropDigit"}};
+        Types links{{"lastDigit","#lastDigit"},{"dropDigit","#dropDigit"},
+                    {"systemName","#systemName"},{"rulesOf","#rulesOf"},
+                    {"ruleNames","#ruleNames"},{"declarationsOf","#declarationsOf"}};
         vector<Tree> helpers;
         while(p.take("private")){
             auto name=p.name(),id="#map."+def.args[0].tag+"."+name;
@@ -511,7 +555,7 @@ struct Runtime {
                     links.emplace(name,id).second,"invalid or duplicate private map helper "+name);
             auto pars=p.params();
             p.expect("->");auto type=p.name();
-            auto valid=[&](const string& ty){return ty=="Bool"||ty=="nat"||sorts.count(ty);};
+            auto valid=[&](const string& ty){return ty=="Bool"||ty=="nat"||ty=="Ast"||sorts.count(ty);};
             require(valid(type),"invalid map helper result");
             for(auto& v:pars.args)require(valid(v.args[0].tag),"invalid map helper parameter");
             helpers.emplace_back("Function",vector<Tree>{Tree(id),pars,Tree(type)});
@@ -592,10 +636,14 @@ struct Runtime {
         }
         vector<Tree> a;
         for(auto&v:t.args)a.push_back(eval(v,env));
+        if(h=="#systemName"||h=="#rulesOf"||h=="#ruleNames"||h=="#declarationsOf")
+            return inspectSystem(h.substr(1),a);
         if(h=="#lastDigit"||h=="#dropDigit"){
             require(a.size()==1&&numeral(a[0]),h.substr(1)+" expects one nat");
             const auto& digits=a[0].tag;
-            if(h=="#lastDigit")return Tree(digits.substr(digits.size()-1));
+            if(h=="#systemName"||h=="#rulesOf"||h=="#ruleNames"||h=="#declarationsOf")
+            return inspectSystem(h.substr(1),a);
+        if(h=="#lastDigit")return Tree(digits.substr(digits.size()-1));
             return Tree(digits.size()==1?"0":digits.substr(0,digits.size()-1));
         }
         if(!legacy&&h=="lastRule"){
@@ -654,6 +702,8 @@ struct Runtime {
         p.ops=ops;
         while(p.peek()!="<end>"){
             if(p.take("language"))language(p);
+            else if(sigils&&p.take("snapshot"))snapshotDef(p);
+            else if(sigils&&p.take("verify"))verifySnapshot(p);
             else if(sigils&&p.take("symbol"))symbolDef(p);
             else if(p.take("abbr"))abbreviation(p);
             else if(p.take("system"))systemDef(p);

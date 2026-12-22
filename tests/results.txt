@@ -441,6 +441,23 @@ ok plan includes witness binding
 ok translated projection returns supplied proof
 ok binding cannot override goal
 ok Glivenko replay with reduced budget
+ok reflect cpl rule order
+ok reflect ipc rule order
+ok reflect k rule order
+ok MP first
+ok MP moved
+ok missing MP
+ok wrong quotation kind
+ok snapshot is separate from object syntax
+ok snapshot cannot shadow expression
+ok expression cannot shadow snapshot
+ok program snapshot
+ok symbol invalidates snapshot
+ok fresh snapshot after symbol
+ok implementation changes dependencies
+ok fresh declarations visible
+ok snapshot preserves prior declarations
+ok reflect rule bodies
 ok private branching in second map
 ok decimal branch 0
 ok decimal branch 8
@@ -472,4 +489,6 @@ ok round trip is not identity
 ok lesson twelve double flip
 ok lesson twelve other state
 ok lesson twelve identity
-474 tests passed
+ok count inherited rules
+ok partial counting is explicit
+493 tests passed

@@ -1,8 +1,10 @@
-# Delta 0.19.0
+# Delta 0.20.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
-**[读教程 PDF](textbook/Delta.pdf)** · [十二个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+**[读教程 PDF](textbook/Delta.pdf)** · [十三个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.20 允许翻译读取系统的声明和规则。先看[第十三课](textbook/lessons/13.delta)，再用[同一程序给三个系统中的 MP 编号](TRANSLATION.md#四参数化与反射)。
 
 0.19 支持在 map 内定义私有辅助计算。[按编号奇偶分类](examples/parity.delta)展示了如何一次调用带分支的复合翻译。
 

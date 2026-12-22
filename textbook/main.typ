@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.19.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.20.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十一课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十二课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.19.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.20.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -273,6 +273,18 @@ once 负责翻转。keep 是恒等映射，输入什么就返回什么。twice �
 运行 `./delta examples/compose.delta`。Count 把 A 译成 One，Paint 再把 One 译成 Red。Direct.color 把两步合在一起。Direct.send 则把两份证明翻译接起来。中间系统的证明也要通过检查，最后才能在 End 中引用结果。
 
 运行 `./delta examples/parity.delta`。试把 Ticket(1729) 改成 Ticket(1728)，输出从 Blue 变为 Red。第二段的 `lastDigit($i)` 取出末位，私有计算 even 判断它是否为偶数。调用者仍只写 `color($ticket)`。
+
+#chapter[第十三课　读取系统的规则]
+Two 只写了一条公理，为什么下面的程序会数出两条？运行 `./delta textbook/lessons/13.delta`。
+#lesson("13")
+#output("1\n2\nCURRENT $before = system_code(One)")
+One 有 Start。Two 继承 Start，又加了 Stop。公理也是规则，所以 `ruleNames` 在 Two 中读到 `More(Start,More(Stop,End))`。从外向里看，每个 More 放一个名字和剩下的列表，End 表示到头了。
+
+`system_code(One)` 取出 One 的定义。snapshot 把这次读到的内容存为 `$before`。verify 再读一次做比较。Two 扩充了自己的规则，One 保持原样，所以比较通过。
+
+count 的参数是系统定义。换成 Two 时仍能用同一段代码，这叫参数化。程序能读到系统实际登记的规则，这叫反射。
+
+练习　在 Two 中再加 `axiom Again: On;`。目前 size 只认识零到两项，会报 no matching case。试在最后一支后加逗号，再补 `More(_,More(_,More(_,End))) => 3`。第二行应变为 3。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序
