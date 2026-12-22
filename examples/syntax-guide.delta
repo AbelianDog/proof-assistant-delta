@@ -1,0 +1,86 @@
+language Switch { State ::= On | Off; }
+system S using Switch {}
+
+translation Flip: S -> S {
+    map once($x:State)->State {
+        match $x { On => Off, Off => On }
+    }
+    map twice($x:State)->State {
+        Flip.once(Flip.once($x))
+    }
+}
+
+expr $start : State = On;
+print Flip.once($start);
+print Flip.twice($start);
+
+snapshot $whole = program(Flip.twice);
+snapshot $part = entry($whole, Flip.once);
+print $whole;
+print $part;
+
+translation Look: Delta.Syntax -> S {
+    map name($p:Code)->Ast { entryOf($p) }
+    map params($p:Code)->Ast { parametersOf($p) }
+    map result($p:Code)->Ast { resultOf($p) }
+    map subject($p:Code)->Ast { subjectOf($p) }
+    map rows($p:Code)->Ast { branchesOf($p) }
+    map definition($p:Code)->Ast { definitionOf($p) }
+    map original($p:Code)->Code { packageOf($p) }
+}
+
+print Look.name($whole);
+print Look.name($part);
+print Look.params($part);
+print Look.result($part);
+print Look.subject($part);
+print Look.rows($part);
+print Look.definition($part);
+print Look.name(Look.original($part));
+
+language Tables {
+    Data ::= Nil | Cons(Data,Data) | Raw(nat,Data)
+           | Book(Data,Data) | Deps(Data,Data) | Fn(Data,Data,Data,Data,Data,Data)
+           | Row(Data,Data) | Light | Dark;
+    Claim ::= Rows(Data,Data,Data);
+}
+
+system Audit using Tables {
+    derive Claim;
+    rule ReadRows($h:Data,$s:Data,$n:Data,$p:Data,$r:Data,$x:Data,$a:Data,$b:Data) {
+        conclude Rows(Book($h,Deps($s,Fn($n,$p,$r,$x,$a,$b))),$a,$b);
+    }
+}
+
+translation Inspect: Delta.Syntax -> Audit {
+    map first($p:Code)->Data {
+        match branchesOf($p) {
+            Cases(Case(On,Off),_) => Row(Light,Dark),
+            Cases(Case(Off,On),_) => Row(Dark,Light)
+        }
+    }
+    encoding save: Data {
+        empty = Nil;
+        more($x,$xs) = Cons($x,$xs);
+        node($label,$xs) = Raw($label,$xs);
+        case "Code" = Book;
+        case "Dependencies" = Deps;
+        case "Function" = Fn;
+        case "Case" = Row;
+        case "On" = Light;
+        case "Off" = Dark;
+    }
+}
+
+snapshot $single = program(Flip.once);
+translate Inspect {
+    $first = first($single);
+    $book = save($single);
+}
+print $first;
+verify $book = Inspect.save($single);
+verify $single;
+
+proof Check in Audit : Rows($book,Row(Light,Dark),Row(Dark,Light)) {
+    1. Rows($book,Row(Light,Dark),Row(Dark,Light)) by ReadRows;
+}

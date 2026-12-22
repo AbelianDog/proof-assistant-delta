@@ -4,7 +4,7 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 
 **[读教程 PDF](textbook/Delta.pdf)** · [十六个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
 
-[从头理解 Delta.Syntax 与 Translation](SYNTAX_GUIDE.md) · 用开关、双重否定和算术编码三个例子读懂程序引用与内部证明。
+[从头理解 Delta.Syntax 与 Translation](SYNTAX_GUIDE.md) · 从[可运行的开关示例](examples/syntax-guide.delta)开始，逐行解释程序引用、读取分支、编码和证明。
 
 0.23 新增 [Delta.Syntax](textbook/lessons/16.delta)。在同一程序包中选取入口，读取分支，直接在 translation 内声明编码。[三行证明](theories/classical/pa/derived-totality.delta)从实际程序取得五个见证，再调用普通证明模板。
 
