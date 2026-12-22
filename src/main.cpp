@@ -496,18 +496,21 @@ struct Runtime {
     }
     // Snapshots are metalevel values. Never put Code in the object environment.
     map<string,pair<Tree,Tree>> snapshots;
+    #include "internalization.inc"
     void snapshotDef(Parser& p){
         auto name=p.metaName();p.expect("=");
         require(!expressions.count(name)&&!snapshots.count(name),"duplicate snapshot "+name);
         auto query=p.expr();p.expect(";");
-        require(query.tag=="system_code"||query.tag=="reify","expected system_code or reify");
-        snapshots.emplace(name,make_pair(query,eval(query,{})));
+        require(query.tag=="system_code"||query.tag=="reify"||query.tag=="program","expected system_code or reify or program");
+        snapshots.emplace(name,make_pair(query,observe(query)));
     }
     void verifySnapshot(Parser& p){
-        auto name=p.metaName();p.expect(";");
+        auto name=p.metaName();
+        if(p.take("=")){internalize(p,name,true);return;}
+        p.expect(";");
         require(snapshots.count(name),"unknown snapshot "+name);
         auto& entry=snapshots.at(name);
-        require(eval(entry.first,{})==entry.second,"stale snapshot "+name);
+        require(observe(entry.first)==entry.second,"stale snapshot "+name);
         cout<<"CURRENT "<<name<<" = "<<entry.first<<"\n";
     }
     Tree inspectSystem(const string& op,const vector<Tree>& a){
@@ -641,9 +644,7 @@ struct Runtime {
         if(h=="#lastDigit"||h=="#dropDigit"){
             require(a.size()==1&&numeral(a[0]),h.substr(1)+" expects one nat");
             const auto& digits=a[0].tag;
-            if(h=="#systemName"||h=="#rulesOf"||h=="#ruleNames"||h=="#declarationsOf")
-            return inspectSystem(h.substr(1),a);
-        if(h=="#lastDigit")return Tree(digits.substr(digits.size()-1));
+            if(h=="#lastDigit")return Tree(digits.substr(digits.size()-1));
             return Tree(digits.size()==1?"0":digits.substr(0,digits.size()-1));
         }
         if(!legacy&&h=="lastRule"){
@@ -702,6 +703,10 @@ struct Runtime {
         p.ops=ops;
         while(p.peek()!="<end>"){
             if(p.take("language"))language(p);
+            else if(sigils&&p.take("representation"))representationDef(p);
+            else if(sigils&&p.take("internalize")){
+                auto name=p.metaName();p.expect("=");internalize(p,name,false);
+            }
             else if(sigils&&p.take("snapshot"))snapshotDef(p);
             else if(sigils&&p.take("verify"))verifySnapshot(p);
             else if(sigils&&p.take("symbol"))symbolDef(p);

@@ -496,4 +496,42 @@ ok lesson twelve other state
 ok lesson twelve identity
 ok count inherited rules
 ok partial counting is explicit
-498 tests passed
+ok independent PA decoding reproduces ProgramV1 and earlier quotations
+ok fixed ProgramV1 tree for composed map
+ok program as an ordinary target word
+ok reject wrong entry
+ok round trip charged to budget
+ok ambiguous bits
+ok leaf overlaps join
+ok representation must save both blocks
+ok representation cannot duplicate a block
+ok representation cannot call maps
+ok wrong representation language
+ok reject snapshot as object
+ok capture composed paths
+ok capture nested private dependency
+ok reject unsupported proof map
+ok reject implicit reflection
+ok reject unresolved calls
+ok no need to run the program
+ok snapshot includes runtime abbreviations
+ok snapshot includes condition body
+ok program snapshot detects language growth
+ok no unresolved conditions
+ok read exported program in another session
+ok tampered leading bit
+ok reject changed map body
+ok reject changed private dependency
+ok reject changed abbreviation body
+ok reject changed condition body
+ok reject changed endpoint rule
+ok reject changed endpoint name
+ok ignore unrelated maps
+ok scoped word target
+ok deep representation stops safely
+ok no stale encoded word after symbol registration
+ok weighted packing in another system
+ok wrong digit weight rejected
+ok reject wrong weight composition
+ok old reify cannot serve as program encoding
+536 tests passed

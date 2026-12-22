@@ -1,0 +1,16 @@
+language Switch { State ::= On | Off; }
+system S using Switch {}
+translation Flip: S -> S {
+    fold once: State -> State { On => Off; Off => On; }
+    compose twice = Flip.once then Flip.once;
+}
+
+language Words { Word ::= O | I | Join(Word,Word); }
+system Archive using Words {}
+representation Bits in Archive : Word {
+    zero = O;
+    one = I;
+    join($a,$b) = Join($a,$b);
+}
+internalize $saved = Bits(Flip.twice);
+verify $saved = Bits(Flip.twice);

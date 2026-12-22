@@ -1,4 +1,4 @@
-# DML 0.20.0 使用手册
+# DML 0.21.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -269,9 +269,29 @@ verify $before;
 
 列表使用 `More(首项,余项)` 和 End。读出条件调用不会执行条件。超过 256 项的列表报告 Incomplete。查阅[三个系统的例子](TRANSLATION.md#四参数化与反射)。
 
-snapshot 接受 system_code 或 reify，保存当时的引用。之后仍可读取旧值。verify 在同一次运行中重做查询，引用树相同打印 CURRENT，不同报 stale snapshot。它只比较已捕获的内容。快照不能当作对象表达式或证明。
+snapshot 接受 system_code、reify 或 program，保存当时的引用。之后仍可读取旧值。verify 在同一次运行中重做查询，引用树相同打印 CURRENT，不同报 stale snapshot。它只比较已捕获的内容。快照不能当作对象表达式或证明。
 
 在 [Replay](theories/classical/replay.delta) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
+
+### 将程序本身表示到对象系统
+
+先运行[第十四课](textbook/lessons/14.delta)。下面的程序把 Flip.twice 的定义及其依赖保存成 Archive 的 Word，不需要给 Flip.twice 传一个开关状态。
+
+```delta
+representation Bits in Archive : Word {
+    zero = O;
+    one = I;
+    join($a,$b) = Join($a,$b);
+}
+internalize $saved = Bits(Flip.twice);
+verify $saved = Bits(Flip.twice);
+```
+
+- `print program(Flip.twice);` 查看编译后的 ProgramV1 及其依赖。`snapshot $v = program(Flip.twice);` 保存元层的 Code 值，`verify $v;` 复查快照。
+- representation 按顺序填写两个固定位值和拼接模板。每个参数恰用一次。模板只接受目标文法的无绑定构造子、数字和自己的参数。两个位值必须互异，也不能匹配拼接模板。
+- join 可以有第三个形参，表示右块权重。此时须依次声明单个位的 unit 和连接两段权重的 combine。两种形式最后都可以写一元 wrap。见 [PA 的 Binary](theories/classical/pa/program.delta)。
+- internalize 右侧接受一个限定映射名。生成并反向核对成功后，左侧成为普通对象表达式，可以进入证明。`verify $saved = Bits(Flip.twice);` 会重新读取当前入口并核对已有的 Word。它不会登记定理。
+- ProgramV1 只支持表达式映射的一个片段。遇到证明映射、动态查询、导入规则等会报错。遇到 Incomplete 时先检查预算和生成的项高。完整边界、运行命令和字节格式见[内部化说明](INTERNALIZATION.md)。
 
 ### fold 按构造子翻译
 
@@ -281,7 +301,7 @@ snapshot 接受 system_code 或 reify，保存当时的引用。之后仍可读�
 fold formula: Prop -> Term {
     F => Zero;
     Atom($i) => $i;
-    $a → $b => S(S(S(S(Zero)) × PairCode($a,$b)));
+    $a → $b => ArrowCode(PairCode($a,$b));
 }
 ```
 

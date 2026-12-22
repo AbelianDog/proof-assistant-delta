@@ -1018,4 +1018,79 @@ run('lesson twelve identity',switch,0,'keep  On ↦ On')
 lesson13=source('textbook/lessons/13.delta')
 run('count inherited rules',lesson13,0,'1\n2\nCURRENT $before')
 run('partial counting is explicit',lesson13.replace('axiom Stop: Off;', 'axiom Stop: Off; axiom Again: On;'),1,'no matching case')
+import internalization
+pa_program=arithmetic('hilbert','logic','substitution','pa','encoding','program')
+internalization.check_pa(exe,pa_program)
+count+=1
+print('ok independent PA decoding reproduces ProgramV1 and earlier quotations')
+lesson14=source('textbook/lessons/14.delta')
+internalization.check_flip(exe,lesson14)
+count+=1
+print('ok fixed ProgramV1 tree for composed map')
+run('program as an ordinary target word',lesson14,0,'VERIFIED $saved = Bits(Flip.twice)')
+run('reject wrong entry',lesson14.replace('verify $saved = Bits(Flip.twice)','verify $saved = Bits(Flip.once)'),1,'program')
+run('round trip charged to budget',lesson14,2,'Incomplete',fuel=300)
+mutation('ambiguous bits',lesson14,'one = I','one = O','ambiguous representation')
+mutation('leaf overlaps join',lesson14,'one = I','one = Join(O,O)','ambiguous representation')
+mutation('representation must save both blocks',lesson14,'Join($a,$b)','$a','unused representation')
+mutation('representation cannot duplicate a block',lesson14,'Join($a,$b)','Join($b,$b)','repeated representation')
+mutation('representation cannot call maps',lesson14,'one = I','one = Flip.once(On)','binder-free constructor')
+mutation('wrong representation language',lesson14,'one = I','one = On','foreign constructor')
+mutation('reject snapshot as object',lesson14,'internalize $saved = Bits(Flip.twice);','snapshot $saved = program(Flip.twice);','unknown encoded expression')
+run('capture composed paths',parity+'print program(Direct.color);',0,'Translation(Paint, Endpoints(Middle, End))')
+run('capture nested private dependency',parity+'print program(Direct.color);',0,'Function(#map.Paint.color.even,')
+run('reject unsupported proof map',compose+'print program(Direct.send);',1,'does not support proof maps')
+run('reject implicit reflection',tiny+numbering+'print program(Number.mp);',1,'unsupported ProgramV1 operation')
+run('reject unresolved calls',lesson14.replace('compose twice = Flip.once then Flip.once;', 'map twice($x:State)->State { Flip.unknown($x) }'),1,'unsupported ProgramV1 operation')
+run('no need to run the program',lesson14.replace('compose twice = Flip.once then Flip.once;', 'map twice($x:State)->State { Flip.twice($x) }'),0,'VERIFIED')
+archive=lesson14[lesson14.index('language Words'):lesson14.index('internalize')]
+small="""language L { State ::= On | Off; Name ::= identifier; }
+system S using L {
+    condition ok($s:State) { eq($s,On) }
+    rule Accept($x:State) { where ok($x); conclude $x; }
+}
+abbr Mark($s:State):State = $s;
+translation T: S -> S {
+    map f($s:State)->State {
+        private aux($x:State)->State { Mark($x) }
+        match $s { Off => On, On => aux($s) }
+    }
+}
+"""+archive
+run('snapshot includes runtime abbreviations',small+'print program(T.f);',0,'Abbreviation(Mark,')
+run('snapshot includes condition body',small+'print program(T.f);',0,'Function(#S.ok,')
+run('program snapshot detects language growth',small+'snapshot $old = program(T.f); symbol x:Name; verify $old;',1,'stale snapshot')
+run('no unresolved conditions',small.replace('{ eq($s,On) }',';')+'print program(T.f);',1,'missing ProgramV1 dependency')
+# Save the actual word and check it against a fresh runtime, not a hash.
+word=internalization.output(exe,small+'internalize $saved = Bits(T.f); print $saved;')[-1]
+def readback(word):
+    return 'expr $copy:Word = '+word+'; verify $copy = Bits(T.f);'
+run('read exported program in another session',small+readback(word),0,'VERIFIED')
+run('tampered leading bit',small+readback(word.replace('I','O',1)),1,'missing initial program bit')
+for title,old,new in [
+        ('map body','Off => On','Off => Off'),
+        ('private dependency','Mark($x)','Mark(On)'),
+        ('abbreviation body','State = $s','State = On'),
+        ('condition body','eq($s,On)','eq($s,Off)'),
+        ('endpoint rule','conclude $x','conclude Off'),
+        ('endpoint name','T: S -> S','T: S -> S2')]:
+    assert old in small
+    changed=small.replace(old,new)
+    if title=='endpoint name':
+        changed=changed.replace('translation T','system S2 extends S {} translation T')
+    run('reject changed '+title,changed+readback(word),1,'program')
+run('ignore unrelated maps',small+'translation Ignore: S -> S { identity same: State; }'+readback(word),0,'VERIFIED')
+run('scoped word target',lesson14.replace('language Words {','language Words scoped {')
+    .replace('Archive : Word','Archive : Words.Word'),0,'VERIFIED')
+run('deep representation stops safely',lesson14.replace('Join($a,$b)','Join('*12+'$a'+',O)'*11+',$b)'),2,'Incomplete',fuel=1000000)
+run('no stale encoded word after symbol registration',small+'''internalize $w = Bits(T.f);
+symbol x:Name; verify $w = Bits(T.f);''',1,'program arity mismatch')
+weighted=lesson14.replace('Join(Word,Word);','Join(Word,Word) | Block(Word,Word,Word);').replace(
+    'join($a,$b) = Join($a,$b);','join($a,$b,$w) = Block($a,$b,$w); unit = I; combine($a,$b) = Join($a,$b);')
+run('weighted packing in another system',weighted,0,'VERIFIED',fuel=500000)
+wrong=weighted[weighted.index('representation'):weighted.index('internalize')].replace('Bits','Bad').replace('unit = I','unit = O')
+run('wrong digit weight rejected',weighted+wrong+'verify $saved = Bad(Flip.twice);',1,'wrong representation unit',fuel=500000)
+run('reject wrong weight composition',weighted+wrong.replace('unit = O','unit = I').replace('Join($a,$b)','Join($b,$a)')+
+    'verify $saved = Bad(Flip.twice);',1,'wrong representation',fuel=500000)
+run('old reify cannot serve as program encoding',lesson14+'snapshot $old = reify(Flip.twice); verify $old = Bits(Flip.twice);',1,'unknown encoded expression')
 print(count,'tests passed')

@@ -10,6 +10,10 @@
 
 应看到 PA.ZeroPlus、PA.SuccPlus、PA.AddComm、CPL.FirstIdentity、PA.AboveOne、PA.Distinct 和 PA.IdentityNotFirst 通过，另有 Code 的输入与译文对照。最后应看到 PA.ArrowNotLetter 和 PA.IdentityNotSecond。完整推导需要高于默认值的预算。
 
+## 单独研究 Code.formula 程序
+
+[program.delta](program.delta) 从编译后的表达式映射生成 PA 闭项，执行反向核对，再以 Nonzero 证明该项不等于零。见[精确运行命令和表示说明](../../../INTERNALIZATION.md)。本实验另行运行，加载的端点语言中登记了哪些变量也会影响编码。完整算术项很大，运行时建议使用 --brief。
+
 ## 两个独立的系统
 
 [hilbert.delta](hilbert.delta) 采用 H1—H4 和唯一的推导规则 MP，¬A 是 A → F 的缩写。可直接读 Identity 的四行推导。它仅用 H1、H2 和 MP，实例见 [example.delta](example.delta)。原子使用有限编号 Z、Next(Z) 等，使编号成为公式本身的一部分，避免把名字的声明顺序当成编码。

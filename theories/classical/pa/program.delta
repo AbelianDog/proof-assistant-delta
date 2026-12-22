@@ -1,0 +1,18 @@
+// A binary word denotes a natural number. Prepend 1, then add one at the end.
+representation Binary in PA : Term {
+    zero = Zero;
+    one = S(Zero);
+    join($hi,$lo,$weight) = $hi × $weight + $lo;
+    unit = S(S(Zero));
+    combine($a,$b) = $a × $b;
+    wrap($word) = S($word);
+}
+
+// This reads Code.formula and its dependencies without calling the map.
+internalize $program = Binary(Code.formula);
+verify $program = Binary(Code.formula);
+
+// A first test of the interface. Only the outer successor is needed here.
+proof ProgramNotZero in PA : Not($program = Zero) {
+    1. Not($program = Zero) by Nonzero;
+}

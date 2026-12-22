@@ -1,4 +1,4 @@
-# Delta 0.20.0 实现地图
+# Delta 0.21.0 实现地图
 
 ## 证明行的展开与核验
 
@@ -10,9 +10,15 @@ replay 保持同行号的证明记录与已核验结论一一对应。同系统�
 
 src/lines.inc 在 Script 中记录前提行数。解析时限制引用方向和直接父系统关系。调用时 replay 先匹配目标和有序前提，再将已有证明记录填入模板开头，逐行核验实例。带前提的父模板在调用系统中重放，使子系统的证明可作为输入。封闭的父证明仍按原机制迁移。模板名不会成为新的规则，Translation 读取展开后的证明树。
 
+## 从运行时映射到目标项
+
+[src/internalization.inc](src/internalization.inc) 中的 program 从 functions 的实际定义出发，沿调用收集表达式映射、辅助计算、缩写和端点。端点提供语言、规则与条件声明，条件实现也加入待访问集合。每份函数只收集一次。Macro 额外保存声明的结果类别供 ProgramV1 使用。旧 reify 与 system_code 的树形保持不变。
+
+writeProgram 遍历有序树，packBits 通过用户声明的线性模板生成对象项，累积项高并在超限时中止。checkEncoding 使用 sortOf、readBits 和 readProgram 验证合式性及逆向读取，成功后才写 expressions。此路径不调用求值器执行待研究的映射，不创建证明记录。程序表示和可逆性论证见 [ProgramV1](INTERNALIZATION.md)。
+
 ## 读取系统定义
 
-snapshotDef 将原查询和当时的 Code 值放进独立的 snapshots 表。observe 为翻译提供值，syntax 不读取此表。verifySnapshot 重做原查询并比较两棵完整的引用树。只覆盖 bundle 或 quotePlan 当时实际收集的内容，不能检出未收集的环境变化。它不导入规则，不创建证明。
+snapshotDef 将原查询和当时的 Code 值放进独立的 snapshots 表。observe 为翻译提供值，syntax 不读取此表。verifySnapshot 重做原查询并比较两棵完整的引用树。只覆盖各查询当时实际收集的内容，不能检出未收集的环境变化。它不导入规则，不创建证明。
 
 inspectSystem 从传入的系统引用取视图，不按系统名查询最新版本。列表保持声明顺序，用 More 和 End 表示。每次扫描扣预算，列表超过 256 项报告 Incomplete。Ast 是计算时的树，Code 的形状检查不认证来源。读取侧条件的语法不执行条件，目标证明仍由原检查器核验。
 

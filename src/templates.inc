@@ -1,5 +1,5 @@
 // Members of Runtime. Stored bodies are fully expanded syntax, never programs.
-struct Macro { Tree params,body; bool binds; };
+struct Macro { Tree params,body; bool binds; string result; };
 map<string,Macro> macros;
 
 void inspectTemplate(const Tree& t,set<string> bound,bool& binds){
@@ -41,7 +41,7 @@ void abbreviation(Parser& p){
     require(accepts(sortOf(body,vars,lang,lang),result),"abbreviation result mismatch");
     bool binds=false;
     inspectTemplate(body,{},binds);
-    macros.emplace(n,Macro{move(params),move(body),binds});
+    macros.emplace(n,Macro{move(params),move(body),binds,result});
 }
 
 void collect(const Tree& t,set<string>& out,const map<string,string>& vars,bool& symbolic){

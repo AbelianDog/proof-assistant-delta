@@ -252,6 +252,10 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
         require(proof.params.args.empty(),"instantiate schema first");
         return proof.goal;
     }
+    if(sigils&&t.tag=="program"){
+        require(t.args.size()==1&&t.args[0].args.empty(),"program expects a map name");
+        return program(t.args[0].tag);
+    }
     if(t.tag=="system_code"||t.tag=="reify"||t.tag=="endpoints")return eval(t,{});
     require(functions.count(t.tag),"expected expression, proof or translation "+t.tag);
     auto& params=functions.at(t.tag).args[1].args;

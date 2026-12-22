@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.20.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.21.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十二课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十三课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.20.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.21.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -285,6 +285,18 @@ One 有 Start。Two 继承 Start，又加了 Stop。公理也是规则，所以 
 count 的参数是系统定义。换成 Two 时仍能用同一段代码，这叫参数化。程序能读到系统实际登记的规则，这叫反射。
 
 练习　在 Two 中再加 `axiom Again: On;`。目前 size 只认识零到两项，会报 no matching case。试在最后一支后加逗号，再补 `More(_,More(_,More(_,End))) => 3`。第二行应变为 3。
+
+#chapter[第十四课　把翻译程序存成一个字]
+第十二课给 twice 一个开关状态，得到翻转两次后的状态。这次要保存 twice 的写法，包括它调用的 once。运行 `./delta textbook/lessons/14.delta`。
+#lesson("14")
+#output("INTERNALIZED Flip.twice in Archive [$saved : Word]\nVERIFIED $saved = Bits(Flip.twice)")
+Archive 的语言只有一种对象 Word。O 和 I 分别写一个零和一个一，Join 把两个字接在一起。例如 Join(I,O) 写的是 10。Bits 告诉 Delta 怎样用这三种写法保存程序。
+
+internalize 从 Flip.twice 出发找出所需定义，编成一个字，再读回来核对。现在 `$saved` 和手写的 Join(I,O) 同属 Word，可以用在 Archive 需要 Word 的地方。想看编码之前的程序，在文件末尾加 `print program(Flip.twice);`。
+
+练习　只把最后一行的 twice 改为 once。verify 会报错，因为保存的是调用两次的程序。再把上一行的 twice 也改成 once，就能通过。
+
+verify 核对的是程序内容。要说明翻转两次是否总能恢复原状，还得研究程序怎样执行。Archive 目前连一条推理规则都没有。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序
