@@ -243,7 +243,7 @@ void proofDef(Parser& p){
     }
     scripts.emplace(key,move(script));
 }
-Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
+Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
     if(numeral(t))return t;
     if(t.args.empty()&&snapshots.count(t.tag))return snapshots.at(t.tag).second;
     if(t.args.empty()&&expressions.count(t.tag))return expressions.at(t.tag);
@@ -251,6 +251,10 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
         auto& proof=scripts.at(t.tag);
         require(proof.params.args.empty(),"instantiate schema first");
         return proof.goal;
+    }
+    if(sigils&&t.tag=="execution"){
+        require(t.args.size()==1,"execution expects a map call");
+        return execution(t.args[0]);
     }
     if(sigils&&t.tag=="program"){
         require(t.args.size()==1&&t.args[0].args.empty(),"program expects a map name");
@@ -276,7 +280,7 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr){
         if(inputs)inputs->push_back(params[i].args[0].tag=="Proof"?scripts.at(a.tag).goal:env[key]);
         call.args.emplace_back(key);
     }
-    return eval(call,env);
+    return eval(call,env,trace);
 }
 
 // Print the declared notation, keeping nested operators explicitly grouped.

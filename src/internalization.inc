@@ -138,6 +138,11 @@ void readProgram(const Tree& t,vector<string>& tags,set<string>& seen,const stri
 struct Representation {
     string system,type;
     Tree zero,one,join,unit,combine,wrap;
+    // A structural view may give selected (label, arity) pairs native names.
+    bool structural=false;
+    Tree empty,more,node;
+    map<pair<string,size_t>,string> direct;
+    map<string,string> variadic;
 };
 map<string,Representation> representations;
 using Holes=vector<const Tree*>;
@@ -164,6 +169,7 @@ Tree targetPattern(Parser& p,const Representation& r,const string& label,size_t 
         if(weighted)*weighted=args.size()==3;
         for(auto& arg:args){
             require(types.emplace(arg,r.type).second,"duplicate representation parameter");
+            if(label=="node"&&holes.empty())types.at(arg)="nat";
             holes.emplace(arg,"#"+to_string(holes.size()));
         }
     }
@@ -193,15 +199,7 @@ Tree targetPattern(Parser& p,const Representation& r,const string& label,size_t 
     return body;
 }
 
-void representationDef(Parser& p){
-    auto name=p.name();
-    require(!representations.count(name),"duplicate representation "+name);
-    Representation r;
-    p.expect("in");r.system=p.name();auto lang=langOf(r.system);
-    p.expect(":");r.type=p.name();
-    require(sorts.count(r.type)&&sorts.at(r.type)==lang,"foreign representation sort");
-    p.expect("{");
-    if(localOps.count(lang))p.ops=localOps.at(lang);
+void binaryPatterns(Parser& p,Representation& r){
     r.zero=targetPattern(p,r,"zero",0);
     r.one=targetPattern(p,r,"one",0);
     bool weighted=false;
@@ -213,6 +211,54 @@ void representationDef(Parser& p){
         r.unit=targetPattern(p,r,"unit",0);
         r.combine=targetPattern(p,r,"combine",2);
     }
+}
+
+void structuralPatterns(Parser& p,Representation& r,const string& lang){
+    r.structural=true;
+    set<string> used;
+    if(p.peek()=="empty"){
+        r.empty=targetPattern(p,r,"empty",0);
+        r.more=targetPattern(p,r,"more",2);
+        Holes holes(2);
+        require(!unpack(r.more,r.empty,holes),"ambiguous child list");
+        if(p.peek()=="node"){
+            r.node=targetPattern(p,r,"node",2);
+            used.insert(r.node.tag);
+        }else require(p.peek()=="case","expected node or structural cases");
+    }
+    while(p.take("case")){
+        require(p.quoted(),"expected quoted program label");
+        string label=p.peek().substr(1,p.peek().size()-2);++p.pos;
+        bool list=p.take("(");
+        if(list){p.expect("*");p.expect(")");}
+        p.expect("=");auto ctor=p.name();p.expect(";");
+        if(localOps.count(lang)&&ctor.find('.')==string::npos)ctor=lang+"."+ctor;
+        require(signature.count(ctor)&&owner.at(ctor)==lang&&!binders.count(ctor),
+                "expected local nonbinding constructor "+ctor);
+        auto& sig=signature.at(ctor);
+        require(accepts(sig.first,r.type),"wrong structural result sort "+ctor);
+        // A direct constructor may require a narrower sort in one field.
+        // sortOf checks the actual child after the entire term is assembled.
+        require(used.insert(ctor).second,"ambiguous structural constructor "+ctor);
+        if(list){
+            require(!r.more.tag.empty()&&sig.second.size()==1,"expected child list and unary constructor");
+            require(r.variadic.emplace(label,ctor).second,"duplicate list case "+label);
+        }else require(r.direct.emplace(make_pair(label,sig.second.size()),ctor).second,
+                      "duplicate structural case "+label);
+    }
+}
+
+void representationDef(Parser& p){
+    auto name=p.name();
+    require(!representations.count(name),"duplicate representation "+name);
+    Representation r;
+    p.expect("in");r.system=p.name();auto lang=langOf(r.system);
+    p.expect(":");r.type=p.name();
+    require(sorts.count(r.type)&&sorts.at(r.type)==lang,"foreign representation sort");
+    p.expect("{");
+    if(localOps.count(lang))p.ops=localOps.at(lang);
+    if(p.peek()=="empty"||p.peek()=="case")structuralPatterns(p,r,lang);
+    else binaryPatterns(p,r);
     if(p.peek()=="wrap")r.wrap=targetPattern(p,r,"wrap",1);
     p.expect("}");p.ops=ops;
     representations.emplace(name,move(r));
@@ -234,6 +280,84 @@ Packed fillPattern(const Tree& pattern,Packed* args){
     }
     return result;
 }
+// Structural layouts do not use the binary stream or its tag dictionary.
+// When a fallback is declared, 1 followed by three digits per byte is a
+// canonical nat leaf even for leading zero bytes. No arithmetic is evaluated.
+string labelDigits(const string& name){
+    string result="1";
+    for(unsigned char c:name){
+        tick();
+        result.push_back(char('0'+c/100));
+        result.push_back(char('0'+c/10%10));
+        result.push_back(char('0'+c%10));
+    }
+    return result;
+}
+Packed packStructure(const Representation& r,const Tree& t){
+    Frame frame(depth);tick();
+    auto it=r.direct.find({t.tag,t.args.size()});
+    if(it!=r.direct.end()){
+        Packed out{Tree(it->second)};
+        for(auto& child:t.args){
+            auto part=packStructure(r,child);
+            out.height=max(out.height,part.height+1);
+            if(out.height>240)throw Limit{};
+            out.term.args.push_back(move(part.term));
+        }
+        return out;
+    }
+    auto group=r.variadic.find(t.tag);
+    require(group!=r.variadic.end()||!r.node.tag.empty(),"missing structural case "+t.tag+"/"+to_string(t.args.size()));
+    auto list=fillPattern(r.empty,nullptr);
+    for(auto i=t.args.rbegin();i!=t.args.rend();++i){
+        Packed args[]={packStructure(r,*i),move(list)};
+        list=fillPattern(r.more,args);
+    }
+    if(group!=r.variadic.end()){
+        if(list.height>=240)throw Limit{};
+        Tree parent(group->second);
+        parent.args.push_back(move(list.term));
+        return {move(parent),list.height+1};
+    }
+    Packed args[]={{Tree(labelDigits(t.tag))},move(list)};
+    return fillPattern(r.node,args);
+}
+void checkStructure(const Representation& r,const Tree& t,const Tree& actual){
+    Frame frame(depth);tick();
+    auto it=r.direct.find({t.tag,t.args.size()});
+    if(it!=r.direct.end()){
+        require(it->second==actual.tag&&actual.args.size()==t.args.size(),
+                "structural constructor mismatch for "+t.tag);
+        for(size_t i=0;i<t.args.size();++i)checkStructure(r,t.args[i],actual.args[i]);
+        return;
+    }
+    Holes fields(2);
+    auto group=r.variadic.find(t.tag);
+    if(group!=r.variadic.end()){
+        require(actual.tag==group->second&&actual.args.size()==1,"expected structural list for "+t.tag);
+        fields[1]=&actual.args.front();
+    }else{
+        require(!r.node.tag.empty()&&unpack(r.node,actual,fields),"expected structural node for "+t.tag);
+        auto& label=fields[0]->tag;
+        require(numeral(*fields[0])&&label[0]=='1'&&label.size()==1+3*t.tag.size(),
+                "structural label length mismatch for "+t.tag);
+        size_t pos=1;
+        for(unsigned char c:t.tag){
+            tick();
+            int value=0;
+            for(int i=0;i<3;++i)value=10*value+label[pos++]-'0';
+            require(value==c,"structural label mismatch for "+t.tag);
+        }
+    }
+    auto tail=fields[1];
+    for(auto& child:t.args){
+        require(unpack(r.more,*tail,fields),"missing structural child of "+t.tag);
+        checkStructure(r,child,*fields[0]);
+        tail=fields[1];
+    }
+    require(unpack(r.empty,*tail,fields),"unexpected structural child of "+t.tag);
+}
+
 Packed blockWeight(const Representation& r,size_t width){
     Frame frame(depth);
     if(width==1)return fillPattern(r.unit,nullptr);
@@ -288,6 +412,7 @@ void checkEncoding(const Representation& r,const Tree& code,const Tree& term){
     require(accepts(sortOf(term,{},lang,lang),r.type),"wrong internalization sort");
     Holes top{&term};
     if(!r.wrap.tag.empty())require(unpack(r.wrap,term,top),"wrong representation wrapper");
+    if(r.structural)return checkStructure(r,code,*top[0]);
     string bytes;
     auto bits=readBits(r,*top[0],bytes,0);
     require(bits==1+bytes.size()*8,"incomplete program byte");
@@ -295,25 +420,70 @@ void checkEncoding(const Representation& r,const Tree& code,const Tree& term){
     readProgram(code,tags,seen,bytes,offset);
     require(offset==bytes.size(),"trailing program bytes");
 }
+// Record only successful function applications. Children are the calls made
+// while evaluating the scrutinee and selected RHS, in evaluation order.
+void chargeValue(const Tree& t){
+    Frame frame(depth);tick();
+    for(auto& a:t.args)chargeValue(a);
+}
+void recordCall(Tree& trace,const string& name,vector<Tree> args,Tree subject,
+                size_t branch,Tree children,const Tree& output){
+    for(auto& value:args)chargeValue(value);
+    chargeValue(subject);
+    chargeValue(output);
+    Tree call("Call");
+    call.args.emplace_back(name);
+    call.args.emplace_back("Args",move(args));
+    call.args.push_back(move(subject));
+    call.args.emplace_back(to_string(branch));
+    children.tag="Calls";
+    call.args.push_back(move(children));
+    call.args.push_back(output);
+    trace.args.push_back(move(call));
+}
+Tree execution(const Tree& call){
+    Tree result("ExecutionV1");
+    result.args.push_back(program(call.tag));
+    for(auto& a:call.args)
+        require(numeral(a)||(a.args.empty()&&expressions.count(a.tag)),
+                "execution expects an expression variable or numeral");
+    Tree trace;
+    observe(call,nullptr,&trace);
+    require(trace.args.size()==1,"expected one root call");
+    result.args.push_back(move(trace.args.front()));
+    return result;
+}
 void internalize(Parser& p,const string& name,bool verify){
     auto format=p.name();
     require(representations.count(format),"unknown representation "+format);
     const auto& r=representations.at(format);
-    p.expect("(");auto entry=p.name();p.expect(")");p.expect(";");
-    auto code=program(entry);
+    p.expect("(");auto entry=p.name();
+    bool run=p.peek()=="(";
+    Tree query(entry);
+    if(run)query.args=p.list([&]{return p.expr();});
+    p.expect(")");p.expect(";");
+    auto code=run?execution(query):program(entry);
     p.checkHeight(code);
     if(verify){
         require(expressions.count(name),"unknown encoded expression "+name);
         checkEncoding(r,code,expressions.at(name));
-        cout<<"VERIFIED "<<name<<" = "<<format<<"("<<entry<<")\n";
+        cout<<"VERIFIED "<<name<<" = "<<format<<"("<<query;
+        if(run&&query.args.empty())cout<<"()";
+        cout<<")\n";
         return;
     }
     require(!expressions.count(name)&&!snapshots.count(name),"duplicate expr "+name);
-    string bytes;map<string,size_t> tags;
-    writeProgram(code,tags,bytes);
-    auto packed=packBits(r,bytes,0,bytes.size()*8+1);
+    Packed packed;
+    if(r.structural)packed=packStructure(r,code);
+    else{
+        string bytes;map<string,size_t> tags;
+        writeProgram(code,tags,bytes);
+        packed=packBits(r,bytes,0,bytes.size()*8+1);
+    }
     if(!r.wrap.tag.empty())packed=fillPattern(r.wrap,&packed);
     checkEncoding(r,code,packed.term);
     expressions.emplace(name,move(packed.term));
-    cout<<"INTERNALIZED "<<entry<<" in "<<r.system<<" ["<<name<<" : "<<r.type<<"]\n";
+    cout<<"INTERNALIZED "<<query;
+    if(run&&query.args.empty())cout<<"()";
+    cout<<" in "<<r.system<<" ["<<name<<" : "<<r.type<<"]\n";
 }

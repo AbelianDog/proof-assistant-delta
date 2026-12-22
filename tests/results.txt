@@ -534,4 +534,47 @@ ok weighted packing in another system
 ok wrong digit weight rejected
 ok reject wrong weight composition
 ok old reify cannot serve as program encoding
-536 tests passed
+ok structural fallback and ordered nested calls
+ok structural word without a call
+ok verify compares actual input
+ok program cannot stand for an execution
+ok execution requires a value
+ok execution checks input sort
+ok calling a nullary map differs from quoting it
+ok explicit empty argument list in output
+ok trace captures private calls in match
+ok binary V1 can also transport executions
+ok trace keeps failure
+ok trace keeps budget exhaustion
+ok structural label must take nat
+ok duplicate direct case
+ok direct constructors are exclusive
+ok fallback root reserved
+ok ambiguous structural list
+ok actual field type checked
+ok structural fallback supports scoped languages
+ok declared case may use subsorts
+ok structural representation of PA translator
+ok independent table theory checks both executions
+ok different translation changes the theorem
+ok old claim fails after changing the program
+ok unhandled labels fail closed
+ok target proof needs no translation or source language
+ok target rejects wrong branch
+ok target rejects false output
+ok target checks equality to embedded program
+ok target rejects out of order second match
+ok verify can check exported trace
+ok verify rejects exported trace with altered output
+ok recursive trace checked by Reader
+ok changed fold changes expected output
+ok Reader adapts to a different number of successors
+ok recursive certificate checked without PA, CPL or the translation
+ok changed recursive body with original outputs
+ok changed base with original outputs
+ok wrong nested return
+ok wrong matched object
+ok list case requires a unary constructor
+ok list case requires list operations
+ok wrong variadic label
+579 tests passed

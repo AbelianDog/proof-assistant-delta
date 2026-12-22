@@ -1,8 +1,10 @@
-# Delta 0.21.0
+# Delta 0.22.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
-**[读教程 PDF](textbook/Delta.pdf)** · [十四个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+**[读教程 PDF](textbook/Delta.pdf)** · [十五个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+
+0.22 可以把程序和一次执行直接写成目标语言的构造子。见[第十五课](textbook/lessons/15.delta)、[两行表的审阅规则](examples/execution.delta)和[由第三个系统核验 Code.letter 的递归调用](theories/classical/pa/trace.delta)。
 
 0.21 可以把实际翻译程序连同依赖编码成目标系统的表达式。先运行[第十四课](textbook/lessons/14.delta)，再看[把 Code.formula 编成 PA 闭项](INTERNALIZATION.md)。生成时自动解码核对。PA 中的一般执行关系仍待定义。
 

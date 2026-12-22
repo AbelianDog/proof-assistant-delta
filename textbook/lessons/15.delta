@@ -1,0 +1,26 @@
+language Switch { State ::= On | Off; }
+system S using Switch {}
+translation Flip: S -> S {
+    fold once: State -> State { On => Off; Off => On; }
+    compose twice = Flip.once then Flip.once;
+}
+
+language Records {
+    Data ::= Nil | Cons(Data,Data) | Raw(nat,Data)
+           | Run(Data,Data) | Light | Dark;
+}
+system Archive using Records {}
+representation View in Archive : Data {
+    empty = Nil;
+    more($x,$xs) = Cons($x,$xs);
+    node($label,$xs) = Raw($label,$xs);
+    case "ExecutionV1" = Run;
+    case "On" = Light;
+    case "Off" = Dark;
+}
+
+expr $start : State = On;
+internalize $code = View(Flip.twice);
+internalize $run = View(Flip.twice($start));
+verify $run = View(Flip.twice($start));
+print execution(Flip.twice($start));

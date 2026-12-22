@@ -1093,4 +1093,85 @@ run('wrong digit weight rejected',weighted+wrong+'verify $saved = Bad(Flip.twice
 run('reject wrong weight composition',weighted+wrong.replace('unit = O','unit = I').replace('Join($a,$b)','Join($b,$a)')+
     'verify $saved = Bad(Flip.twice);',1,'wrong representation',fuel=500000)
 run('old reify cannot serve as program encoding',lesson14+'snapshot $old = reify(Flip.twice); verify $old = Bits(Flip.twice);',1,'unknown encoded expression')
+lesson15=source('textbook/lessons/15.delta')
+run('structural fallback and ordered nested calls',lesson15,0,
+    'Calls(Call(Flip.once, Args(On), On, 1, Calls, Off), Call(Flip.once, Args(Off), Off, 2, Calls, On))')
+run('structural word without a call',lesson15,0,'INTERNALIZED Flip.twice in Archive')
+run('verify compares actual input',lesson15.replace('verify $run = View(Flip.twice($start));',
+    'expr $other:State = Off; verify $run = View(Flip.twice($other));'),1,'structural constructor mismatch')
+run('program cannot stand for an execution',lesson15.replace('verify $run','verify $code'),1,'structural constructor mismatch')
+run('execution requires a value',lesson15.replace('twice($start)','twice(Flip.once($start))'),1,'expression variable or numeral')
+run('execution checks input sort',lesson15.replace('twice($start)','twice(0)'),1,'expected State')
+run('calling a nullary map differs from quoting it',lesson15.replace('fold once:', 'map start($i:nat)->State { On } map pick()->State { Off } fold once:')+
+    'internalize $v = View(Flip.pick()); verify $v = View(Flip.pick()); print execution(Flip.start(3));',0,
+    'Call(Flip.start, Args(3), Unit, 1, Calls, On)')
+run('explicit empty argument list in output',lesson15.replace('fold once:', 'map pick()->State { Off } fold once:')+
+    'internalize $v = View(Flip.pick()); verify $v = View(Flip.pick());',0,'VERIFIED $v = View(Flip.pick())')
+run('trace captures private calls in match',parity+'print execution(Direct.color($ticket));',0,
+    'Call(#map.Paint.color.choose, Args(1729), false, 2, Calls(Call(#map.Paint.color.even, Args(1729), 9, 6, Calls, false)), Blue)')
+run('binary V1 can also transport executions',lesson14+'''
+expr $on:State = On;
+internalize $run = Bits(Flip.twice($on));
+verify $run = Bits(Flip.twice($on));
+''',0,'VERIFIED $run',fuel=500000)
+run('trace keeps failure',lesson15.replace('compose twice = Flip.once then Flip.once;',
+    'map twice($x:State)->State { match $x { Off => On } }'),1,'no matching case')
+run('trace keeps budget exhaustion',lesson15.replace('compose twice = Flip.once then Flip.once;',
+    'map twice($x:State)->State { Flip.twice($x) }'),2,'Incomplete')
+mutation('structural label must take nat',lesson15,'Raw(nat,Data)','Raw(Data,Data)','sort mismatch')
+mutation('duplicate direct case',lesson15,'case "Off"','case "On"','duplicate structural case')
+mutation('direct constructors are exclusive',lesson15,'= Dark;','= Light;','ambiguous structural constructor')
+mutation('fallback root reserved',lesson15,'= Run;','= Raw;','ambiguous structural constructor')
+mutation('ambiguous structural list',lesson15,'empty = Nil','empty = Cons(Nil,Nil)','ambiguous child list')
+mutation('actual field type checked',lesson15,'| Run(Data,Data)','| Run(nat,Data)','sort mismatch')
+run('structural fallback supports scoped languages',lesson15.replace('language Records {','language Records scoped {')
+    .replace('Archive : Data','Archive : Records.Data'),0,'VERIFIED')
+run('declared case may use subsorts',lesson15.replace('Data ::= Nil','D ::= Light | Dark; Data ::= D | Nil')
+    .replace(' | Light | Dark;',';'),0,'VERIFIED')
+run('structural representation of PA translator',
+    arithmetic('hilbert','logic','substitution','pa','encoding')+
+    lesson15[lesson15.index('language Records'):lesson15.index('expr $start')]+
+    'internalize $saved = View(Code.formula); verify $saved = View(Code.formula);',
+    0,'VERIFIED $saved',fuel=500000)
+audit=source('examples/execution.delta')
+run('independent table theory checks both executions',audit,0,'PASS Audit.FromDark')
+run('different translation changes the theorem',audit.replace('On => Off','On => On').replace(
+    'Returns($table,Light,Dark,$a)','Returns($table,Light,Light,$a)'),0,'PASS Audit.FromLight')
+mutation('old claim fails after changing the program',audit,'On => Off','On => On','conclusion mismatch')
+mutation('unhandled labels fail closed',audit,'case "Off" = Dark;','','missing structural case Off/0')
+# Recheck printed target objects in a fresh process without the original map.
+book,light,dark=internalization.output(exe,audit+'print $table; print $a; print $b;')[-3:]
+only_target=audit[audit.index('language Tables'):audit.index('// Direct renaming')]
+standalone=only_target+f'expr $table:Data = {book}; expr $a:Data = {light}; expr $b:Data = {dark};\n'+audit[audit.index('proof FromLight'):]
+run('target proof needs no translation or source language',standalone,0,'PASS Audit.FromDark')
+run('target rejects wrong branch',standalone.replace('Dark, Second, NoCalls','Dark, First, NoCalls'),1,'conclusion mismatch')
+run('target rejects false output',standalone.replace('Second, NoCalls, Light','Second, NoCalls, Dark'),1,'conclusion mismatch')
+run('target checks equality to embedded program',standalone.replace('Group(Alias, Ends(Title, Title))','Title',1),1,'conclusion mismatch')
+run('target rejects out of order second match',standalone.replace('Row(Light, Dark)','Row(Dark, Dark)')
+    .replace(audit[audit.index('proof FromLight'):audit.index('proof FromDark')],''),1,'condition rejected #Audit.different')
+run('verify can check exported trace',audit.split('internalize $table')[0]+f'expr $copy:Data = {light}; verify $copy = Native(Flip.once($on));',0,'VERIFIED')
+run('verify rejects exported trace with altered output',audit.split('internalize $table')[0]+
+    'expr $copy:Data = '+light.replace('NoCalls, Dark','NoCalls, Light')+'; verify $copy = Native(Flip.once($on));',1,'structural constructor mismatch')
+reader=arithmetic('trace')
+letters=arithmetic('hilbert','logic','substitution','pa','encoding')+reader
+run('recursive trace checked by Reader',letters,0,'PASS Reader.Inspect',fuel=2000000)
+shorter=letters.replace('Next($j) => S(S($j))','Next($j) => S($j)')
+run('changed fold changes expected output',shorter,1,'conclusion mismatch',fuel=2000000)
+run('Reader adapts to a different number of successors',shorter.replace('Succ(Succ($one))','Succ($one)'),0,
+    'PASS Reader.Inspect',fuel=2000000)
+leaf,step=internalization.output(exe,letters+'print $leaf; print $step;',2000000)[-2:]
+def in_reader(a,b):
+    return reader.split('representation View')[0]+f'expr $leaf:Data={a}; expr $step:Data={b};\n'+reader[reader.index('expr $one'):]
+run('recursive certificate checked without PA, CPL or the translation',in_reader(leaf,step),0,'PASS Reader.Inspect',fuel=2000000)
+tampered=in_reader(leaf,step).replace('Succ(Succ(Rec(Child)))','Succ(Rec(Child))')
+run('changed recursive body with original outputs',tampered,1,'condition rejected #Reader.result',fuel=2000000)
+run('changed base with original outputs',in_reader(leaf,step).replace('Arm(Start, Succ(Base))','Arm(Start, Base)'),1,
+    'condition rejected #Reader.result',fuel=2000000)
+run('wrong nested return',in_reader(leaf,step.replace('NoCalls, Succ(Base)','NoCalls, Base')),1,'premise mismatch',fuel=2000000)
+run('wrong matched object',in_reader(leaf,step.replace('Arg(Advance(Start)), Advance(Start)','Arg(Advance(Start)), Start')),1,
+    'conclusion mismatch',fuel=2000000)
+mutation('list case requires a unary constructor',lesson15,'case "On" = Light','case "On"(*) = Light','expected child list and unary')
+mutation('list case requires list operations',audit,'case "Args" = Argument','case "Args"(*) = Argument','expected child list and unary')
+run('wrong variadic label',letters.replace('case "Dependencies"','case "Other"'),1,
+    'condition rejected #Reader.result',fuel=2000000)
 print(count,'tests passed')

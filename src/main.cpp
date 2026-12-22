@@ -616,7 +616,7 @@ struct Runtime {
         }
         p.expect("}");
     }
-    Tree eval(const Tree&t,const Env&env){
+    Tree eval(const Tree&t,const Env&env,Tree* trace=nullptr){
         Frame frame(depth);tick();
         if(numeral(t))return t;
         string h=t.tag;
@@ -638,7 +638,7 @@ struct Runtime {
             return bundle(defs.at(t.args[0].tag));
         }
         vector<Tree> a;
-        for(auto&v:t.args)a.push_back(eval(v,env));
+        for(auto&v:t.args)a.push_back(eval(v,env,trace));
         if(h=="#systemName"||h=="#rulesOf"||h=="#ruleNames"||h=="#declarationsOf")
             return inspectSystem(h.substr(1),a);
         if(h=="#lastDigit"||h=="#dropDigit"){
@@ -687,12 +687,17 @@ struct Runtime {
             for(size_t i=0;i<a.size();++i){
                 auto&v=f[1].args[i];typed(a[i],v.args[0].tag);local[v.tag]=a[i];
             }
-            auto arg=eval(f[3],local);
+            Tree children;
+            auto nested=trace?&children:nullptr;
+            auto arg=eval(f[3],local,nested);
             for(size_t j=4;j<f.size();++j){
                 Env bindings;
                 if(!match(f[j].args[0],arg,bindings,sigils))continue;
                 for(auto&v:bindings)local[v.first]=v.second;
-                auto out=eval(f[j].args[1],local);typed(out,f[2].tag);return out;
+                auto out=eval(f[j].args[1],local,nested);
+                typed(out,f[2].tag);
+                if(trace)recordCall(*trace,h,move(a),move(arg),j-3,move(children),out);
+                return out;
             }
             throw runtime_error("no matching case in "+h);
         }

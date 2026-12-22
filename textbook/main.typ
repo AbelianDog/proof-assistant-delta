@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.21.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.22.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十三课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十四课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.21.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.22.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -296,7 +296,17 @@ internalize 从 Flip.twice 出发找出所需定义，编成一个字，再读�
 
 练习　只把最后一行的 twice 改为 once。verify 会报错，因为保存的是调用两次的程序。再把上一行的 twice 也改成 once，就能通过。
 
-verify 核对的是程序内容。要说明翻转两次是否总能恢复原状，还得研究程序怎样执行。Archive 目前连一条推理规则都没有。
+这一课的 verify 核对程序内容。要说明翻转两次是否总能恢复原状，还得研究程序怎样执行。Archive 目前连一条推理规则都没有。
+
+#chapter[第十五课　读一次翻译的执行记录]
+上次保存了程序。这次还想知道两次翻转各选了哪一行。运行 `./delta textbook/lessons/15.delta`，看输出末尾的两次 once。
+#lesson("15")
+#code("Call(Flip.once, Args(On), On, 1, Calls, Off)\nCall(Flip.once, Args(Off), Off, 2, Calls, On)","从最后一行摘出的两个子调用")
+第一行读作“给 once 传入 On，拿 On 去匹配，选中第 1 支，没有子调用，返回 Off”。第二次收到 Off，选中第 2 支，返回 On。
+
+`$code` 保存程序，`$run` 还包含这次运行。加一行 `print $run;` 看目标表达式。View 用 Light 写 On，用 Dark 写 Off。没有专门取名的节点用 Raw 存标签，用 Nil 和 Cons 存子项。
+
+练习　把起始状态改为 Off。两个分支的顺序会变成 2、1。试运行 `./delta --brief examples/execution.delta`，看 Audit 怎样用自己的两条规则检查一次翻转。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

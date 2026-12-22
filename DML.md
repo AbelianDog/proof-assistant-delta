@@ -1,4 +1,4 @@
-# DML 0.21.0 使用手册
+# DML 0.22.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
 
@@ -288,10 +288,36 @@ verify $saved = Bits(Flip.twice);
 ```
 
 - `print program(Flip.twice);` 查看编译后的 ProgramV1 及其依赖。`snapshot $v = program(Flip.twice);` 保存元层的 Code 值，`verify $v;` 复查快照。
-- representation 按顺序填写两个固定位值和拼接模板。每个参数恰用一次。模板只接受目标文法的无绑定构造子、数字和自己的参数。两个位值必须互异，也不能匹配拼接模板。
+- 二进制 representation 按顺序填写两个固定位值和拼接模板。每个参数恰用一次。模板只接受目标文法的无绑定构造子、数字和自己的参数。两个位值必须互异，也不能匹配拼接模板。
 - join 可以有第三个形参，表示右块权重。此时须依次声明单个位的 unit 和连接两段权重的 combine。两种形式最后都可以写一元 wrap。见 [PA 的 Binary](theories/classical/pa/program.delta)。
-- internalize 右侧接受一个限定映射名。生成并反向核对成功后，左侧成为普通对象表达式，可以进入证明。`verify $saved = Bits(Flip.twice);` 会重新读取当前入口并核对已有的 Word。它不会登记定理。
+- internalize 右侧写限定映射名时只取程序。生成并反向核对成功后，左侧成为普通对象表达式，可以进入证明。`verify $saved = Bits(Flip.twice);` 会重新读取当前入口并核对已有的 Word。它不会登记定理。
 - ProgramV1 只支持表达式映射的一个片段。遇到证明映射、动态查询、导入规则等会报错。遇到 Incomplete 时先检查预算和生成的项高。完整边界、运行命令和字节格式见[内部化说明](INTERNALIZATION.md)。
+
+### 直接映射构造子和记录执行
+
+[第十五课](textbook/lessons/15.delta)提供一个可以独立运行的例子。
+
+```delta
+representation View in Archive : Data {
+    empty = Nil;
+    more($x,$xs) = Cons($x,$xs);
+    node($label,$xs) = Raw($label,$xs);
+    case "ExecutionV1" = Run;
+    case "On" = Light;
+    case "Off" = Dark;
+}
+expr $start : State = On;
+internalize $code = View(Flip.twice);
+internalize $run = View(Flip.twice($start));
+verify $run = View(Flip.twice($start));
+print execution(Flip.twice($start));
+```
+
+- case 根据双引号中的内部标签和右侧构造子的元数选用，保留孩子次序。不同 case 必须使用不同目标构造子。只写 case 也可以，缺少分支会报告 missing structural case。
+- empty 与 more 定义空列表和非空列表。可写 `case "Dependencies"(*) = Definitions;` 将任意个孩子放进列表再交给一元构造子。固定元数优先。可选的 node 把剩余节点保存为 nat 标签和孩子列表，需放在 case 之前。结构表示也可在最后写 wrap。
+- 不带实参表取程序，带实参表取一次成功的执行记录，零参数调用也要写括号。实参是已有的对象表达式元变量或十进制数字。想先运行另一个映射时，先把它的结果保存到元变量。
+- print execution 展示程序和调用树。Call 按顺序列出函数名、参数、匹配对象、分支序号、有序子调用与返回值。分支从 1 起算。verify 会重跑给定调用并核对记录。两种表示都可以保存执行记录。
+- 要从记录推出结论，需在目标系统中给出规则和证明。见[运行方式及证据边界](INTERNALIZATION.md)。
 
 ### fold 按构造子翻译
 

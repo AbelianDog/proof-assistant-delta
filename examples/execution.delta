@@ -1,0 +1,89 @@
+// Source. Change either result and see which proof must be updated.
+language Switch { State ::= On | Off; }
+system S using Switch {}
+translation Flip: S -> S {
+    fold once: State -> State { On => Off; Off => On; }
+}
+
+// A small independent theory of two-row tables. Both keys may be the same.
+language Tables {
+    Sign ::= Light | Dark;
+    Data ::= Sign | Book(Data,Data) | Entry(Data,Data) | Definitions(Data,Data)
+           | Table(Data,Data,Data,Data,Data,Data) | Row(Data,Data)
+           | Parameters(Data) | InputOf(Data) | Kind | Input | Name
+           | Run(Data,Data) | Call(Data,Data,Data,Data,Data,Data)
+           | Argument(Data) | First | Second | NoCalls
+           | Group(Data,Data) | Alias | Ends(Data,Data)
+           | Theory(Data,Data) | Title | Grammar(Data,Data,Data,Data)
+           | Alphabet | SortOf(Data) | Constructor(Data,Data);
+    Claim ::= Returns(Data,Sign,Sign,Data);
+}
+abbr Program($header:Data,$system:Data,$k:Sign,$u:Sign,$j:Sign,$v:Sign):Data =
+    Book(Entry(Name,$header),
+         Definitions($system,Table(Name,Parameters(InputOf(Kind)),Kind,Input,
+                                   Row($k,$u),Row($j,$v))));
+abbr Record($program:Data,$x:Sign,$row:Data,$y:Sign):Data =
+    Run($program,Call(Name,Argument($x),$x,$row,NoCalls,$y));
+
+system Audit using Tables {
+    derive Claim;
+    condition different($x:Sign,$y:Sign) {
+        match eq($x,$y) { true => false, false => true }
+    }
+    rule ReadFirst($h:Data,$s:Data,$x:Sign,$y:Sign,$j:Sign,$v:Sign) {
+        conclude Returns(Program($h,$s,$x,$y,$j,$v),$x,$y,
+            Record(Program($h,$s,$x,$y,$j,$v),$x,First,$y));
+    }
+    rule ReadSecond($h:Data,$s:Data,$k:Sign,$u:Sign,$x:Sign,$y:Sign) {
+        where different($k,$x);
+        conclude Returns(Program($h,$s,$k,$u,$x,$y),$x,$y,
+            Record(Program($h,$s,$k,$u,$x,$y),$x,Second,$y));
+    }
+}
+
+// Direct renaming preserves arity and order. No digits, bits or fallback.
+representation Native in Audit : Data {
+    case "Code" = Book;
+    case "ProgramV1" = Entry;
+    case "Dependencies" = Definitions;
+    case "Function" = Table;
+    case "Case" = Row;
+    case "Params" = Parameters;
+    case "$value" = InputOf;
+    case "$value" = Input;
+    case "State" = Kind;
+    case "Flip.once" = Name;
+    case "On" = Light;
+    case "Off" = Dark;
+
+    case "ExecutionV1" = Run;
+    case "Call" = Call;
+    case "Args" = Argument;
+    case "1" = First;
+    case "2" = Second;
+    case "Calls" = NoCalls;
+
+    case "Translation" = Group;
+    case "Flip" = Alias;
+    case "Endpoints" = Ends;
+    case "System" = Theory;
+    case "S" = Title;
+    case "Language" = Grammar;
+    case "Switch" = Alphabet;
+    case "Sort" = SortOf;
+    case "Ctor" = Constructor;
+}
+
+expr $on : State = On;
+expr $off : State = Off;
+internalize $table = Native(Flip.once);
+internalize $a = Native(Flip.once($on));
+internalize $b = Native(Flip.once($off));
+verify $b = Native(Flip.once($off));
+
+proof FromLight in Audit : Returns($table,Light,Dark,$a) {
+    1. Returns($table,Light,Dark,$a) by ReadFirst;
+}
+proof FromDark in Audit : Returns($table,Dark,Light,$b) {
+    1. Returns($table,Dark,Light,$b) by ReadSecond;
+}

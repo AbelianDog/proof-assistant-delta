@@ -14,6 +14,10 @@
 
 [program.delta](program.delta) 从编译后的表达式映射生成 PA 闭项，执行反向核对，再以 Nonzero 证明该项不等于零。见[精确运行命令和表示说明](../../../INTERNALIZATION.md)。本实验另行运行，加载的端点语言中登记了哪些变量也会影响编码。完整算术项很大，运行时建议使用 --brief。
 
+## 在第三个系统中核验 Code.letter
+
+[trace.delta](trace.delta) 对 Z 和 Next(Z) 分别取执行记录。Reader 检查基础分支和递归分支，最后证明 Next(Z) 在这份记录中产生三个后继。证明只依赖 Reader 的规则和给定的目标表达式。该规则适用于以零及其后继作初值、在一次递归结果外添加若干后继的片段。见[运行方法及限制](../../../INTERNALIZATION.md)。PA 内的一般执行关系仍待定义。
+
 ## 两个独立的系统
 
 [hilbert.delta](hilbert.delta) 采用 H1—H4 和唯一的推导规则 MP，¬A 是 A → F 的缩写。可直接读 Identity 的四行推导。它仅用 H1、H2 和 MP，实例见 [example.delta](example.delta)。原子使用有限编号 Z、Next(Z) 等，使编号成为公式本身的一部分，避免把名字的声明顺序当成编码。

@@ -1,4 +1,4 @@
-# Delta 0.21.0 实现地图
+# Delta 0.22.0 实现地图
 
 ## 证明行的展开与核验
 
@@ -10,11 +10,17 @@ replay 保持同行号的证明记录与已核验结论一一对应。同系统�
 
 src/lines.inc 在 Script 中记录前提行数。解析时限制引用方向和直接父系统关系。调用时 replay 先匹配目标和有序前提，再将已有证明记录填入模板开头，逐行核验实例。带前提的父模板在调用系统中重放，使子系统的证明可作为输入。封闭的父证明仍按原机制迁移。模板名不会成为新的规则，Translation 读取展开后的证明树。
 
+## 结构表示和具体执行记录
+
+[内部化机制](INTERNALIZATION.md)沿用 ProgramV1，执行记录的外层为 ExecutionV1。observe 将已求得的对象参数交给原有 eval。只有请求记录时才传入收集子调用的容器。新函数帧先核验参数，再收集匹配对象和所选分支的内部调用。返回值类型通过检查后，recordCall 才追加记录。参数求值产生的调用归入当时正在求值的调用者。失败时不会登记部分输出。
+
+structuralPatterns 静态检查直接构造子、变长列表和后备模板是否能区分。packStructure 与 checkStructure 直接遍历有序树。固定元数优先，随后是同标签的变长列表，再用通用节点保存标签和孩子列表。没有可用分支时拒绝。目标项仍通过 sortOf。核对执行记录需要再次运行程序。审阅理论只使用普通 DML 推导规则和侧条件，目标推导不调用原映射。
+
 ## 从运行时映射到目标项
 
 [src/internalization.inc](src/internalization.inc) 中的 program 从 functions 的实际定义出发，沿调用收集表达式映射、辅助计算、缩写和端点。端点提供语言、规则与条件声明，条件实现也加入待访问集合。每份函数只收集一次。Macro 额外保存声明的结果类别供 ProgramV1 使用。旧 reify 与 system_code 的树形保持不变。
 
-writeProgram 遍历有序树，packBits 通过用户声明的线性模板生成对象项，累积项高并在超限时中止。checkEncoding 使用 sortOf、readBits 和 readProgram 验证合式性及逆向读取，成功后才写 expressions。此路径不调用求值器执行待研究的映射，不创建证明记录。程序表示和可逆性论证见 [ProgramV1](INTERNALIZATION.md)。
+二进制路径的 writeProgram 遍历有序树，packBits 通过用户声明的线性模板生成对象项，累积项高并在超限时中止。checkEncoding 使用 sortOf、readBits 和 readProgram 验证合式性及逆向读取，成功后才写 expressions。仅引用程序时不调用求值器执行待研究的映射，不创建证明记录。程序表示和可逆性论证见 [ProgramV1](INTERNALIZATION.md)。
 
 ## 读取系统定义
 

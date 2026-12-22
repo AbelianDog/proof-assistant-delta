@@ -1,0 +1,100 @@
+// Read a unary fold in a separate theory. The base is a numeral, the
+// recursive body is any number of successors around a single recursive call.
+language Logs {
+    Data ::= Nil | Cons(Data,Data) | Raw(nat,Data)
+           | Book(Data,Data) | Entry(Data,Data) | Definitions(Data) | Name
+           | Fn(Data,Data,Data,Data,Data,Data) | Arm(Data,Data)
+           | ParamsOf(Data) | Typed(Data) | Domain | Range | Input
+           | Start | Advance(Data) | Child | Rec(Data) | Base | Succ(Data)
+           | Run(Data,Data) | Call(Data,Data,Data,Data,Data,Data)
+           | Arg(Data) | First | Second | NoCalls | OneCall(Data)
+           | Compare(Data,Data);
+    Claim ::= Evaluates(Data,Data,Data);
+}
+
+abbr FrameOf($x:Data,$branch:Data,$calls:Data,$out:Data):Data =
+    Call(Name,Arg($x),$x,$branch,$calls,$out);
+
+system Reader using Logs {
+    derive Claim;
+    condition result($program:Data,$branch:Data,$child:Data,$out:Data) {
+        // Peel one successor from both the selected body and the returned value.
+        private fits($rhs:Data,$value:Data,$row:Data,$previous:Data)->Bool {
+            match Compare($rhs,$value) {
+                Compare(Succ($r),Succ($v)) => fits($r,$v,$row,$previous),
+                Compare(Base,Base) => eq($row,First),
+                Compare(Rec(Child),$v) => eq(Compare($row,$v),Compare(Second,$previous)),
+                _ => false
+            }
+        }
+        private select($row:Data,$a:Data,$b:Data)->Data {
+            match $row { First => $a, Second => $b }
+        }
+        private find($defs:Data,$row:Data,$previous:Data,$value:Data)->Bool {
+            match $defs {
+                Cons(Fn(Name,ParamsOf(Typed(Domain)),Range,Input,
+                    Arm(Start,$a),Arm(Advance(Child),$b)),_) =>
+                        fits(select($row,$a,$b),$value,$row,$previous),
+                Cons(_,$rest) => find($rest,$row,$previous,$value),
+                _ => false
+            }
+        }
+        match $program {
+            Book(Entry(Name,_),Definitions($defs)) => find($defs,$branch,$child,$out),
+            _ => false
+        }
+    }
+    rule Leaf($p:Data,$v:Data) {
+        where result($p,First,NoCalls,$v);
+        conclude Evaluates(Start,$v,Run($p,FrameOf(Start,First,NoCalls,$v)));
+    }
+    rule Step($p:Data,$x:Data,$row:Data,$calls:Data,$u:Data,$v:Data) {
+        premise Evaluates($x,$u,Run($p,FrameOf($x,$row,$calls,$u)));
+        where result($p,Second,$u,$v);
+        conclude Evaluates(Advance($x),$v,Run($p,FrameOf(Advance($x),Second,
+            OneCall(FrameOf($x,$row,$calls,$u)),$v)));
+    }
+}
+
+// Keep the system definitions and other dependencies as data. Give names
+// only to the parts that Reader needs to inspect.
+representation View in Reader : Data {
+    empty = Nil;
+    more($x,$xs) = Cons($x,$xs);
+    node($label,$xs) = Raw($label,$xs);
+    case "Code" = Book;
+    case "Dependencies"(*) = Definitions;
+    case "ProgramV1" = Entry;
+    case "Code.letter" = Name;
+    case "Code.letter" = Rec;
+    case "Function" = Fn;
+    case "Case" = Arm;
+    case "Params" = ParamsOf;
+    case "$value" = Typed;
+    case "$value" = Input;
+    case "Index" = Domain;
+    case "Term" = Range;
+    case "Z" = Start;
+    case "Next" = Advance;
+    case "$j" = Child;
+    case "Zero" = Base;
+    case "S" = Succ;
+    case "ExecutionV1" = Run;
+    case "Call" = Call;
+    case "Args" = Arg;
+    case "1" = First;
+    case "2" = Second;
+    case "Calls" = NoCalls;
+    case "Calls" = OneCall;
+}
+
+expr $i : Index = Z;
+expr $j : Index = Next(Z);
+internalize $leaf = View(Code.letter($i));
+internalize $step = View(Code.letter($j));
+expr $one : Data = Succ(Base);
+expr $three : Data = Succ(Succ($one));
+proof Inspect in Reader : Evaluates(Advance(Start),$three,$step) {
+    1. Evaluates(Start,$one,$leaf) by Leaf;
+    2. Evaluates(Advance(Start),$three,$step) by Step from 1;
+}
