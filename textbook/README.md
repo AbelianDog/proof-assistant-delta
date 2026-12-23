@@ -29,7 +29,7 @@
 | [17](lessons/17.delta) | 用 Panel[[On]] 指明源系统和表达式 |
 | [18](lessons/18.delta) | 给同一个命题公式传入不同赋值 |
 
-读完第三课可以试试 [IPC 理论](../theories/ipc.delta) 和 [配套证明](../examples/ipc.delta)。按顺序一起加载两个文件。
+读完第三课可以试试 [IPC 理论](../theories/ipc.delta) 和 [配套证明](../examples/proofs/ipc-identity.delta)。按顺序一起加载两个文件。
 
 ## 维护
 
@@ -39,5 +39,3 @@
 typst compile --font-path textbook/typst-template textbook/main.typ textbook/Delta.pdf
 python -B -X utf8 tests/test.py ./delta.exe
 ```
-
-0.6 的双括号示例保存在 tests/legacy/v06/lessons，使用 --v06。0.5 旧课文对应的运行样例在 tests/legacy/lessons，使用 --legacy 测试。

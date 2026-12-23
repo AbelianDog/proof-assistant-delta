@@ -1,4 +1,4 @@
-# Delta 0.26.0
+# Delta 0.27.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
@@ -17,7 +17,7 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 | 找一门逻辑和它的例子 | [理论库](theories/README.md) · [按用途找示例](examples/README.md) |
 | 理解 Delta 怎样读取程序 | [逐行教程](docs/translation/SYNTAX_GUIDE.md) · [可运行的开关示例](examples/translation/syntax-guide.delta) |
 | 研究命题逻辑 | [一阶逻辑中的条件证明](theories/classical/README.md) · [PA 中的进度](theories/classical/pa/README.md) |
-| 查开发资料和历史版本 | [文档目录](docs/README.md) · [功能沿革](docs/history/RELEASES.md) |
+| 查开发资料 | [文档目录](docs/README.md) |
 
 ## 编译和运行
 
@@ -58,21 +58,9 @@ proof Result in S : Q {
 
 ## 试一份完整理论
 
-运行 `./delta.exe theories/ipc.delta examples/ipc.delta`。第一个文件给出直觉主义命题逻辑的公理模式和 MP，第二个文件用五步证明模板推导恒等式，再作析取引入。
+运行 `./delta.exe theories/ipc.delta examples/proofs/ipc-identity.delta`。理论定义在 theories，配套证明在 examples/proofs，tests 仅存放回归脚本、比对数据和结果。运行方式见[理论目录](theories/README.md)。
 
-## 旧文件如何运行
-
-0.7 直接写对象公式，元变量声明和使用都带美元符号。0.6 的双括号文件用 `./delta --v06 tests/legacy/v06/lessons/02.delta`。
-
-当前版本默认采用分行证明和直接的对象表达式。旧理论存于 tests/legacy/v05，历史示例保留原文件，运行时将 `--legacy` 放在第一个参数位置。两种语法分别启动进程。
-
-```sh
-./delta --legacy examples/tt.delta
-./delta --legacy std/hoare.delta examples/fold.delta
-./delta --legacy tests/legacy/v05/sets.delta tests/legacy/v05/fol.delta tests/legacy/v05/zf.delta tests/zf.delta
-```
-
-新示例 [conditions.delta](examples/conditions.delta) 展示语言扩张与条件替换。[旧手册](docs/history/DML-0.5.md) 和 [旧版示例说明](docs/history/README-0.5.md) 可用于对照。
+0.27 仅接受当前语法。直接使用 `system_code(S)`、`program(T.f)` 和 `entry(program(T.f), T.g)`。需要保留译文时，用 translate 或 internalize 生成目标对象，再用 verify 核对。历史版本可从 Git 查看。
 
 ## 验证边界
 

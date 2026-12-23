@@ -1,6 +1,6 @@
 # Delta 开发交接
 
-适用于本目录及子目录。与用户用中文沟通。基线为 0.26.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
+适用于本目录及子目录。与用户用中文沟通。基线为 0.27.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
 
 ## 版本与提交
 
@@ -14,7 +14,7 @@
 ## 第一次进入项目
 
 1. 先读 [PHILOSOPHY.md](PHILOSOPHY.md)，理解“系统间关系”和“内部化”在本项目中的含义。读 [ARCHITECTURE.md](ARCHITECTURE.md) 确认信任边界。
-2. 写 DML 前读 [DML.md](DML.md)。先看 textbook/lessons 的独立示例。用 --legacy 复查 0.5 脚本时看 examples/surface.delta 和 tests/legacy/v05 下的 sets.delta、zf.delta。研究 Translation 时再看 examples/tt.delta、std/hoare.delta 与 examples/fold.delta。
+2. 写 DML 前读 [DML.md](DML.md)，先看 textbook/lessons 的独立示例。理论定义见 theories，配套证明见 examples/proofs。研究翻译时看 theories/samples 和 examples/translation。
 3. 读 [ROADMAP.md](ROADMAP.md) 区分现状、建议和未决问题。若只接到“熟悉项目”，先报告理解和基线，不直接按路线图改代码。
 4. 先检查本地变动。若有 Git 仓库，保留用户未提交的工作。修改前后运行相关用例和完整回归。构建命令见下。
 
@@ -26,7 +26,7 @@
 - 公理是零前提规则。保留规则模式、显式参数、有序前提和程序化侧条件。一般递归留给 DML。资源耗尽报告 Incomplete，不能据此断定条件为假或程序发散。
 - 保持记号、无环缩写、增加原始符号并附加定义公理、一般程序四者分离。缩写不能调用程序。改绑定处理时测试自由变量、遮蔽、嵌套及名字耗尽。
 - Translation 是可执行代码。要能把程序本身作为句法对象送入用户定义的系统。区分执行一次、核验一次目标推导、在指定系统中证明一般性质、证明编码保真四项工作。
-- 核心机制保持通用。优先将逻辑、公理、β 归约等写入 DML。新增数学示例应可由人直接读写。tests/legacy 是兼容性对照，勿将生成文件恢复为主要源码。
+- 核心机制保持通用。优先将逻辑、公理、β 归约等写入 DML。新增数学示例应可由人直接读写。勿将生成文件恢复为主要源码。
 
 ## 构建与验收
 
@@ -51,12 +51,8 @@ make test
 ./delta --brief --fuel=2000000 theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/encoding.delta theories/classical/pa/trace.delta
 ./delta --brief --fuel=20000000 theories/classical/pa/hilbert.delta theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/encoding.delta theories/classical/pa/program.delta
 ./delta examples/conditions.delta
-./delta --brief theories/hoare.delta examples/hoare.delta
-./delta --brief theories/sets.delta theories/fol.delta theories/checks/sets.delta theories/zf.delta examples/zf.delta
-./delta --legacy examples/surface.delta
-./delta --legacy examples/tt.delta
-./delta --legacy std/hoare.delta examples/fold.delta
-./delta --legacy tests/legacy/v05/sets.delta tests/legacy/v05/fol.delta tests/legacy/v05/zf.delta tests/zf.delta
+./delta --brief theories/hoare.delta examples/proofs/hoare-programs.delta
+./delta --brief theories/sets.delta theories/fol.delta theories/checks/sets-conditions.delta theories/zf.delta examples/proofs/zf-axioms.delta
 ```
 
 Windows PowerShell 已安装 g++ 和 Python 启动器时可用下列命令。已在 Windows 用 MSYS2 UCRT64 g++ 和 python -B -X utf8 通过回归。
@@ -66,6 +62,6 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta.exe
 py -3 -X utf8 tests/test.py .\delta.exe
 ```
 
-- 基线 691 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
+- 基线 485 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
 - 改规则或语法时补一个正例和至少一个会被错误实现接受的反例。改内部化时测试源程序篡改或依赖改变。改表示格式时解释兼容性，并保留对旧表示的可核查比较。
 - 行为变更同步修订相关手册、示例和路线图。向用户说明实际测试、已知缺陷和自行决定的事项。元概念通常用自然语言解释，公式留给明确指定的对象系统。

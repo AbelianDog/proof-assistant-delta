@@ -341,7 +341,7 @@ Rosser_T(x) := forall p, Prf_T(p,x) implies
 | translation、map | 先保留。translation 声明系统关系，map 指定实际计算。待声明式方程能覆盖旧例后再评估是否省略 map |
 | translate | 单个表达式采用 T(...) 或 T.f(...)。已有批量块暂保留，特别是命名译后证明的场合 |
 | expr、abbr | 共用无环模板检查。expr 保存具名材料，abbr 提供使用时展开的简写。保留现有禁止 abbr 调用一般程序的限制 |
-| snapshot、program、entry | 待公开文法能表示来源及原包后，统一到有类别的定义引用。保留原快照与重新核对能力 |
+| program、entry | 直接读取当前定义。需要留存时编码为目标对象，再通过 verify 比对 |
 | representation、encoding、internalize | 编码归入翻译。受限模板继续提供回读能力。先让普通调用能覆盖旧路径再弃用独立写法 |
 | fold、identity、compose | 作为能查看展开结果的便利写法。一般递归或复杂侧条件不因写成复合就自动获得全定义性 |
 | proofmap、verify | 继续区分“构造推导”“核对引用与编码”“核验目标证明”。不为减少单词而合并三种结果 |

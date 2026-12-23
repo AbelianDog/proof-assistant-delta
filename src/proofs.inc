@@ -1,4 +1,4 @@
-// Runtime members for DML 0.6. Only elaborated inline calls may invoke translation code.
+// Only elaborated inline calls may invoke translation code.
 using Types=map<string,string>;
 Types domains;
 map<string,Macro> exprTemplates;
@@ -9,27 +9,25 @@ string langOf(const string& s)const{
     require(systems.count(s),"unknown system "+s);
     return systems.at(s).args[1].args[0].tag;
 }
-Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
+Tree syntax(Tree t,const string& l,const Types& vars){
     Frame frame(depth);tick();
     if(t.tag.compare(0,8,"#inline:")==0)return runInline(move(t),l,vars);
     if(numeral(t))return t;
-    if(t.tag=="#literal")return syntax(move(t.args.at(0)),l,vars,true);
-    require(sigils||(t.tag[0]!='$'&&t.tag[0]!='@'),"use [[...]] for object names");
-    if(!literal&&t.args.empty()){
+    if(t.args.empty()){
         if(vars.count(t.tag))return t;
         if(expressions.count(t.tag))return expressions.at(t.tag);
     }
-    if(sigils&&exprTemplates.count(t.tag)){
+    if(exprTemplates.count(t.tag)){
         require(!vars.count(t.tag),"shadowed template "+t.tag);
         for(auto& arg:t.args)arg=syntax(move(arg),l,vars);
         return fillTemplate(exprTemplates.at(t.tag),t.tag,t.args,vars,false);
     }
-    if(sigils&&t.tag[0]=='$')throw runtime_error("unknown metavariable "+t.tag);
-    if((literal||sigils)&&t.args.empty()){
+    if(t.tag[0]=='$')throw runtime_error("unknown metavariable "+t.tag);
+    if(t.args.empty()){
         auto name=localOps.count(l)&&t.tag.find('.')==string::npos?l+"."+t.tag:t.tag;
         if(!category(name).empty())return Tree("@"+name);
     }
-    for(auto& a:t.args)a=syntax(move(a),l,vars,literal);
+    for(auto& a:t.args)a=syntax(move(a),l,vars);
     if(macros.count(t.tag))return expand(t.tag,t.args,vars,false);
     if(localOps.count(l)&&t.tag.find('.')==string::npos)t.tag=l+"."+t.tag;
     require(signature.count(t.tag),"unknown object or metavariable "+t.tag);
@@ -45,12 +43,12 @@ Tree object(Parser& p,const string& l,const Types& vars){
 void expressionDef(Parser& p){
     auto name=p.metaName();
     Tree params;
-    if(sigils&&p.peek()=="("){
+    if(p.peek()=="("){
         params=p.params();
         require(!params.args.empty(),"empty template parameters");
     }
     p.expect(":");auto ty=p.name();p.expect("=");
-    require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name)&&!exprTemplates.count(name)&&!snapshots.count(name),"invalid or duplicate expr "+name);
+    require(name.find('.')==string::npos&&!expressions.count(name)&&!exprTemplates.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
     if(localOps.count(l))p.ops=localOps.at(l);
@@ -65,7 +63,7 @@ void expressionDef(Parser& p){
         return;
     }
     Tree t;
-    if(sigils&&p.peek()=="translate"&&functions.count(p.tokens.at(p.pos+1).first)){
+    if(p.peek()=="translate"&&functions.count(p.tokens.at(p.pos+1).first)){
         ++p.pos;
         auto call=p.expr();
         auto group=call.tag.substr(0,call.tag.rfind('.'));
@@ -92,7 +90,7 @@ Types parameters(const Tree& pars,const string& l,bool allowBool=false){
     Types vars;
     for(auto& v:pars.args){
         auto ty=v.args.at(0).tag;
-        require((sigils||islower((unsigned char)v.tag[0]))&&v.tag!="true"&&v.tag!="false"&&
+        require(v.tag!="true"&&v.tag!="false"&&
             ((allowBool&&ty=="Bool")||inLanguage(ty,l)),"invalid parameter "+v.tag);
         vars[v.tag]=ty;
     }
@@ -127,18 +125,13 @@ void condition(Parser& p,const string& s,const string& l,Tree& def){
 void linkBody(Tree& t,const Types& links,const Types& vars,const string& l){
     Frame frame(depth);tick();
     if(numeral(t))return;
-    if(t.tag=="#literal"){
-        t=syntax(move(t),l,{});
-        sortOf(t,{},l,l);
-        return;
-    }
     if(t.args.empty()&&vars.count(t.tag))return;
-    if(sigils&&t.args.empty()&&!links.count(t.tag)&&t.tag[0]!='@'&&t.tag!="true"&&t.tag!="false"){
+    if(t.args.empty()&&!links.count(t.tag)&&t.tag[0]!='@'&&t.tag!="true"&&t.tag!="false"){
         t=syntax(move(t),l,vars);
         sortOf(t,{},l,l);
         return;
     }
-    if(sigils&&localOps.count(l)&&owner.count(l+"."+t.tag)&&!links.count(t.tag))
+    if(localOps.count(l)&&owner.count(l+"."+t.tag)&&!links.count(t.tag))
         t.tag=l+"."+t.tag;
     if(links.count(t.tag))t.tag=links.at(t.tag);
     else if(t.tag[0]=='@'){
@@ -175,7 +168,7 @@ void implement(Parser& p,string name){
             vector<const Tree*> todo{&a[i].args[0]};
             while(!todo.empty()){
                 auto& pat=*todo.back();todo.pop_back();
-                if(pat.args.empty()&&(sigils?pat.tag[0]=='$':islower((unsigned char)pat.tag[0])))local[pat.tag]="Ast";
+                if(pat.args.empty()&&pat.tag[0]=='$')local[pat.tag]="Ast";
                 for(auto& child:pat.args)todo.push_back(&child);
             }
             linkBody(a[i].args[1],links,local,l);

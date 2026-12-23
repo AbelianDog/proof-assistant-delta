@@ -1,17 +1,15 @@
-snapshot $root = program(Code.formula);
-snapshot $letters = entry($root, Code.letter);
 expr $initial : Branch = Initial;
 expr $later : Branch = Later;
 expr $bottom : Branch = FalseCase;
 expr $variable : Branch = Variable;
 expr $conditional : Branch = Conditional;
 translate Study {
-    $program = book($root);
-    $zero = witness($letters,$initial);
-    $next = witness($letters,$later);
-    $falseImage = witness($root,$bottom);
-    $atom = witness($root,$variable);
-    $image = witness($root,$conditional);
+    $program = book(program(Code.formula));
+    $zero = witness(entry(program(Code.formula), Code.letter),$initial);
+    $next = witness(entry(program(Code.formula), Code.letter),$later);
+    $falseImage = witness(program(Code.formula),$bottom);
+    $atom = witness(program(Code.formula),$variable);
+    $image = witness(program(Code.formula),$conditional);
 }
 
 proof LetterTotal in Folds : forall i, exists u, Eval($program,Letters,i,u) {

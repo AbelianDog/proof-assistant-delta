@@ -1,13 +1,9 @@
 from pathlib import Path
-import sys, tempfile, subprocess
+import hashlib, sys, tempfile, subprocess
 root=Path(__file__).resolve().parents[1]
 exe=Path(sys.argv[1]).resolve()
 def source(p):return (root/p).read_text()
-tt=source('examples/tt.delta')
-h=source('std/hoare.delta')
-fold=source('examples/fold.delta')
 count=0
-mode=['--legacy']
 def run(title,src,status=0,contains='',fuel=100000,timeout=5):
     global count
     with tempfile.TemporaryDirectory() as d:
@@ -16,413 +12,57 @@ def run(title,src,status=0,contains='',fuel=100000,timeout=5):
         r=subprocess.run([exe,*mode,'--fuel='+str(fuel),p],capture_output=True,text=True,timeout=timeout)
         if r.returncode!=status or contains not in r.stdout+r.stderr:
             raise RuntimeError(title+'\n'+r.stdout+r.stderr)
-        print('ok',title)
         count+=1
-run('TT to FOL',tt,0,'AllX(Imp')
-run('Hoare library',h+fold,0,'Fold(Put(Put(Keep)))')
-run('rename translation',h+fold.replace('Double','Twice'))
-run('rule removed',h.replace('rule Identity() { conclude PreservesEven(Keep); }','')+fold,1,'unknown rule')
-run('program changed',h+fold.replace('Bar(Bar(Double.word(t)))','Bar(Double.word(t))').replace('assert eq(output,Bar(Bar(Bar(Bar(Nil)))));',''),1,'goal mismatch')
-prefix=fold.split('let input')[0]
-run('wrong recursive argument',h+prefix.replace('Double.word(t)','Double.word(x)')+'print DMLToH.compile(reify(Double.word));',1,'no matching case')
-run('wrong scrutinee',h+prefix.replace('match x','match Empty')+'print DMLToH.compile(reify(Double.word));',1,'no matching case')
-run('unbound template',tt.replace('conclude Typing(g,App(f,t),b)','conclude Typing(g,App(f,t),u)'),1,'unknown constructor or parameter')
-run('wrong sort',tt.replace('App(f,t),b','App(f,t),g'),1,'sort mismatch')
-run('swapped proofs',tt.replace('From(w,z)','From(z,w)'),1,'premise mismatch')
-run('wrong system',tt+'assert check(FOL,src,Seq(Nil,goal));',1,'bad system')
-run('bad side condition',tt.replace('Nil => true','Nil => false'),1,'condition rejected')
-run('incomplete',tt,2,'Incomplete',5)
-run('divergent condition',tt.replace('match d { Nil => true, _ => false }','emptyContext(d)'),2,'Incomplete')
-run('dependent code',tt+'print reify(Erase.go);',0,'Dependencies(Function(Erase.C')
-run('system quotation',tt+'print system_code(FOL);',0,'Dependencies(Function(emptyContext')
-run('no privileged H',fold,1,'unknown endpoint')
-
-sys.path.insert(0,str(root/'tests/legacy'))
-import build,zf
-def file(name): return source(('tests/legacy/' if name in ('sets','zf','algebra','group') else 'tests/legacy/v05/')+name+'.delta')
-def example(name): return source('tests/legacy/'+name+'_test.delta' if name in ('group','zf') else 'tests/'+name+'.delta')
-sets=file('sets')+file('zf')
-alg=file('algebra')+file('group')
-if (file('sets')!=build.fol({},True) or file('zf')!=zf.render()
-    or file('algebra')!=build.algebra(dict(E=0,Inv=1,Mul=2),{})):
-    raise RuntimeError('stale generated DML')
-run('group and algebra',alg+example('group'))
-run('group axiom unavailable in Algebra',alg+'print infer(Algebra,Step(Algebra,LeftUnit,Args(E),From));',1,'unknown rule')
-run('no downward lift',alg+example('group')+'print lift(Group,Algebra,h);',1,'not an extension')
-run('no inherited override',alg+'system Bad extends Group { rule MP(){} }',1,'duplicate rule')
-run('arbitrary finite signature',build.algebra({'Join':2,'Mix':3},{'Idem':('Join(V(O),V(O))','V(O)')})+'''
-let t=Mix(V(O),V(O),V(O));
-let p=Eq(Join(V(O),V(O)),V(O));
-let q=Eq(Join(t,t),t);
-let d=Step(Algebra,Gen,Args(O,p),From(Step(Algebra,Idem,Args,From)));
-let i=Step(Algebra,Inst,Args(O,t,p,q),From);
-assert check(Algebra,Step(Algebra,MP,Args(All(O,p),q),From(i,d)),Th(q));''')
-run('reject capture',sets+'''
-let p=All(N(O),Eq(V(O),V(N(O))));
-let q=All(N(O),Eq(V(N(O)),V(N(O))));
-print infer(ZF,Step(ZF,Inst,Args(O,V(N(O)),p,q),From));''',1,'condition rejected')
-run('shadowing',sets+'''
-let p=All(O,Eq(V(O),V(O)));
-assert check(FOL,Step(FOL,Inst,Args(O,V(N(O)),p,p),From),Th(Imp(All(O,p),p)));''')
-run('Dist freshness',sets+'''
-let p=Eq(V(O),V(O));
-print infer(FOL,Step(FOL,Dist,Args(O,p,p),From));''',1,'condition rejected')
-run('ZF schemas and inclusion',sets+example('zf'))
-for system,axioms in [('ZF',zf.zf),('ZFC',{'Choice':zf.choice}),('ZFCI',{'Inaccessible':zf.inaccessible()})]:
-    for label,formula in axioms.items():
-        run(system+' '+label,sets+f'assert check({system},Step({system},{label},Args,From),Th({formula}));')
-for s,r in [('ZF','Choice'),('ZFC','Inaccessible'),('FOL','Ext'),('ZF','Inaccessible')]:
-    run(s+' excludes '+r,sets+f'print infer({s},Step({s},{r},Args,From));',1,'unknown rule')
-for title,old,new in [('fresh result','V(param)','V(b)'),('wrong copy','Eq(V(u),V(x))','Eq(V(u),V(y))'),
-                      ('distinct indices','Args(x,a,b,p)','Args(x,a,a,p)')]:
-    run(title,sets+example('zf').replace(old,new),1,'condition rejected')
-for name in ('k','ipc','post'):run(name,file(name)+example(name))
-run('no modal T',file('k')+'print infer(K,Step(K,T,Args(P(Z)),From));',1,'unknown rule')
-run('no classical rule',file('ipc')+'print infer(IPC,Step(IPC,Classical,Args,From));',1,'unknown rule')
-run('necessitation requires theorem',file('k')+'print infer(K,Step(K,Necessitate,Args(P(Z)),From));',1,'rule arity')
-run('Post mismatched word',file('post')+example('post').replace('fill(right(),Bind(Z,w,Empty))','End'),1,'condition rejected fits')
-run('Post unknown production',file('post')+example('post').replace('Done,Nil,Empty,End','Done,Hole(Z,Nil),Empty,End'),1,'condition rejected member')
-run('Post shared binding',file('post')+example('post').replace('Bind(S(Z),b,Empty)','Bind(S(Z),a,Empty)'),1,'condition rejected fits')
-
-# Independent binding walk over actual expanded DML (no calls to the generator).
-import re
-def free_names(tokens,bound):
-    head=next(tokens)
-    if head=='All':
-        index=next(tokens)
-        return free_names(tokens,bound | {index})
-    if head=='V': return {next(tokens)}-bound
-    if head=='Neg': return free_names(tokens,bound)
-    if head not in ('In','Eq','Imp'): raise ValueError(head)
-    return free_names(tokens,bound) | free_names(tokens,bound)
-for line in file('zf').splitlines():
-    if '() { conclude Th(' not in line: continue
-    tokens=iter(re.findall('[A-Za-z]+',line.split('Th(')[1].replace('N(','n').replace('O','o')))
-    if free_names(tokens,set()) or next(tokens,None)!=None: raise ValueError(line)
-    count+=1
-    print('ok closed',line.split('(')[0])
-
-def legacy05(*names):
-    return ''.join(source('tests/legacy/v05/'+name+'.delta') for name in names)
-sets=legacy05('sets','fol','zf')
-alg=legacy05('algebra','fol','group')
-run('named group',alg+source('tests/group.delta'))
-run('named sets',sets+source('tests/zf.delta'))
-for title,expr in [('constant binder','Forall(e,Eq(x,e))'),
-                   ('function binder','Exists(Inv(x),Eq(x,e))'),
-                   ('relation as term','Eq(Eq(x,y),x)'),
-                   ('constant with index','Eq(e1,x)'),
-                   ('undeclared letter','Eq(q,x)'),
-                   ('wrong arity','Eq(x)')]:
-    run(title,alg+'system Bad extends Group { rule Bad(){ conclude Th('+expr+'); } }',1)
-run('constant passed as variable',alg+'print infer(Group,Step(Group,Gen,Args(e,Eq(x,x)),From(Step(Group,Refl,Args(x),From))));',1,'expected Name')
-run('exists capture',sets+'print infer(ZF,Step(ZF,Inst,Args(x,y,Exists(y,In(x,y)),Exists(y,In(y,y))),From));',1,'condition rejected')
-run('compound substitution',sets+'''
-assert instance(x,y,And(Iff(In(x,z),Not(Eq(x,z))),Or(Exists(x,In(x,z)),Forall(w,Eq(w,x)))),
-                    And(Iff(In(y,z),Not(Eq(y,z))),Or(Exists(x,In(x,z)),Forall(w,Eq(w,y)))));
-''')
-run('disjoint name sets','language L { Var ::= indexed(x); Const ::= identifier(x7); }',1,'overlapping')
-run('reverse overlap','language L { Const ::= identifier(x7); Var ::= indexed(x); }',1,'overlapping')
-run('inclusion cycle','language L { A ::= identifier(a); B ::= A; A += B; }',1,'invalid inclusion')
-run('literal escape',alg+'''
-system More extends Group { rule Fixed(x:Name){ conclude Th(Eq(x,@x)); } }
-let x=y;
-assert check(More,Step(More,Fixed,Args(x),From),Th(Eq(y,@x)));
-''')
-run('identifier class quoted',alg+'print system_code(Group);',0,'Indexed(Name, x)')
-run('named signature',source('examples/language/names.delta'))
-run('relation name as variable',source('examples/language/names.delta')+'print infer(Sample,Step(Sample,Example,Args(r2),From));',1,'expected Variable')
-for label in ('Ext','EmptySet','Pair','Union','Power','Infinity','Foundation','Choice','Inaccessible'):
-    # Check closedness independently from the DML freshness program.
-    with tempfile.TemporaryDirectory() as tmp:
-        f=Path(tmp)/'closed.delta'
-        f.write_text(sets+f'print infer(ZFCI,Step(ZFCI,{label},Args,From));')
-        output=subprocess.check_output([exe,*mode,f],text=True,timeout=5)
-    stream=iter(re.findall(r'@?[a-zA-Z0-9_]+',output))
-    def walk(bound):
-        head=next(stream)
-        if head.startswith('@'):
-            if head not in bound: raise RuntimeError('free name '+head+' in '+label)
-        elif head in ('Forall','Exists'): walk(bound|{next(stream)})
-        elif head in ('Th','Not'): walk(bound)
-        elif head in ('And','Or','Iff','Imp','In','Eq'): walk(bound); walk(bound)
-        else: raise RuntimeError(head)
-    walk(set())
-    if next(stream,None)!=None: raise RuntimeError(label)
-    count+=1
-    print('ok named closed',label)
-run('nullary conflict','language L { A ::= indexed(x); } fn x3()->A { x }',1,'ambiguous nullary')
-run('nullary reverse','fn x3()->A { x } language L { A ::= indexed(x); }',1,'ambiguous nullary')
-run('unknown explicit name',alg+'print @q;',1,'undeclared identifier')
-run('notation and hygiene',sets+source('tests/syntax.delta'))
-run('custom nonlogical grammar','''
-language L {
-  Id ::= indexed(i,j);
-  T ::= Id | T "+" T as Plus left 10 | T "*" T as Times left 20
-           | "bind" Id T as Bind binder;
-}
-abbr With(t:T):T = bind i, i + t;
-assert eq(j + i * j,Plus(j,Times(i,j)));
-assert eq(With(i),Bind(i0,Plus(i0,i)));
-''')
-for title,body,msg in [
- ('nonassociativity','print x ∈ y = z;','non-associative'),
- ('cyclic shorthand','abbr Loop(p:Fm):Fm = Loop(p);','unknown constructor'),
- ('forward shorthand','abbr Test(p:Fm):Fm = Later(p); abbr Later(p:Fm):Fm=p;','unknown constructor'),
- ('program in template','abbr Call(p:Fm):Fm = subst(x,y,p);','program or splice'),
- ('splice in template','let t=x = y; abbr Copy(p:Fm):Fm = $t;','program or splice'),
- ('wrong result','abbr Bad(x:Name):Fm=x;','result mismatch'),
- ('wrong argument','print Edge(r,x,x = y);','abbreviation argument'),
- ('free literal','abbr Free(p:Fm):Fm= x = x → p;','free template name'),
- ('parameter binder','abbr Bound(x:Name):Fm=∀x, x = x;','literal object name'),
- ('unresolved schema','system D extends ZF {rule R(i:Name){conclude Th(Edge(i,x,y));}}','concrete rule'),
- ('binder loses comma','print ∃x x ∈ y;','expected identifier'),
- ('unregistered operator','print x ≡ y;','expected ;')]:
-    run(title,sets+body,1,msg)
-run('finite names exhausted','''
-language L { N ::= identifier(x); T ::= N | "bind" N T as B binder; }
-abbr Hold(t:T):T = bind x, t;
-print Hold(x);
-''',1,'no fresh identifier')
-run('no side condition in grammar','language L { T ::= A where accept(A); }',1,'expected ;')
-run('duplicate notation','language L { T ::= A | T "+" T as Add left 10 | T "+" T as Sum left 10; }',1,'duplicate')
-run('conflicting associativity','language L { T ::= A | T "+" T as Add left 10 | T "*" T as Prod right 10; }',1,'mixed associativity')
-# Compare the actual exported rules against the pre-notation, hand-written fixture.
-def quoted_system(path):
-    with tempfile.TemporaryDirectory() as d:
-        f=Path(d)/'quote.delta'
-        f.write_text('print system_code(ZFCI);')
-        return subprocess.check_output([exe,*mode,root/'tests/legacy/v05/sets.delta',root/'tests/legacy/v05/fol.delta',root/path,f],timeout=5)
-if quoted_system('tests/legacy/v05/zf.delta')!=quoted_system('tests/legacy/zf03.delta'):
-    raise RuntimeError('ZFCI expansion changed')
-count+=1
-print('ok ZFCI expansion')
-run('invalid binding category','language L { N ::= identifier(i) | C; T ::= N | "bind" N T as B binder; }',1,'compound binder')
-run('abbreviation and rule share a label',sets+'''
-system C extends ZF { rule Edge(){ conclude Th(Edge(x,y,z)); } }
-assert check(C,Step(C,Edge,Args,From),Th(Edge(x,y,z)));
-''')
-run('parser chain limit',sets+'print '+' ∧ '.join(['x = x']*300)+';',2,'Incomplete')
-stable = '''
-language L { T ::= A | B; }
-fn allowed(x:T)->Bool { match x { A => true, _ => false } }
-system S using L {
-    judgment J(T);
-    rule R() { where allowed(A); conclude J(A); }
-}
-let d=Step(S,R,Args,From);
-assert check(S,d,J(A));
-'''
-conflict='function conflicts with constructor or judgment'
-run('constructor used in condition',stable+'fn A()->T { B }',1,conflict)
-run('function before constructor','fn A()->T { B } '+stable,1,conflict)
-run('judgment before function',stable+'fn J(x:T)->T { x }',1,conflict)
-run('function before judgment','fn J(x:T)->T { x } '+stable,1,conflict)
-run('qualified function preserves condition',stable+'''
-translation Copy: S -> S { fn A()->T { B } }
-assert eq(Copy.A(),B);
-assert check(S,d,J(A));
-''')
-scoped=source('examples/language/scoped.delta')
-run('scoped translation',scoped,0,'T.Th(Right.Eq(@Right.x, @Right.x))')
-run('scoped export',scoped+'print system_code(S);',0,'Ctor(Left.Eq, Left.Fm, Left.Term, Left.Term)')
-run('scoped name export',scoped+'print system_code(T);',0,'Identifier(Right.Term, Right.x)')
-run('foreign proof argument',scoped+'print infer(T,Step(T,Refl,Args(Left.x),From));',1,'expected Right.Term')
-run('foreign formula',scoped+'print Rename.formula(Right.Eq(Right.x,Right.x));',1,'expected Left.Fm')
-run('mixed arguments',scoped+'print Rename.formula(Left.Eq(Left.x,Right.x));',1,'sort mismatch')
-run('foreign rule constructor',scoped.replace('S.Th(t = t)','S.Th(Right.Eq(t,t))'),1,'foreign constructor')
-run('foreign rule identifier',scoped.replace('S.Th(t = t)','S.Th(t = Right.x)'),1,'foreign identifier')
-run('no bare scoped identifier',scoped+'print x;',1,'unknown function or variable')
-run('scoped local declarations','language L scoped { T ::= Other.C; }',1,'expected local name')
-run('scoped constructor case','language L scoped { T ::= bad; }',1,'invalid constructor')
-run('scoped indexed hygiene and notation restoration',source('examples/surface.delta')+'''
-language Local scoped {
-    Name ::= indexed(x);
-    Term ::= Name;
-    Fm ::= Term "∈" Term as In non 60 | "∀" Name Fm as All binder;
-}
-abbr Hold(t:Local.Term):Local.Fm = Local.All(Local.x,Local.In(Local.x,t));
-assert eq(Hold(Local.x),Local.All(Local.x0,Local.In(Local.x0,Local.x)));
-assert eq(x ∈ y,In(x,y));
-''')
-ext=source('examples/language/extension.delta')
-run('definition elimination',ext,0,'Th(Base.Imp(Base.In(@Base.x, @Base.x), Base.In(@Base.x, @Base.x)))')
-run('old schema rejects nested predicate',ext+'''
-print infer(Plain,Step(Plain,OldId,Args(Plus.Imp(atom,pred)),From));
-''',1,'unknown constructor or parameter Base.P')
-run('original rejects new formula',ext+'print infer(Original,Step(Original,Id,Args(pred),From));',1,'expected Base.Fm')
-run('no implicit language lift',ext+'print lift(Original,Plain,result);',1,'not an extension')
-run('no implicit definition',ext+'print infer(Plain,Step(Plain,Intro,Args(Plus.x),From));',1,'unknown rule')
-run('preserve metadata',ext+'print system_code(Defined);',0,'Preserve(Base, Plus, Original, Id)')
-run('wide metadata',ext+'print system_code(Plain);',0,'Reinstantiate(Base, Plus, Original, MP)')
-run('wrong translation goal',ext.replace('Th(Base.Imp(old,old))','Th(old)'),1,'goal mismatch')
-run('missing mapping',ext.replace('map Th to Prov','',1),1,'missing judgment mapping')
-run('bad mapping',ext.replace('judgment Prov(Plus.Fm)','judgment Prov(Plus.Term)'),1,'judgment signature mismatch')
-run('unrelated language',ext.replace('language Plus extends Base {','language Plus scoped { Term ::= identifier(x); Fm ::= A;'),1,'expected language extension')
-run('duplicate inherited symbol',ext.replace('P(Term);','In(Term);'),1,'duplicate or invalid constructor')
-run('extension binder check','''
-language B scoped { N ::= indexed(i); T ::= N | "bind" N T as Bind binder; }
-language E extends B { N += Bad; }
-''',1,'compound binder category')
-guarded='''
-language B scoped { T ::= indexed(x); }
-fn ok(t:B.T)->Bool { eq(t,B.x1) }
-system A using B {
-    judgment J(B.T);
-    rule R(t:B.T){ where ok(t); conclude J(t); }
-}
-language E extends B { T += New; }
-language F extends E { U ::= Pair(T,T); }
-fn accept(t:F.T)->Bool { eq(t,F.New) }
-system C using F {
-    judgment K(F.T);
-    import A R as Old map J to K;
-    import A R as Wide map J to K reinstantiate with(accept);
-}
-assert check(C,Step(C,Old,Args(F.x1),From),K(F.x1));
-assert check(C,Step(C,Wide,Args(F.New),From),K(F.New));
-'''
-run('multilevel condition mapping',guarded)
-run('original condition retained',guarded+'print infer(C,Step(C,Old,Args(F.x2),From));',1,'condition rejected ok')
-run('replacement condition checked',guarded+'print infer(C,Step(C,Wide,Args(F.x1),From));',1,'condition rejected accept')
-run('missing replacement',guarded.replace('with(accept)',''),1,'expected with')
-run('wrong replacement sort',guarded.replace('with(accept)','with(ok)'),1,'condition argument')
-run('inherited restriction',guarded+'system D extends C {} print infer(D,Step(D,Old,Args(F.New),From));',1,'unknown constructor or parameter B.New')
-run('elimination preserves old conclusion',ext.replace('Remove.go(chain),Th(Base.Imp(old,old))','Remove.go(chain),Th(old)'),1,'goal mismatch')
-run('preserve checks original inclusion graph','''
-language L scoped { A ::= One; B ::= Two; }
-system S using L { judgment J(L.A); rule R(x:L.A){ conclude J(x); } }
-language M extends L { A += B; }
-system T using M {
-    judgment K(M.A);
-    import S R as Narrow map J to K;
-    import S R as Wide map J to K reinstantiate;
-}
-assert check(T,Step(T,Wide,Args(M.Two),From),K(M.Two));
-print infer(T,Step(T,Narrow,Args(M.Two),From));
-''',1,'outside original sort L.A')
-lessons=[source(f'tests/legacy/lessons/{i:02}.delta') for i in range(1,8)]
-course='\n'.join(lessons)
-run('textbook complete course',course,0,'All(@x0, Imp(In(@x0, @z), In(@x0, @y)))')
-run('textbook wrong premise',course.replace('Args(two), From(p)','Args(two), From(z)'),1,'premise mismatch')
-run('textbook wrong goal',course.replace('q, Even(Dot(Dot(two)))','q, Even(two)'),1,'goal mismatch')
-run('textbook false condition',course.replace('Test, Args(two)','Test, Args(one)'),1,'condition rejected')
-run('textbook wrong image',course.replace('Test, Args(w)','Test, Args(End)'),1,'goal mismatch')
-run('textbook shadowed name',course.replace('print Sub(@z,y)','print Sub(z,y)'),1,'unknown constructor or parameter Step')
-manual=source('tests/legacy/lessons/manual.delta')
-run('two judgment heads',manual)
-run('ordered evidence',manual.replace('From(a,b)','From(b,a)'),1,'premise mismatch')
-core='\n'.join(lessons[i] for i in (0,1,2,4))
-inspect=source('tests/legacy/lessons/inspect.delta')
-migrate=source('tests/legacy/lessons/migrate.delta')
-run('manual without functions',core+inspect+migrate,0,'Step(More, AddTwo, Args(End), From(Step(More, Zero, Args, From)))')
-run('candidate is unchecked',core+inspect+'\nprint infer(Pairs,bad);',1,'premise mismatch')
-run('lift must retag leaf',core+'\nprint infer(More,Step(More,AddTwo,Args(End),From(z)));',1,'bad system')
-run('lift cannot run backwards',core+'\nprint lift(More,Pairs,old);',1,'not an extension')
-# Archived 0.6 syntax. The preceding 162 compatibility checks use --legacy.
-mode=['--v06']
-first,names,hilbert,even,inherit,extension,encode=[
-    source(f'tests/legacy/v06/lessons/{i:02}.delta') for i in range(1,8)]
-for i,(src,result) in enumerate(zip([first,names,hilbert,even,inherit,extension,encode],
-        ['PASS S.Result = Q','All(@x, In(@x, @y))','PASS H.Instance','PASS Pairs.Two',
-         'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
-    run(f'0.6 lesson {i}',src,0,result)
+        print('ok',title)
 def mutation(title,src,old,new,error):
     assert old in src
     run(title,src.replace(old,new,1),1,error)
-mutation('ordered MP',first,'from 1,2','from 2,1','premise mismatch')
-mutation('no forward line',first,'from 1,2','from 1,3','earlier line')
-mutation('proof target',first,'in S : [[Q]]','in S : [[P]]','final goal mismatch')
-mutation('wrong conclusion',first,'[[Q]] by MP','[[P]] by MP','premise mismatch')
-mutation('no missing line',first,'2. [[P]]','4. [[P]]','consecutive')
-mutation('axiom excludes where',first,'Given:','Given where ok();','expected :')
-mutation('axiom excludes premise',first,'Given:','Given { premise [[P]]; }','expected :')
-mutation('judgment removed',first,'axiom Given','judgment Th(Fm); axiom Given','judgment removed')
-run('no top level function','fn f()->Bool { true }',1,'top-level fn removed')
-run('no meta step','print Step(S,R,Args,From);',1,'expected expression')
-run('derive optional',names+'system Free using Sets { axiom X: [[x]]; } proof V in Free : [[x]] { 1. [[x]] by X; }')
-run('derive restricts axiom',names+'system R using Sets { derive Fm; axiom X: [[x]]; }',1,'outside derive')
-run('derive restricts rules',names+'system R using Sets { derive Fm; rule X(t:Name){ conclude t; } }',1,'outside derive')
-run('derive permits other premises',names+'system R using Sets { derive Fm; rule X(t:Name){ premise t; conclude t ∈ t; } }')
-mutation('expr category',names,'p : Fm','p : Name','expected Name')
-mutation('literal does not read expr',names,'[[∀x, x ∈ y]]','[[∀x, p]]','unknown object')
-run('0.6 operator parsing compatibility',names.replace('All([[x]], p)','∀[[x]], p'),0,'All(@x, In(@x, @y))\nAll(@x, In(@x, @y))')
-run('same formula by construction and quotation',names,0,'All(@x, In(@x, @y))\nAll(@x, In(@x, @y))')
-mutation('schema argument type',names,'proof Test','proof schema Id(t:Name) in Demo : t ∈ t { 1. t ∈ t by Self; } proof Bad in Demo : p { 1. p by proof Demo.Id(p); } proof Test','expected Name')
-mutation('schema checked on use',hilbert,'from 3,1','from 1,3','premise mismatch')
-mutation('schema needs argument',hilbert,'H.Id([[P → Q]])','H.Id','proof arity')
-mutation('proof name qualified',inherit,'Base.First','First','unknown qualified proof')
-mutation('unrelated proof',inherit,'More extends Base','More using L','not a direct parent')
-run('no automatic grandparent',inherit+'system Third extends More {} proof T in Third : [[P]] { 1. [[P]] by proof Base.First; }',1,'not a direct parent')
-mutation('proof citation result',inherit,'[[P]] by proof','[[Q]] by proof','line goal mismatch')
-mutation('condition rejects odd',even,'Dot(Dot(End))]] by','Dot(End)]] by','condition rejected')
-run('no private access',even+'print Pairs.even.tail();',1,'expected expression')
-mutation('unlinked helper',even,'tail(rest)','foreign(w)','invalid condition expression')
-mutation('no undeclared condition',even,'where even','where other','undeclared condition')
-mutation('condition implementation once',even,'proof Two','implement Pairs.even { true } proof Two','implemented condition')
-run('missing implementation',even.split('implement')[0]+'proof T in Pairs : [[End]] { 1. [[End]] by Accept; }',1,'missing condition implementation')
-run('recursive condition incomplete',even.split('implement')[0]+'''
-implement Pairs.even { even(w) }
-proof T in Pairs : [[End]] { 1. [[End]] by Accept; }''',2,'Incomplete',80)
-explicit='''
-language L { T ::= A | B; }
-system S using L {
-    condition ok(x:T) { eq(x,A) }
-    rule Pick(x:T) { where ok(x); conclude [[B]]; }
-}
-proof T in S : [[B]] { 1. [[B]] by Pick with x := [[A]]; }
-'''
-run('explicit argument and inline condition',explicit)
-mutation('unbound rule argument',explicit,' with x := [[A]]','','missing parameter')
-mutation('explicit condition argument',explicit,'with x := [[A]]','with x := [[B]]','condition rejected')
-mutation('preserved domain',extension,'by Wide','by Old','unknown constructor')
-mutation('translation needs evidence',encode,'number(S.Example)','number(Step(S,First,Args,From))','qualified proof')
-run('legacy syntax alone never enables legacy mode',tt,1,'judgment removed')
-conditions=source('tests/legacy/v06/conditions.delta')
-run('new import scoped conditions',conditions,0,'PASS T.Added')
-mutation('reinstantiation checks new guard',conditions,'[[New]] by NewCase','[[x]] by NewCase','condition rejected')
-mutation('preserved original guard',conditions,'[[x]] by Original','[[y]] by Original','condition rejected')
-mutation('wrong source system',encode,'Encode: S','Encode: T','wrong translation source')
-run('declared zero argument condition','''
-language L { T ::= A; }
-system S using L { condition ok() { true } rule Yes(){ where ok(); conclude [[A]]; } }
-proof One in S : [[A]] { 1. [[A]] by Yes; }
-''')
-ipc06=source('tests/legacy/v06/ipc.delta')+'\n'+source('tests/legacy/v06/proof.delta')
-run('0.6 IPC proof',ipc06,0,'PASS IPC.Result = Or(Imp(P(Z), P(Z)), Bot)')
-mutation('IPC still excludes classical',ipc06,'by InL','by Classical','unknown rule')
-mutation('IPC disjunction introduction direction',ipc06,'by InL','by InR','conclusion mismatch')
-run('schema condition checked on instance',explicit.split('proof T')[0]+'''
-proof schema Choose(v:T) in S : [[B]] { 1. [[B]] by Pick with x := v; }
-proof Good in S : [[B]] { 1. [[B]] by proof S.Choose([[A]]); }
-proof Bad in S : [[B]] { 1. [[B]] by proof S.Choose([[B]]); }
-''',1,'condition rejected')
-run('tutorial solution 1',first.replace('[[P → Q]] by Link;\n    2. [[P]] by Given;',
-    '[[P]] by Given;\n    2. [[P → Q]] by Link;').replace('from 1,2','from 2,1'),0,'PASS S.Result = Q')
-run('tutorial solution 2',names+'\nproof Other in Demo : [[x ∈ x]] { 1. [[x ∈ x]] by Self; }',0,'PASS Demo.Other = In(@x, @x)')
-run('tutorial solution 3',inherit.replace('system More extends Base {',
-    'system More extends Base { rule Back() { premise [[Q]]; conclude [[P]]; }')+'''
-proof Return in More : [[P]] {
-    1. [[Q]] by proof More.Second;
-    2. [[P]] by Back from 1;
-}''',0,'PASS More.Return = P')
 mode=[]
+for flag in ['--legacy','--v06']:
+    mode=[flag]
+    run('reject removed mode '+flag,'',1,'unknown option')
+mode=[]
+run('direct program guide',source('examples/translation/syntax-guide.delta'),0,'PASS Audit.Check')
 lessons=[source(f'textbook/lessons/{i:02}.delta') for i in range(1,8)]
 for i,(src,out) in enumerate(zip(lessons,[
     'PASS S.Result = Q','All(@x, In(@x, @y))\nAll(@x, In(@x, @y))',
     'PASS H.Instance = Imp(Imp(P, Q), Imp(P, Q))','PASS Pairs.Two',
     'PASS More.Second','PASS B.Broad','Is(@x, Zero)']),1):
-    run(f'0.7 lesson {i}',src,0,out)
+    run(f'lesson {i}',src,0,out)
 first,names,hilbert,even,inherit,extension,encode=lessons
-run('0.7 IPC',source('theories/ipc.delta')+'\n'+source('examples/ipc.delta'),0,'PASS IPC.Result')
-run('0.7 scoped conditions',source('examples/conditions.delta'),0,'PASS T.Added')
+run('scoped conditions',source('examples/conditions.delta'),0,'PASS T.Added')
+mutation('forward proof reference',first,'from 1,2','from 1,3','earlier line')
+mutation('axiom excludes premises',first,'Given: P;','Given: P; premise Q;','expected rule')
+mutation('axiom excludes conditions',first,'Given: P;','Given: P where test();','expected ;')
+run('no top-level programming','fn f() -> Bool { true }',1,'expected print')
+run('no manual evidence',first+'print Step(S,Given,Args,From);',1,'expected expression')
+run('derive optional',first.replace('derive Fm;',''),0,'PASS S.Result')
+two='language L { F ::= A; T ::= B; } system S using L { derive F; '
+run('derive restricts axioms',two+'axiom X: B; }',1,'outside derive')
+run('derive restricts rules',two+'rule X() { conclude B; } }',1,'outside derive')
+run('derive does not restrict premises',two+'rule X() { premise B; conclude A; } }')
+mutation('proof name qualified',hilbert,'proof H.Id(Q)','proof Id(Q)','unknown qualified proof')
+mutation('schema needs an argument',hilbert,'proof H.Id(Q)','proof H.Id','proof arity')
+run('no automatic grandparent',inherit+'''
+system Last extends More {}
+proof Bad in Last : P { 1. P by proof Base.First; }
+''',1,'not a direct parent')
+run('unrelated proof',inherit+'''
+system Other using L {}
+proof Bad in Other : P { 1. P by proof Base.First; }
+''',1,'not a direct parent')
+run('condition denies odd words',even.replace('Dot(Dot(End))','Dot(End)'),1,'condition rejected')
+mutation('no undeclared guard',even,'where even','where other','undeclared condition')
+run('missing condition implementation',even.split('implement')[0]+'proof Two'+even.split('proof Two')[1],1,'missing condition implementation')
+run('condition implemented once',even+'implement Pairs.even { true }',1,'implemented condition')
+run('unbounded condition is incomplete',even.replace('even(tail($rest))','even($w)'),2,'Incomplete',fuel=300)
 mutation('explicit expr sigil',names,'expr $x','expr x','expected $')
 mutation('explicit parameter sigil',first,'$a:Fm','a:Fm','expected $')
 mutation('unknown meta',names,'∀x, $p','∀x, $z','unknown metavariable')
 mutation('bare name is never meta',names,'∀x, $p','∀x, p','unknown object')
 mutation('wrong goal despite same spelling',names,'$x ∈ $x','x ∈ x','final goal mismatch')
 mutation('repeated parameter mismatch',names,'$x ∈ $x','x ∈ $x','conclusion mismatch')
-mutation('old literal requires compatibility',first,'Given: P','Given: [[P]]','--v06')
+mutation('bare double brackets rejected',first,'Given: P','Given: [[P]]','expected identifier')
 mutation('binder requires name',names,'∀x, $p','∀$p, $p','sort mismatch')
 run('binder uses meta',names+'\nexpr $r:Fm = ∀$x, $p; print $r;',0,'All(@y, In(@x, @y))')
 run('nested binder keeps raw names',names+'\nexpr $r:Fm = ∀x x, $p; print $r;',0,'All(@x, All(@x, In(@x, @y)))')
@@ -735,7 +375,7 @@ symbol Q : B.W;
 expr $p : B.V = P;
 print $p;
 '''
-run('scoped name snapshot and reuse',scopedNames,0,'@B.P')
+run('scoped name isolation and reuse',scopedNames,0,'@B.P')
 run('inherited name occupied',scopedNames+'symbol P : B.W;',1,'overlapping identifier')
 run('uppercase binder names','''
 language L { V ::= ident::BigLetter; F ::= R(V,V) | "∀" V F as All binder; }
@@ -779,56 +419,44 @@ mutation('Glivenko cannot import classical elimination into IPC',glivenko,
 def theory(*files):
     return '\n'.join(source('theories/'+name+'.delta') for name in files)+'\n'
 
-def exported_rules(text,system,legacy=False):
+# Compare exact exports against the checked baseline, including names, order and conditions.
+def check_export(system, files, expected):
+    global count
     with tempfile.TemporaryDirectory() as tmp:
-        f=Path(tmp)/'rules.delta'
-        f.write_text(text+f'\nprint system_code({system});')
-        result=subprocess.check_output([exe,*(('--legacy',) if legacy else ()),f],text=True,timeout=5)
-    pending=re.findall(r'[^(),\s]+|[()]',result)[::-1]
-    def advance(): return pending.pop()
-    def read(head):
-        children=[]
-        if pending and pending[-1]=='(':
-            advance()
-            while pending[-1]!=')':
-                children.append(read(advance()))
-            advance()
-        if legacy and head=='Th':
-            assert len(children)==1
-            return children[0]
-        return (re.sub(r'^(?:#(?:ZF|FOL|Post)\.|\$)','',head),tuple(children))
-    rules={}
-    while pending:
-        head=advance()
-        if head=='Rule':
-            rule=read(head)
-            rules[rule[1][0][0]]=rule
-    return rules
-
-for system,files in [('IPC',['ipc']),('K',['k']),('Post',['post']),
-                     ('Group',['algebra','fol','group']),('ZFCI',['sets','fol','zf'])]:
-    old=exported_rules(legacy05(*files),system,True)
-    new=exported_rules(theory(*files),system)
-    if not old or old!=new:
-        raise RuntimeError('changed rules '+system+' '+str([k for k in old.keys()|new.keys() if old.get(k)!=new.get(k)]))
+        f=Path(tmp)/'system.delta'
+        f.write_text(theory(*files)+f'print system_code({system});')
+        result=subprocess.check_output([exe,f],text=True,timeout=5)
+    if hashlib.sha256(result.encode()).hexdigest()!=expected:
+        raise RuntimeError('changed system export '+system)
     count+=1
-    print('ok migrated rules',system,len(new))
+    print('ok system export',system)
+
+check_export('IPC',['ipc'],
+             '0315fa30a83cc607c0171f1f50b8366ef1a1a9b441b64ad549318a6a9e6ee96e')
+check_export('K',['k'],
+             '78bca19225179e53496eb5e82b9b3f5721f81eb0b265e23759015f6810b7051a')
+check_export('Post',['post'],
+             'e0fcec109db1d1cc8f859dc9f73257810c0b7c11c111cc61b7045552f9075a54')
+check_export('Group',['algebra', 'fol', 'group'],
+             'd827e45d68b2af0ad5e669a7149b117047286f08dbdd5812b53a542f1c36e4f6')
+check_export('ZFCI',['sets', 'fol', 'zf'],
+             '91d7106200d201448d4e1d3c2ea477fe87af20dbebc59a69e368c70c59d77610')
 
 run('large IPC index',theory('ipc')+'expr $a:Prop=P(123456789012345678901234567890); print $a;',0,'P(123456789012345678901234567890)')
-run('current IPC',theory('ipc')+source('examples/ipc.delta'),0,'PASS IPC.Result')
-modal=theory('k')+source('examples/k.delta')
+run('current IPC',theory('ipc')+source('examples/proofs/ipc-identity.delta'),0,'PASS IPC.Result')
+modal=theory('k')+source('examples/proofs/k-distribution.delta')
 run('current K distribution',modal,0,'PASS K.BoxWeakening')
 mutation('K requires a theorem',modal,'Necessitate from 1','Necessitate','wrong premise count')
-group=theory('algebra','fol','checks/algebra','group')
-run('current group and equality',group+source('examples/group.delta'),0,'PASS Algebra.Substitute')
+group=theory('algebra','fol','checks/algebra-conditions','group')
+run('current group and equality',group+source('examples/proofs/group-inverse.delta'),0,'PASS Algebra.Substitute')
 run('group law is not logical',group+'symbol x : Name; proof Bad in Algebra : x · e = x { 1. x · e = x by RightUnit; }',1,'unknown rule')
 run('algebra rejects capture inside inverse',group+'''
 symbol x, y : Name;
 proof Bad in FOL : (∀x y, x = y) → (∀y, Inv(y) = y) {
     1. (∀x y, x = y) → (∀y, Inv(y) = y) by Inst with $t := Inv(y);
 }''',1,'condition rejected')
-sets=theory('sets','fol','checks/sets','zf')
-zfExample=sets+source('examples/zf.delta')
+sets=theory('sets','fol','checks/sets-conditions','zf')
+zfExample=sets+source('examples/proofs/zf-axioms.delta')
 run('current separation replacement choice and inaccessible',zfExample,0,'PASS ZFCI.Large')
 mutation('separation rejects free result',zfExample,'x ∈ a ∧ x ∈ z by Separation','x ∈ a ∧ x ∈ b by Separation','condition rejected')
 mutation('replacement checks renamed copy',zfExample,'∀u, u = x','∀u, u = y','condition rejected')
@@ -840,11 +468,11 @@ run('sets reject capture',sets+'''
 proof Capture in FOL : (∀x, ∃y, x ∈ y) → (∃y, y ∈ y) {
     1. (∀x, ∃y, x ∈ y) → (∃y, y ∈ y) by Inst with $t := y;
 }''',1,'condition rejected')
-post=theory('post')+source('examples/post.delta')
+post=theory('post')+source('examples/proofs/post-grammars.delta')
 run('current Post with two grammars',post,0,'PASS Post.Join')
 mutation('current Post shares environment',post,'Bind(S(Z),$right,Empty)','Bind(S(Z),$left,Empty)','condition rejected')
 mutation('current Post validates production',post,'with $p := Nil','with $p := $hole','condition rejected')
-hoare=theory('hoare')+source('examples/hoare.delta')
+hoare=theory('hoare')+source('examples/proofs/hoare-programs.delta')
 run('Hoare sequence branch and loop',hoare,0,'PASS Hoare.Countdown')
 mutation('Hoare substitutes every occurrence',hoare,'Triple(S(x) = S(x),x ←','Triple(S(x) = x,x ←','condition rejected')
 mutation('Hoare sequence intermediate state',hoare,'Sequence from 1,2','Sequence from 2,1','premise mismatch')
@@ -895,13 +523,12 @@ mutation('fold repeats constructor',simple,'B => D;','A => D;','duplicate fold c
 mutation('fold foreign target',simple,'A => C;','A => B;','foreign constructor')
 run('reject open fold',simple.replace('X ::= A','X ::= ident::SmallLetter | A'),1,'open fold sort')
 run('fold compiled recursive call',project+'print reify(Code.formula);',0,'Code.letter($i)')
-oldEncoding=source('tests/legacy/encoding015.delta').replace('Code','Previous')
-run('old and new PA encoding agree on nested formula',project+oldEncoding+"""
+run('PA fold agrees with direct arithmetic expansion',project+"""
 expr $nested : Prop = ($identity → F) → ($second → $first);
-expr $old : Term = translate Previous.formula($nested);
 expr $new : Term = translate Code.formula($nested);
+expr $old : Term = BASELINE;
 proof Compare in PA : $old = $new { 1. $old = $new by Refl; }
-""",0,'PASS PA.Compare',fuel=1000000)
+""".replace("BASELINE",source("tests/fixtures/pa-term.txt").strip()),0,'PASS PA.Compare',fuel=1000000)
 witness=source('examples/translation/witness.delta')
 run('proof map binds a hidden witness',witness,0,'PASS Marks.Check')
 mutation('missing witness cannot be inferred',witness,' with $w := $index','','cannot infer proof map parameter')
@@ -938,26 +565,21 @@ mutation('binding cannot override goal',projection,'$x := $a','$x := $b','transl
 run('Glivenko replay with reduced budget',auto,0,'PASS IPC.CheckImage',fuel=2000000,timeout=60)
 numbering=source('examples/reflection/rule-number.delta')
 for theory,name,tag,rank in [('classical/pa/hilbert','cpl','Classical',5),('ipc','ipc','Intuitionist',3),('k','k','ModalLogic',4)]:
-    code=source('theories/'+theory+'.delta')+'\n'+numbering+source('examples/reflection/'+name+'.delta')
+    code=source('theories/'+theory+'.delta')+'\n'+numbering+source('examples/reflection/mp-in-'+name+'.delta')
     run('reflect '+name+' rule order',code,0,'At('+tag+', '+'After('*(rank-1)+'First'+')'*rank)
 tiny='language L { T ::= A; } system IPC using L { axiom MP: A; axiom Other: A; }'
-driver=source('examples/reflection/ipc.delta')
+driver=source('examples/reflection/mp-in-ipc.delta')
 run('MP first',tiny+numbering+driver,0,'At(Intuitionist, First)')
 run('MP moved',tiny.replace('MP: A; axiom Other','Other: A; axiom MP')+numbering+driver,0,'At(Intuitionist, After(First))')
 run('missing MP',tiny.replace('MP','Missing')+numbering+driver,1,'no matching case')
 run('wrong quotation kind',tiny+numbering+driver.replace('system_code(IPC)','reify(Number.mp)'),1,'expects system_code')
-run('snapshot is separate from object syntax',tiny+numbering+driver+'expr $bad:T = $source;',1,'unknown metavariable')
-run('snapshot cannot shadow expression',tiny+'expr $source:T = A;'+numbering+driver,1,'duplicate snapshot')
-run('expression cannot shadow snapshot',tiny+numbering+driver+'expr $source:T = A;',1,'duplicate expr')
-run('program snapshot',tiny+numbering+'snapshot $f = reify(Number.mp); verify $f;',0,'CURRENT $f')
-opened='language L { T ::= ident::SmallLetter; } system S using L {} snapshot $old = system_code(S); symbol x:T;'
-run('symbol invalidates snapshot',opened+'verify $old;',1,'stale snapshot')
-run('fresh snapshot after symbol',opened+'snapshot $new = system_code(S); verify $new;',0,'CURRENT $new')
-run('implementation changes dependencies',tiny.replace('axiom MP','condition test(); axiom MP')+
-    'snapshot $old = system_code(IPC); implement IPC.test { true } verify $old;',1,'stale snapshot')
-views='translation View: DML.Syntax -> S { map grammar($s:Code)->Ast { declarationsOf($s) } }'
+run('no stored metadata',tiny+'snapshot $s = system_code(IPC);',1,'expected print')
+run('no historical verifier',tiny+'verify $s;',1,'expected =')
+run('reject removed judgments','language L { T ::= A; } system S using L { judgment J(T); }',1,'expected rule')
+opened='language L { T ::= ident::SmallLetter; } system S using L {} symbol x:T;'
+views='translation View: Delta.Syntax -> S { map grammar($s:Code)->Ast { declarationsOf($s) } }'
 run('fresh declarations visible',opened+views+'print View.grammar(system_code(S));',0,'Identifier(T, x)')
-run('snapshot preserves prior declarations',opened+views+'print View.grammar($old);',0,'IdentifierClass(T, SmallLetter), End')
+run('declarations before symbol',opened.split('symbol x')[0]+views+'print View.grammar(system_code(S));',0,'IdentifierClass(T, SmallLetter), End')
 run('reflect rule bodies',tiny+views.replace('-> S','-> IPC').replace('declarationsOf','rulesOf')+'print View.grammar(system_code(IPC));',0,'Rule(MP, Params, Premises, Conditions, A)')
 parity=source('examples/translation/parity.delta')
 run('private branching in second map',parity,0,'Ticket(1729) ↦ Blue')
@@ -1016,7 +638,7 @@ run('lesson twelve double flip',switch,0,'twice  On ↦ On')
 run('lesson twelve other state',switch.replace('State = On','State = Off'),0,'twice  Off ↦ Off')
 run('lesson twelve identity',switch,0,'keep  On ↦ On')
 lesson13=source('textbook/lessons/13.delta')
-run('count inherited rules',lesson13,0,'1\n2\nCURRENT $before')
+run('count inherited rules',lesson13,0,'1\n2\n')
 run('partial counting is explicit',lesson13.replace('axiom Stop: Off;', 'axiom Stop: Off; axiom Again: On;'),1,'no matching case')
 import internalization
 pa_program=arithmetic('hilbert','logic','substitution','pa','encoding','program')
@@ -1036,7 +658,7 @@ mutation('representation must save both blocks',lesson14,'Join($a,$b)','$a','unu
 mutation('representation cannot duplicate a block',lesson14,'Join($a,$b)','Join($b,$b)','repeated representation')
 mutation('representation cannot call maps',lesson14,'one = I','one = Flip.once(On)','binder-free constructor')
 mutation('wrong representation language',lesson14,'one = I','one = On','foreign constructor')
-mutation('reject snapshot as object',lesson14,'internalize $saved = Bits(Flip.twice);','snapshot $saved = program(Flip.twice);','unknown encoded expression')
+mutation('reject program as object',lesson14,'internalize $saved = Bits(Flip.twice);','expr $saved:Word = program(Flip.twice);','unknown object')
 run('capture composed paths',parity+'print program(Direct.color);',0,'Translation(Paint, Endpoints(Middle, End))')
 run('capture nested private dependency',parity+'print program(Direct.color);',0,'Function(#map.Paint.color.even,')
 run('reject unsupported proof map',compose+'print program(Direct.send);',1,'does not support proof maps')
@@ -1057,9 +679,8 @@ translation T: S -> S {
     }
 }
 """+archive
-run('snapshot includes runtime abbreviations',small+'print program(T.f);',0,'Abbreviation(Mark,')
-run('snapshot includes condition body',small+'print program(T.f);',0,'Function(#S.ok,')
-run('program snapshot detects language growth',small+'snapshot $old = program(T.f); symbol x:Name; verify $old;',1,'stale snapshot')
+run('program includes runtime abbreviations',small+'print program(T.f);',0,'Abbreviation(Mark,')
+run('program includes condition body',small+'print program(T.f);',0,'Function(#S.ok,')
 run('no unresolved conditions',small.replace('{ eq($s,On) }',';')+'print program(T.f);',1,'missing ProgramV1 dependency')
 # Save the actual word and check it against a fresh runtime, not a hash.
 word=internalization.output(exe,small+'internalize $saved = Bits(T.f); print $saved;')[-1]
@@ -1092,7 +713,6 @@ wrong=weighted[weighted.index('representation'):weighted.index('internalize')].r
 run('wrong digit weight rejected',weighted+wrong+'verify $saved = Bad(Flip.twice);',1,'wrong representation unit',fuel=500000)
 run('reject wrong weight composition',weighted+wrong.replace('unit = O','unit = I').replace('Join($a,$b)','Join($b,$a)')+
     'verify $saved = Bad(Flip.twice);',1,'wrong representation',fuel=500000)
-run('old reify cannot serve as program encoding',lesson14+'snapshot $old = reify(Flip.twice); verify $old = Bits(Flip.twice);',1,'unknown encoded expression')
 lesson15=source('textbook/lessons/15.delta')
 run('structural fallback and ordered nested calls',lesson15,0,
     'Calls(Call(Flip.once, Args(On), On, 1, Calls, Off), Call(Flip.once, Args(Off), Off, 2, Calls, On))')
@@ -1220,21 +840,20 @@ total_test('self call on unchanged input cannot pass as a child call',loop+fold_
 mode=[]
 # Delta.Syntax: selecting a dependency keeps the outer program intact.
 lesson16=source('textbook/lessons/16.delta')
-run('choose an entry in a saved program',lesson16,0,'CURRENT $f = entry($p, Flip.once)')
+run('choose a program entry',lesson16,0,'VERIFIED $copy')
 run('read ordered branches',lesson16,0,'Cases(Case(On, Off), Case(Off, On))')
-run('qualified syntax names only',lesson16.replace('entry($p, Flip.once)','entry($p, once)'),1,'expected qualified entry')
-run('no lookup outside the saved closure',lesson16.replace('program(Flip.twice)','program(Flip.once)').replace(
-    'entry($p, Flip.once)','entry($p, Flip.twice)'),1,'entry not in program snapshot')
-run('entry rejects system snapshot',lesson16.replace('program(Flip.twice)','system_code(S)'),1,'expected program snapshot')
+run('qualified syntax names only',lesson16.replace(', Flip.once)',', once)'),1,'expected qualified entry')
+run('no lookup outside the dependency closure',lesson16.replace('program(Flip.twice)','program(Flip.once)').replace(
+    ', Flip.once)',', Flip.twice)'),1,'entry not in program')
+run('entry rejects system',lesson16.replace('entry(program(Flip.twice)','entry(system_code(S)'),1,'entry expects program')
 run('encoding outside syntax translation',lesson16.replace('Delta.Syntax','S'),1,'encoding requires Delta.Syntax')
 run('no duplicate encoding',lesson16.replace('encoding save','encoding name'),1,'duplicate encoding')
 run('entry is not the standalone program',lesson16+'verify $copy = Read.save(Flip.once);',1,'structural label')
 run('reject system in program view',lesson16+'print Read.name(system_code(S));',1,'expects program')
 run('check selected entry against current dependencies',lesson16.replace('State ::= On | Off;',
-    'State ::= On | Off; Name ::= ident::SmallLetter;').replace('verify $f;', 'symbol x:Name; verify $f;'),1,'stale snapshot')
-run('inspect historical entry after symbol',lesson16.replace('State ::= On | Off;',
-    'State ::= On | Off; Name ::= ident::SmallLetter;').replace('verify $f;', 'symbol x:Name; print Read.name($f);'),0,'VERIFIED $copy')
-for view,out in [('definitionOf','Function(Flip.once'),('resultOf','State'),('parametersOf','Params($value(State))'),
+    'State ::= On | Off; Name ::= ident::SmallLetter;').replace('verify $copy', 'symbol x:Name; verify $copy'),1,'structural')
+run('removed definition accessor',lesson16.replace('branchesOf','definitionOf'),1,'unknown function')
+for view,out in [('resultOf','State'),('parametersOf','Params($value(State))'),
                  ('subjectOf','$value'),('packageOf','Code(ProgramV1(Flip.twice')]:
     run('program view '+view,lesson16.replace('branchesOf',view),0,out)
 

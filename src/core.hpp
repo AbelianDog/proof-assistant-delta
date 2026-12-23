@@ -36,7 +36,6 @@ struct Frame {
     ~Frame(){--depth;}
 };
 struct Parser{
-    bool sigils=false;
     vector<pair<string,int>> tokens;
     size_t pos=0;
     int depth=0;
@@ -119,26 +118,20 @@ struct Parser{
         return ops[symbol]={ctor,kind,power};
     }
     string metaName(){
-        if(!sigils)return name();
         expect("$");
         auto n=name();
         require(islower((unsigned char)n[0])&&n.find('.')==string::npos,"invalid metavariable $"+n);
         return "$"+n;
     }
     Tree primary(){
-        if(sigils&&isdigit((unsigned char)peek()[0])){
+        if(isdigit((unsigned char)peek()[0])){
             auto digits=peek();++pos;
             require(digits.size()==1||digits[0]!='0',"leading zero in nat");
             return Tree(digits);
         }
-        if(take("[")){
-            require(!sigils,"write object expressions directly; use --v06 for [[...]]");
-            expect("[");auto body=expr();expect("]");expect("]");
-            return {"#literal",{move(body)}};
-        }
         if(take("(")){auto t=expr();expect(")");return t;}
         if(take("@"))return Tree("@"+name());
-        if(sigils&&peek()=="$"){
+        if(peek()=="$"){
             auto n=metaName();
             if(sourceOps&&peek()=="("){
                 auto xs=list([&]{return expr();});
@@ -147,7 +140,6 @@ struct Parser{
             }
             return Tree(n);
         }
-        if(take("$"))return Tree("$"+name());
         bool quote=pos+2<tokens.size()&&tokens[pos+1].first=="["&&tokens[pos+2].first=="[";
         if(sourceOps&&(quote||(pos+1<tokens.size()&&tokens[pos+1].first=="("))){
             if(auto table=sourceOps(peek(),quote)){
@@ -178,8 +170,7 @@ struct Parser{
             vector<Tree> ids;
             do{
                 require(ids.size()<128,"too many binders");
-                if(peek()=="["){ids.push_back(primary());continue;}
-                if(sigils&&peek()=="$"){ids.emplace_back(metaName());continue;}
+                if(peek()=="$"){ids.emplace_back(metaName());continue;}
                 bool explicitName=take("@");
                 ids.emplace_back((explicitName?"@":"")+name());
             }while(!take(","));
@@ -229,20 +220,13 @@ Tree replace_vars(Tree t,const Env&e){
     for(auto&x:t.args)x=replace_vars(move(x),e);
     return t;
 }
-bool match(const Tree&p,const Tree&v,Env&e,bool sigils){
+bool match(const Tree&p,const Tree&v,Env&e){
     if(p.args.empty()&&p.tag=="_")return true;
-    if(p.args.empty()&&(sigils?p.tag[0]=='$':(islower((unsigned char)p.tag[0])&&p.tag!="true"&&p.tag!="false"))){
+    if(p.args.empty()&&p.tag[0]=='$'){
         if(e.count(p.tag))return e.at(p.tag)==v;
         e[p.tag]=v;return true;
     }
     if(p.tag!=v.tag||p.args.size()!=v.args.size())return false;
-    for(size_t i=0;i<p.args.size();i++)if(!match(p.args[i],v.args[i],e,sigils))return false;
+    for(size_t i=0;i<p.args.size();i++)if(!match(p.args[i],v.args[i],e))return false;
     return true;
-}
-// Lossless tree view using ordinary DML constructors and opaque name leaves.
-Tree quoteTree(const Tree&t){
-    Tree xs("End");
-    for(auto i=t.args.rbegin();i!=t.args.rend();++i)
-        xs=Tree("More",{quoteTree(*i),move(xs)});
-    return {"Node",{Tree("@"+t.tag),move(xs)}};
 }

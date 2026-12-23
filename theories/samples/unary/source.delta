@@ -7,7 +7,6 @@ system E using Unary {
         conclude Next(Next($w));
     }
 }
-snapshot $source = system_code(E);
 
 // Read Z and w / Next^d(w). Reject other rule shapes.
 translation Inspect: Delta.Syntax -> E {
@@ -31,4 +30,4 @@ translation Inspect: Delta.Syntax -> E {
         }
     }
 }
-translate Inspect { $stride = stride($source); }
+translate Inspect { $stride = stride(system_code(E)); }

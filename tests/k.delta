@@ -1,7 +1,0 @@
-let a=P(Z);
-let b=Imp(P(S(Z)),a);
-let p=Step(K,A,Args(a,P(S(Z))),From);
-let n=Step(K,Necessitate,Args(Imp(a,b)),From(p));
-let d=Step(K,Distribution,Args(a,b),From);
-let goal=Imp(Box(a),Box(b));
-assert check(K,Step(K,MP,Args(Box(Imp(a,b)),goal),From(d,n)),Th(goal));

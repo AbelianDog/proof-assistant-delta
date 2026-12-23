@@ -1,1 +1,6 @@
 .vscode/
+__pycache__/
+*.pyc
+/delta
+/delta.exe
+/build/

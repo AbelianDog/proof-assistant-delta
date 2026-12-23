@@ -6,7 +6,7 @@ language Catalog {
 }
 system Directory using Catalog {}
 
-translation Number: DML.Syntax -> Directory {
+translation Number: Delta.Syntax -> Directory {
     map mp($source:Code)->Entry {
         private origin($name:Ast)->Origin {
             match $name { CPL => Classical, IPC => Intuitionist, K => ModalLogic }

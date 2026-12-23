@@ -1,3 +1,0 @@
-snapshot $source = system_code(CPL);
-translate Number { $entry = mp($source); }
-verify $source;

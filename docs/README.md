@@ -11,10 +11,4 @@
 | 尚在研究什么 | [路线图](../ROADMAP.md) → [翻译的五个目标](translation/TRANSLATION.md) |
 | 设计提案 | [Delta.Syntax](translation/DELTA_SYNTAX.md) → [参数化翻译和哥德尔证明](translation/PARAMETRIC_TRANSLATION.md) |
 
-## 历史资料
-
-- [功能沿革和例子](history/RELEASES.md)
-- [早期翻译设计](history/DESIGN-TRANSLATION.md)和 [0.6 设计讨论](history/DESIGN-0.6.md)
-- [0.5 使用说明](history/README-0.5.md)与[旧手册](history/DML-0.5.md)
-
-专题文档从根目录移至 translation，早期版本资料移至 history。示例中的命令依然从项目根目录运行。
+[在元理论中自然地研究对象理论](translation/MOTIVATION.md)记录了早期设计依据。历史代码见 Git。

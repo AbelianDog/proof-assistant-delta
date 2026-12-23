@@ -1,6 +1,6 @@
 # Delta.Syntax 与 translation 到底怎样配合？
 
-以 Delta 0.26.0 为准。读这篇文章只需知道“把开关翻转一次，开变成关，关变成开”。不要求读过 C++ 源码，也不要求会写 Delta 证明。
+以 Delta 0.27.0 为准。读这篇文章只需知道“把开关翻转一次，开变成关，关变成开”。不要求读过 C++ 源码，也不要求会写 Delta 证明。
 
 假设你写了一个小程序。给它 On，它返回 Off。现在有人问你三个问题。
 
@@ -14,7 +14,7 @@
 
 ### 从哪里读起
 
-- 第 1–3 节回答“怎样把一份程序交给另一份程序”。第 3 节的表可以查七个读取接口。
+- 第 1–3 节回答“怎样把一份程序交给另一份程序”。第 3 节的表可以查六个读取接口。
 - 第 4–6 节回答“怎样让程序出现在一条定理里”。第 6 节有一个故意让证明失败的实验。
 - 第 7–8 节回到双重否定和算术编码，分别解释两个项目用了哪些预设。
 - 第 9 节讨论“内核已经有树，为什么还要另写句法理论”。
@@ -93,10 +93,8 @@ On
 **第 2 段**
 
 ```delta
-snapshot $whole = program(Flip.twice);
-snapshot $part = entry($whole, Flip.once);
-print $whole;
-print $part;
+print program(Flip.twice);
+print entry(program(Flip.twice), Flip.once);
 ```
 
 先只看第一行。对比下面两种括号里的内容。
@@ -108,11 +106,11 @@ print $part;
 
 twice 用了 once，once 的参数又用到了 State。Delta 顺着这些名字把相关声明收集起来。我们把这份有限的记录叫作**程序包**，把被选来开始阅读的方法叫作**入口**。一个包里可以有许多方法，这里最初的入口是 Flip.twice。
 
-`snapshot` 的意思是把这次查询的结果保存下来。这个保存值叫**快照**。将来再读 `$whole`，拿到的仍是保存时那份内容。Delta 还记下当时用了什么查询，方便以后重新核对。用 snapshot 和用 expr 的差别现在就看得出来。`$start` 存的是 Switch 里的 On，`$whole` 存的是描述程序的数据。Switch 只允许写 On 和 Off，里面没有“整份程序”这种写法。
+`program` 在每次调用时读取当前定义。需要保存可复查的对象时，用第 5 节的编码方法。
 
 ### 打印出来的一大串括号是什么？
 
-下面是 `print $whole;` 的完整输出，只增加了换行和缩进。
+下面是 `print program(Flip.twice);` 的完整输出，只增加了换行和缩进。
 
 ```text
 Code(
@@ -155,7 +153,7 @@ Code(
 
 ### 为什么还要 entry？
 
-`entry($whole, Flip.once)` 接受原始程序快照和包内一个方法的完整名字，返回一份“选中 once 的记录”。第 2 段把它保存为 `$part`。第二次打印的最外层变成下面这样，省略号代表刚才那份完整的 Code。
+`entry(program(Flip.twice), Flip.once)` 接受原始程序引用和包内一个方法的完整名字，返回一份“选中 once 的记录”。第 2 段把它保存为 `entry(program(Flip.twice), Flip.once)`。第二次打印的最外层变成下面这样，省略号代表刚才那份完整的 Code。
 
 ```text
 Code(EntryV1(Flip.once), Code(...))
@@ -176,47 +174,45 @@ translation Look: Delta.Syntax -> S {
     map result($p:Code)->Ast { resultOf($p) }
     map subject($p:Code)->Ast { subjectOf($p) }
     map rows($p:Code)->Ast { branchesOf($p) }
-    map definition($p:Code)->Ast { definitionOf($p) }
     map original($p:Code)->Code { packageOf($p) }
 }
 
-print Look.name($whole);
-print Look.name($part);
-print Look.params($part);
-print Look.result($part);
-print Look.subject($part);
-print Look.rows($part);
-print Look.definition($part);
-print Look.name(Look.original($part));
+print Look.name(program(Flip.twice));
+print Look.name(entry(program(Flip.twice), Flip.once));
+print Look.params(entry(program(Flip.twice), Flip.once));
+print Look.result(entry(program(Flip.twice), Flip.once));
+print Look.subject(entry(program(Flip.twice), Flip.once));
+print Look.rows(entry(program(Flip.twice), Flip.once));
+print Look.name(Look.original(entry(program(Flip.twice), Flip.once)));
 ```
 
 ### 先读翻译头
 
 `translation Look: Delta.Syntax -> S` 里，Look 是我们起的名字。冒号后面原来写 S 的位置，现在写了 Delta.Syntax。
 
-**Delta.Syntax 是 Delta 预先提供的特殊来源名。** 它告诉 Delta，Look 要以程序的写法为研究材料。Delta 在这种翻译的 map 内提供下面七个读取操作。你不需要自己声明一个叫 Delta 的系统，也不需要去写一个名叫 Syntax 的方法。这里的点是内建名字的一部分。
+**Delta.Syntax 是 Delta 预先提供的特殊来源名。** 它告诉 Delta，Look 要以程序的写法为研究材料。Delta 在这种翻译的 map 内提供下面六个读取操作。你不需要自己声明一个叫 Delta 的系统，也不需要去写一个名叫 Syntax 的方法。这里的点是内建名字的一部分。
 
-右边仍然写 S，因为 translation 要指定一个已有的目标系统。这七个方法只做查看，结果用 print 显示，不会给 S 增加符号或定理。第 5 段会换成一个能真正接收数据的目标系统。
+右边仍然写 S，因为 translation 要指定一个已有的目标系统。这六个方法只做查看，结果用 print 显示，不会给 S 增加符号或定理。第 5 段会换成一个能真正接收数据的目标系统。
 
 ### 再读一行方法
 
 `map rows($p:Code)->Ast { branchesOf($p) }` 逐字读作“定义方法 rows，输入叫 `$p`，接收整份定义记录，返回一棵一般的树，内容取自 `$p` 当前入口的分支表”。
 
-- `Code` 在参数处是记录的类别名。它也用于其他定义记录。这里七个接口要求其中装的是 program 得到的程序或 entry 得到的选择记录。
+- `Code` 在参数处是记录的类别名。它也用于其他定义记录。这里六个接口要求其中装的是 program 得到的程序或 entry 得到的选择记录。
 - `Ast` 表示一般的树数据。一个名字、一张参数表、一条分支都可以作为 Ast 返回。返回 Ast 本身不保证这棵树是 S 中的 State。
-- `$p` 只在这个方法里代指传进来的值。调用 `Look.rows($part)` 时，`$p` 就取得 `$part` 的内容。
+- `$p` 只在这个方法里代指传进来的值。调用 `Look.rows(entry(program(Flip.twice), Flip.once))` 时，`$p` 就取得 `entry(program(Flip.twice), Flip.once)` 的内容。
 
 Code 和 Ast 都属于**元层**。这个词在这里的意思是，Delta 脚本用它们来描述和处理系统里的东西。与之相对，S 里写的 On、Off 叫作**对象层**的表达式。区分两层，最简单的办法是问“我能把这个值写在 S 要求一个 State 的位置吗？”
 
 ### 哪些名字是作者取的？
 
-拿 `print Look.rows($part);` 来看。print 是 Delta 规定的命令。Look 是我们在 translation 后取的名字，rows 是我们在 map 后取的名字。把定义和调用中的 rows 一起换成 lines，功能不变。方法体里的 branchesOf 则是 Delta 提供的接口，不能随意改名。它出现在翻译内部，脚本外面通过 Look.rows 调用它。
+拿 `print Look.rows(entry(program(Flip.twice), Flip.once));` 来看。print 是 Delta 规定的命令。Look 是我们在 translation 后取的名字，rows 是我们在 map 后取的名字。把定义和调用中的 rows 一起换成 lines，功能不变。方法体里的 branchesOf 则是 Delta 提供的接口，不能随意改名。它出现在翻译内部，脚本外面通过 Look.rows 调用它。
 
-同样，`entry($whole, Flip.once)` 和 `entryOf($p)` 虽然只差两个字母，用途却不同。前者要求你指定一个名字，产生带有选择的记录。后者只读已有记录，告诉你现在选了谁。
+同样，`entry(program(Flip.twice), Flip.once)` 和 `entryOf($p)` 虽然只差两个字母，用途却不同。前者要求你指定一个名字，产生带有选择的记录。后者只读已有记录，告诉你现在选了谁。
 
 ### 用真实输出查接口
 
-前两次打印分别得到 `Flip.twice` 和 `Flip.once`。下面以 `$part` 作为输入，对照所有读取操作。最后一行原包较长，只列开头。
+前两次打印分别得到 `Flip.twice` 和 `Flip.once`。下面以 `entry(program(Flip.twice), Flip.once)` 作为输入，对照所有读取操作。最后一行原包较长，只列开头。
 
 | 在 map 内调用 | 读哪一部分 | 这个例子返回什么 |
 |---|---|---|
@@ -225,10 +221,9 @@ Code 和 Ast 都属于**元层**。这个词在这里的意思是，Delta 脚本
 | `resultOf($p)` | 声明的返回类别 | `State` |
 | `subjectOf($p)` | match 查看什么 | `$x` |
 | `branchesOf($p)` | 按原顺序排列的分支 | `Cases(Case(On, Off), Case(Off, On))` |
-| `definitionOf($p)` | 整个方法的定义 | `Function(Flip.once, Params($x(State)), State, $x, Case(On, Off), Case(Off, On))` |
 | `packageOf($p)` | 去掉入口选择记录后的原包 | `Code(ProgramV1(Flip.twice, ...), ...)` |
 
-最后一次打印 `Look.name(Look.original($part))` 得到 `Flip.twice`。内层方法返回完整的 Code，外层方法继续读它的默认入口。这解释了 original 为什么声明返回 Code。
+最后一次打印 `Look.name(Look.original(entry(program(Flip.twice), Flip.once)))` 得到 `Flip.twice`。内层方法返回完整的 Code，外层方法继续读它的默认入口。这解释了 original 为什么声明返回 Code。
 
 这里还可以看出，`resultOf` 只会告诉你结果应该属于 State。想知道结果究竟是 On 还是 Off，需要第 1 段的实际调用。
 
@@ -236,7 +231,7 @@ Code 和 Ast 都属于**元层**。这个词在这里的意思是，Delta 脚本
 
 可以在第 3 段末尾临时加上 `print execution(Flip.twice($start));`。execution 接收一次具体调用，会真正运行它。成功后得到一份名为 ExecutionV1 的记录。里面既有程序定义，也有这一次用到的参数、匹配对象、所选分支的序号、内部调用和结果。用 program 时只写方法名，用 execution 时还得给方法传入参数。
 
-再做个小实验。把第 3 段最后一行换成 `print Look.rows($whole);`。这次得到 `Cases(Case(_, Flip.once(Flip.once($x))))`。这是 twice 唯一的分支。虽然里面写了两次 once，但光读这行看不出这次运行先选中了 once 的哪条分支。
+再做个小实验。把第 3 段最后一行换成 `print Look.rows(program(Flip.twice));`。这次得到 `Cases(Case(_, Flip.once(Flip.once($x))))`。这是 twice 唯一的分支。虽然里面写了两次 once，但光读这行看不出这次运行先选中了 once 的哪条分支。
 
 ## 4　为什么在系统里研究程序还要多走一步？
 
@@ -325,14 +320,12 @@ translation Inspect: Delta.Syntax -> Audit {
     }
 }
 
-snapshot $single = program(Flip.once);
 translate Inspect {
-    $first = first($single);
-    $book = save($single);
+    $first = first(program(Flip.once));
+    $book = save(program(Flip.once));
 }
 print $first;
-verify $book = Inspect.save($single);
-verify $single;
+verify $book = Inspect.save(program(Flip.once));
 ```
 
 ### first 只取需要的部分
@@ -371,7 +364,7 @@ Case(Off, On)              Row(Dark, Light)
 
 `translation Inspect` 定义一组方法。`translate Inspect { ... }` 现在调用这些方法，把结果保存为目标语言的表达式。块里已经写明 Inspect，所以 first 和 save 前面可以省略 `Inspect.`。
 
-这次特意用了 `program(Flip.once)`。它只收进一份系统和一个方法，恰好符合第 4 段 Deps 的两个位置。若改用第 2 段的 `$part`，所选方法同样是 once，但还保存着入口选择和整个 twice 包。它们是不同的研究材料。
+这次特意用了 `program(Flip.once)`。它只收进一份系统和一个方法，恰好符合第 4 段 Deps 的两个位置。若改用第 2 段的 `entry(program(Flip.twice), Flip.once)`，所选方法同样是 once，但还保存着入口选择和整个 twice 包。它们是不同的研究材料。
 
 运行后，`print $first;` 得到 `Row(Light, Dark)`。若想看整份数据，临时追加 `print $book;`。下面用省略号遮住尚不关心的字段。
 
@@ -379,22 +372,21 @@ Case(Off, On)              Row(Dark, Light)
 Book(..., Deps(..., Fn(..., ..., ..., ..., Row(Light, Dark), Row(Dark, Light))))
 ```
 
-从这里开始，`$single` 和 `$book` 指向的内容有关联，但不能混用。前者是脚本层的 Code，能交给 branchesOf。后者是 Audit 的 Data，能填入 Rows 的第一个位置。把 `$single` 直接填进去，Audit 的语言就无法接受。
+从这里开始，`program(Flip.once)` 和 `$book` 指向的内容有关联，但不能混用。前者是脚本层的 Code，能交给 branchesOf。后者是 Audit 的 Data，能填入 Rows 的第一个位置。把 `program(Flip.once)` 直接填进去，Audit 的语言就无法接受。
 
 ### 旧例子里的 representation 和 internalize 去哪里了？
 
 在[较早的开关例子](../../examples/execution.delta)中，`representation Native in Audit : Data` 用来单独声明一种表示方法。Native 是名字，Audit 是接收系统，Data 是输出类别。现在也能把同样的模板放进 translation，写为 `encoding save: Data`，目标系统由翻译头给出。旧写法仍然有效。
 
-`internalize` 的作用是“按指定方法把整份程序或一次执行写成对象表达式”。例如在第 5 段末尾追加 `internalize $again = Inspect.save($single);`，会另外保存一个与 `$book` 内容相同的 Data。它也能直接接受入口名。这里若只想看一条分支，用普通 map 就够了。
+`internalize` 的作用是“按指定方法把整份程序或一次执行写成对象表达式”。例如在第 5 段末尾追加 `internalize $again = Inspect.save(program(Flip.once));`，会另外保存一个与 `$book` 内容相同的 Data。它也能直接接受入口名。这里若只想看一条分支，用普通 map 就够了。
 
-### 为什么连续写了两次 verify？
+### verify 核对了什么？
 
 | 核对命令 | 用什么和什么比较 | 成功时的输出 |
 |---|---|---|
-| `verify $book = Inspect.save($single);` | 按 save 的写法逐项检查 `$book` 是否对应已保存的 `$single` | `VERIFIED $book = Inspect.save($single)` |
-| `verify $single;` | 重新从当前定义取出 Flip.once，和旧快照比较 | `CURRENT $single = program(Flip.once)` |
+| `verify $book = Inspect.save(program(Flip.once));` | 按 save 的写法逐项检查 `$book` 是否对应当前的 `program(Flip.once)` | `VERIFIED $book = Inspect.save(program(Flip.once))` |
 
-这种对照编码逐项检查的过程，后文叫**回读**。save 生成结果时已经自动做过一次，显式 verify 允许以后再查。即使手里保留了一份过期快照，它的旧编码仍可能完全正确，所以两项检查各有用处。两次成功都只涉及手里这份具体记录。
+这种对照编码逐项检查的过程，后文叫**回读**。save 生成结果时已经自动做过一次，显式 verify 可以在定义变化后重新核对。
 
 ## 6　最后，把程序写进一条真正的证明
 
@@ -417,7 +409,7 @@ proof Check in Audit : Rows($book,Row(Light,Dark),Row(Dark,Light)) {
 
 两行分别相同，整句又正好是标题指定的结论，所以最后打印 `PASS Audit.Check`。PASS 在这里表示“按 Audit 的规则，这份证明通过了”。
 
-**试着让它失败。** 在第 1 段把 `Off => On` 改成 `Off => Off`，其余各段不动，重新运行。first 仍然得到第一行，两个 verify 也都能通过，因为新快照和新编码确实记录了改后的定义。最后一行证明会报 `conclusion mismatch ReadRows`，意思是提交的句子对不上 ReadRows 允许的结论。程序第二行已变成 `Row(Dark,Dark)`，证明还声称它是 `Row(Dark,Light)`。
+**试着让它失败。** 在第 1 段把 `Off => On` 改成 `Off => Off`，其余各段不动，重新运行。first 仍然得到第一行，verify 也能通过，因为程序和编码确实记录了改后的定义。最后一行证明会报 `conclusion mismatch ReadRows`，意思是提交的句子对不上 ReadRows 允许的结论。程序第二行已变成 `Row(Dark,Dark)`，证明还声称它是 `Row(Dark,Light)`。
 
 这个实验也给出了本例的界限。Audit 证明了两个位置上写了什么。要证明 twice 对每个输入都返回原值，还需要说明怎样按顺序选分支、怎样把一次调用的结果交给下一次调用。单从 Rows 的形状推不出这些结论。
 
@@ -447,13 +439,12 @@ abbr NN($a:Prop):Prop = Not(Not($a));
 [读取文件](../../theories/glivenko/read.delta)里用的还是刚才那几步。
 
 ```delta
-snapshot $g = program(Glivenko.formula);
-print Inspect.cases($g);
-translate Inspect { $book = book($g); }
-verify $book = Inspect.book($g);
+print Inspect.cases(program(Glivenko.formula));
+translate Inspect { $book = book(program(Glivenko.formula)); }
+verify $book = Inspect.book(program(Glivenko.formula));
 ```
 
-这里的 Inspect 由这个项目单独定义。cases 是作者给调用 branchesOf 的方法起的名字。它只打印 `Cases(Case(_, NN($a)))`。**只看这一行，还无从判断 NN 加了几层否定。** 在同一文件末尾追加 `print $g;`，可以找到下面两个节点。
+这里的 Inspect 由这个项目单独定义。cases 是作者给调用 branchesOf 的方法起的名字。它只打印 `Cases(Case(_, NN($a)))`。**只看这一行，还无从判断 NN 加了几层否定。** 在同一文件末尾追加 `print program(Glivenko.formula);`，可以找到下面两个节点。
 
 ```text
 Function(Glivenko.formula, Params($a(Prop)), Prop, Unit, Case(_, NN($a)))
@@ -518,13 +509,12 @@ rule Expand($p:Data,$body:Data,$c:Context) {
 这个项目另有一份名叫 Study 的翻译，专门研究前一份程序。它用到的入口选择和第 2 段完全相同。
 
 ```delta
-snapshot $root = program(Code.formula);
-snapshot $letters = entry($root, Code.letter);
+print entry(program(Code.formula), Code.letter);
 ```
 
 这里 `Code.formula` 中的 Code 恰好是作者给翻译起的名字。它和第 3 段 `$p:Code` 中的类别名拼写相同，所处位置不同。
 
-原方法用 `fold` 定义。fold 表示按输入的构造方式分情况，先翻译需要的子项，再用它们的结果拼出整项。遇到蕴涵 A → B，就要用到左右两个子公式的译文。遇到命题字母，就要调用 Code.letter 处理字母编号。为了研究同一份程序，我们始终留在 `$root` 这份包里。
+原方法用 `fold` 定义。fold 表示按输入的构造方式分情况，先翻译需要的子项，再用它们的结果拼出整项。遇到蕴涵 A → B，就要用到左右两个子公式的译文。遇到命题字母，就要调用 Code.letter 处理字母编号。为了研究同一份程序，我们始终留在 `program(Code.formula)` 这份包里。
 
 [最终证明](../../theories/classical/pa/derived-totality.delta)里最值得逐字读的是标题。
 
@@ -572,7 +562,7 @@ proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u)
 开关状态 On ── 调用 Flip.once ──→ 开关状态 Off
 
 方法名 Flip.once
-    │ program 取得定义，snapshot 保存为 $single
+    │ program 取得当前定义及依赖
     ↓
 程序记录 Code
     ├── Look.rows 读取分支 ──→ Cases(...)，供脚本查看
@@ -591,4 +581,4 @@ proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u)
 - 说明所选理论的规则为什么适合这次研究。换一个理论，原证明不能仅凭改掉 `in` 后面的系统名就自动成立。
 - 说明理论中的求值记录怎样对应实际执行。核验一份内部证明不会同时验证 C++ 解释器。看到 Incomplete，表示本次资源不足，不能据此判定程序永远不会返回。
 
-下一步最直接的改进是让研究者能在当前快照里按名找到 NN 的声明。第 7 节里 wrapper 还要手工检查整张依赖表。详细的未实现方案单列在[设计稿](DELTA_SYNTAX.md)。要查已发布的用法，见 [DML 手册](../../DML.md)。要查程序包具体保存哪些定义，见[内部化说明](INTERNALIZATION.md)。这里的“内部化”就是把程序写成某个形式系统允许的表达式，让它能出现在该系统的定理里。
+下一步最直接的改进是让研究者能在当前引用里按名找到 NN 的声明。第 7 节里 wrapper 还要手工检查整张依赖表。详细的未实现方案单列在[设计稿](DELTA_SYNTAX.md)。要查已发布的用法，见 [DML 手册](../../DML.md)。要查程序包具体保存哪些定义，见[内部化说明](INTERNALIZATION.md)。这里的“内部化”就是把程序写成某个形式系统允许的表达式，让它能出现在该系统的定理里。

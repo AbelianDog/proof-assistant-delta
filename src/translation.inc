@@ -139,10 +139,10 @@ Image imageOf(const Plan& plan,const Tree& source){
     auto explicitArgs=plan.inputs.find(label);
     if(explicitArgs!=plan.inputs.end())
         for(auto& field:explicitArgs->second)bindings[field.first]=eval(field.second,args);
-    require(match(script.goal,goal,bindings,true),"translated conclusion mismatch "+label);
+    require(match(script.goal,goal,bindings),"translated conclusion mismatch "+label);
     vector<const Tree*> evidence;
     for(size_t i=0;i<children.size();++i){
-        require(match(script.lines[i].goal,children[i].goal,bindings,true),"translated premise mismatch "+label);
+        require(match(script.lines[i].goal,children[i].goal,bindings),"translated premise mismatch "+label);
         evidence.push_back(&children[i].record);
     }
     for(auto& v:script.params.args){

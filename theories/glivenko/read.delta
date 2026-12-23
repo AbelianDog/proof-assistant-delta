@@ -29,7 +29,6 @@ translation Inspect: Delta.Syntax -> Contexts {
         case "Imp" = ImpNode;
     }
 }
-snapshot $g = program(Glivenko.formula);
-print Inspect.cases($g);
-translate Inspect { $book = book($g); }
-verify $book = Inspect.book($g);
+print Inspect.cases(program(Glivenko.formula));
+translate Inspect { $book = book(program(Glivenko.formula)); }
+verify $book = Inspect.book(program(Glivenko.formula));

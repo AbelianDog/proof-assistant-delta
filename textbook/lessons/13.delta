@@ -2,7 +2,7 @@ language Signals { Signal ::= On | Off; }
 system One using Signals { axiom Start: On; }
 system Two extends One { axiom Stop: Off; }
 
-translation Inspect: DML.Syntax -> One {
+translation Inspect: Delta.Syntax -> One {
     map count($s:Code)->nat {
         private size($xs:Ast)->nat {
             match $xs {
@@ -14,7 +14,5 @@ translation Inspect: DML.Syntax -> One {
         size(ruleNames($s))
     }
 }
-snapshot $before = system_code(One);
-print Inspect.count($before);
+print Inspect.count(system_code(One));
 print Inspect.count(system_code(Two));
-verify $before;

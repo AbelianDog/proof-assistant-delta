@@ -17,11 +17,8 @@ translation Read: Delta.Syntax -> Archive {
     }
 }
 
-snapshot $p = program(Flip.twice);
-snapshot $f = entry($p, Flip.once);
-print Read.name($p);
-print Read.name($f);
-print Read.cases($f);
-translate Read { $copy = save($f); }
-verify $copy = Read.save($f);
-verify $f;
+print Read.name(program(Flip.twice));
+print Read.name(entry(program(Flip.twice), Flip.once));
+print Read.cases(entry(program(Flip.twice), Flip.once));
+translate Read { $copy = save(entry(program(Flip.twice), Flip.once)); }
+verify $copy = Read.save(entry(program(Flip.twice), Flip.once));

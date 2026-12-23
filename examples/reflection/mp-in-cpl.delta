@@ -1,0 +1,1 @@
+translate Number { $entry = mp(system_code(CPL)); }

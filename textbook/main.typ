@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.26.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.27.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十七课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.26.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.27.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -236,14 +236,14 @@ BigWord 也接受单个大写字母，所以原证明仍然能通过。再试着
 
 先把目标 y = x 中的 y 换成赋值右边的 x，得到 x = x。这个等式是赋值前要满足的条件。Hoare 逻辑把前置条件、程序、后置条件合写成一个三元组。
 #code("Triple(x = x,y ← x,y = x)","从左到右读作前提、程序、结果")
-现在多做一步。先让 x 增加一，再把它复制给 y。下面是 examples/hoare.delta 里的第一份证明。
+现在多做一步。先让 x 增加一，再把它复制给 y。下面是 examples/proofs/hoare-programs.delta 里的第一份证明。
 #code("symbol x, y : Var;\nexpr $any : Assertion = Zero = Zero;\n"+"proof CopyNext in Hoare : Triple($any,Seq(x ← S(x),y ← x),y = x) {\n    1. Triple(S(x) = S(x),x ← S(x),x = x) by Assignment;\n    2. Triple(x = x,y ← x,y = x) by Assignment;\n    3. Triple(S(x) = S(x),Seq(x ← S(x),y ← x),y = x) by Sequence from 1,2;\n    4. $any ⇒ S(x) = S(x) by Refl;\n    5. y = x ⇒ y = x by Id;\n    6. Triple($any,Seq(x ← S(x),y ← x),y = x) by Consequence from 4,3,5;\n}","CopyNext")
 第 2 行就是上面的赋值。它要求执行前有 x = x。把这个等式作为第 1 行的目标，将两处 x 都换成 S(x)，就得到 S(x) = S(x)。中间的条件相同，所以第 3 行用 Sequence 把两步接起来。
 
 第 4 行用等号自反说明，从恒成立的 0 = 0 就能得到所需的前提。第 5 行保留原结论。第 6 行用 Consequence 换掉前提。
 
 在项目根目录运行完整示例。Windows 下把 delta 换成 delta.exe。
-#code("./delta --brief theories/hoare.delta examples/hoare.delta","运行")
+#code("./delta --brief theories/hoare.delta examples/proofs/hoare-programs.delta","运行")
 #output("PASS Hoare.CopyNext\nPASS Hoare.Reset\nPASS Hoare.Countdown")
 练习：只把第 1 行前提改成 `S(x) = x`，再运行。检查器会拒绝，因为右边的 x 也必须替换。后两份证明分别处理条件分支和循环。循环只保证程序退出时满足后置条件。
 
@@ -277,10 +277,10 @@ once 负责翻转。keep 是恒等映射，输入什么就返回什么。twice �
 #chapter[第十三课　读取系统的规则]
 Two 只写了一条公理，为什么下面的程序会数出两条？运行 `./delta textbook/lessons/13.delta`。
 #lesson("13")
-#output("1\n2\nCURRENT $before = system_code(One)")
+#output("1\n2")
 One 有 Start。Two 继承 Start，又加了 Stop。公理也是规则，所以 `ruleNames` 在 Two 中读到 `More(Start,More(Stop,End))`。从外向里看，每个 More 放一个名字和剩下的列表，End 表示到头了。
 
-`system_code(One)` 取出 One 的定义。snapshot 把这次读到的内容存为 `$before`。verify 再读一次做比较。Two 扩充了自己的规则，One 保持原样，所以比较通过。
+每次调用 `system_code` 都读取当前系统的定义。Two 继承了 One 的规则，又增加了自己的公理。再读 One 仍然只有一条规则。
 
 count 的参数是系统定义。换成 Two 时仍能用同一段代码，这叫参数化。程序能读到系统实际登记的规则，这叫反射。
 
@@ -314,9 +314,9 @@ twice 调用了 once。我们想看这份程序中的 once 怎样处理 On 和 O
 #output("Flip.twice\nFlip.once\nCases(Case(On, Off), Case(Off, On))")
 前三行告诉我们，程序从 twice 开始。选中 once 后，第一支把 On 变成 Off，第二支把 Off 变成 On。这里没有给开关设置初始状态，也没有运行翻转。
 
-`$p` 保存程序，`$f` 在同一份程序里标出 once。`$copy` 是 Archive 里的一个 Data。第一条 verify 检查它能否按原样读回。第二条 verify 检查当前定义是否仍与快照相符。
+`program(Flip.twice)` 取出程序和依赖。`entry(program(Flip.twice), Flip.once)` 在这份程序中选中 once。保存的 `$copy` 属于 Archive 的 Data。verify 重新选取同一入口，逐项检查编码。
 
-练习　把第一条 verify 的参数换成 Flip.once。为什么失败？单独引用 once 时，包里没有调用它的 twice，也没有选取入口的记录。改回 `$f` 即可。
+练习　把 verify 中的整个 entry 调用换成 Flip.once。为什么失败？单独引用 once 时，包里没有调用它的 twice，也没有选取入口的记录。改回原来的 entry 调用即可。
 
 #chapter[第十七课　在证明里写另一门语言的式子]
 开关用 On 和 Off 表示状态，指示灯用 Green 和 Red 表示颜色。已知灯是绿的。怎样在灯的系统里写出“灯显示开关打开时对应的颜色”？
@@ -376,4 +376,4 @@ P 在赋值 V 下成立，写成 AtP(V)。换成 W 就写 AtP(W)。怎样只写�
 [`condition rejected`],[检查 where 的实参以及条件返回值。],
 [`final goal mismatch`],[比较最后一行和证明标题，尤其注意括号。],
 [`Incomplete`],[这次运行资源不足。不能据此判定公式不可推导。])
-命令行退出码 0 表示脚本完成，1 表示出错，2 表示资源不足。旧文件在首个参数位置加兼容选项。0.6 用 `--v06`，0.5 用 `--legacy`。详细语法见项目根目录的 DML.md。
+命令行退出码 0 表示脚本完成，1 表示出错，2 表示资源不足。详细语法见项目根目录的 DML.md。

@@ -1,238 +1,39 @@
-ok TT to FOL
-ok Hoare library
-ok rename translation
-ok rule removed
-ok program changed
-ok wrong recursive argument
-ok wrong scrutinee
-ok unbound template
-ok wrong sort
-ok swapped proofs
-ok wrong system
-ok bad side condition
-ok incomplete
-ok divergent condition
-ok dependent code
-ok system quotation
-ok no privileged H
-ok group and algebra
-ok group axiom unavailable in Algebra
-ok no downward lift
-ok no inherited override
-ok arbitrary finite signature
-ok reject capture
-ok shadowing
-ok Dist freshness
-ok ZF schemas and inclusion
-ok ZF Ext
-ok ZF EmptySet
-ok ZF Pair
-ok ZF Union
-ok ZF Power
-ok ZF Infinity
-ok ZF Foundation
-ok ZFC Choice
-ok ZFCI Inaccessible
-ok ZF excludes Choice
-ok ZFC excludes Inaccessible
-ok FOL excludes Ext
-ok ZF excludes Inaccessible
-ok fresh result
-ok wrong copy
-ok distinct indices
-ok k
-ok ipc
-ok post
-ok no modal T
-ok no classical rule
-ok necessitation requires theorem
-ok Post mismatched word
-ok Post unknown production
-ok Post shared binding
-ok closed  rule Ext
-ok closed  rule EmptySet
-ok closed  rule Pair
-ok closed  rule Union
-ok closed  rule Power
-ok closed  rule Infinity
-ok closed  rule Foundation
-ok closed  rule Choice
-ok closed  rule Inaccessible
-ok named group
-ok named sets
-ok constant binder
-ok function binder
-ok relation as term
-ok constant with index
-ok undeclared letter
-ok wrong arity
-ok constant passed as variable
-ok exists capture
-ok compound substitution
-ok disjoint name sets
-ok reverse overlap
-ok inclusion cycle
-ok literal escape
-ok identifier class quoted
-ok named signature
-ok relation name as variable
-ok named closed Ext
-ok named closed EmptySet
-ok named closed Pair
-ok named closed Union
-ok named closed Power
-ok named closed Infinity
-ok named closed Foundation
-ok named closed Choice
-ok named closed Inaccessible
-ok nullary conflict
-ok nullary reverse
-ok unknown explicit name
-ok notation and hygiene
-ok custom nonlogical grammar
-ok nonassociativity
-ok cyclic shorthand
-ok forward shorthand
-ok program in template
-ok splice in template
-ok wrong result
-ok wrong argument
-ok free literal
-ok parameter binder
-ok unresolved schema
-ok binder loses comma
-ok unregistered operator
-ok finite names exhausted
-ok no side condition in grammar
-ok duplicate notation
-ok conflicting associativity
-ok ZFCI expansion
-ok invalid binding category
-ok abbreviation and rule share a label
-ok parser chain limit
-ok constructor used in condition
-ok function before constructor
-ok judgment before function
-ok function before judgment
-ok qualified function preserves condition
-ok scoped translation
-ok scoped export
-ok scoped name export
-ok foreign proof argument
-ok foreign formula
-ok mixed arguments
-ok foreign rule constructor
-ok foreign rule identifier
-ok no bare scoped identifier
-ok scoped local declarations
-ok scoped constructor case
-ok scoped indexed hygiene and notation restoration
-ok definition elimination
-ok old schema rejects nested predicate
-ok original rejects new formula
-ok no implicit language lift
-ok no implicit definition
-ok preserve metadata
-ok wide metadata
-ok wrong translation goal
-ok missing mapping
-ok bad mapping
-ok unrelated language
-ok duplicate inherited symbol
-ok extension binder check
-ok multilevel condition mapping
-ok original condition retained
-ok replacement condition checked
-ok missing replacement
-ok wrong replacement sort
-ok inherited restriction
-ok elimination preserves old conclusion
-ok preserve checks original inclusion graph
-ok textbook complete course
-ok textbook wrong premise
-ok textbook wrong goal
-ok textbook false condition
-ok textbook wrong image
-ok textbook shadowed name
-ok two judgment heads
-ok ordered evidence
-ok manual without functions
-ok candidate is unchecked
-ok lift must retag leaf
-ok lift cannot run backwards
-ok 0.6 lesson 1
-ok 0.6 lesson 2
-ok 0.6 lesson 3
-ok 0.6 lesson 4
-ok 0.6 lesson 5
-ok 0.6 lesson 6
-ok 0.6 lesson 7
-ok ordered MP
-ok no forward line
-ok proof target
-ok wrong conclusion
-ok no missing line
-ok axiom excludes where
-ok axiom excludes premise
-ok judgment removed
-ok no top level function
-ok no meta step
+ok reject removed mode --legacy
+ok reject removed mode --v06
+ok direct program guide
+ok lesson 1
+ok lesson 2
+ok lesson 3
+ok lesson 4
+ok lesson 5
+ok lesson 6
+ok lesson 7
+ok scoped conditions
+ok forward proof reference
+ok axiom excludes premises
+ok axiom excludes conditions
+ok no top-level programming
+ok no manual evidence
 ok derive optional
-ok derive restricts axiom
+ok derive restricts axioms
 ok derive restricts rules
-ok derive permits other premises
-ok expr category
-ok literal does not read expr
-ok 0.6 operator parsing compatibility
-ok same formula by construction and quotation
-ok schema argument type
-ok schema checked on use
-ok schema needs argument
+ok derive does not restrict premises
 ok proof name qualified
-ok unrelated proof
+ok schema needs an argument
 ok no automatic grandparent
-ok proof citation result
-ok condition rejects odd
-ok no private access
-ok unlinked helper
-ok no undeclared condition
-ok condition implementation once
-ok missing implementation
-ok recursive condition incomplete
-ok explicit argument and inline condition
-ok unbound rule argument
-ok explicit condition argument
-ok preserved domain
-ok translation needs evidence
-ok legacy syntax alone never enables legacy mode
-ok new import scoped conditions
-ok reinstantiation checks new guard
-ok preserved original guard
-ok wrong source system
-ok declared zero argument condition
-ok 0.6 IPC proof
-ok IPC still excludes classical
-ok IPC disjunction introduction direction
-ok schema condition checked on instance
-ok tutorial solution 1
-ok tutorial solution 2
-ok tutorial solution 3
-ok 0.7 lesson 1
-ok 0.7 lesson 2
-ok 0.7 lesson 3
-ok 0.7 lesson 4
-ok 0.7 lesson 5
-ok 0.7 lesson 6
-ok 0.7 lesson 7
-ok 0.7 IPC
-ok 0.7 scoped conditions
+ok unrelated proof
+ok condition denies odd words
+ok no undeclared guard
+ok missing condition implementation
+ok condition implemented once
+ok unbounded condition is incomplete
 ok explicit expr sigil
 ok explicit parameter sigil
 ok unknown meta
 ok bare name is never meta
 ok wrong goal despite same spelling
 ok repeated parameter mismatch
-ok old literal requires compatibility
+ok bare double brackets rejected
 ok binder requires name
 ok binder uses meta
 ok nested binder keeps raw names
@@ -359,7 +160,7 @@ ok name claimed before constructor
 ok unknown class
 ok duplicate class
 ok protected boolean
-ok scoped name snapshot and reuse
+ok scoped name isolation and reuse
 ok inherited name occupied
 ok uppercase binder names
 ok translation matches uppercase identifier
@@ -376,11 +177,11 @@ ok Glivenko rejects wrong source theorem
 ok Glivenko translated premises need NNMP
 ok Glivenko translated premises ordered
 ok Glivenko cannot import classical elimination into IPC
-ok migrated rules IPC 10
-ok migrated rules K 6
-ok migrated rules Post 3
-ok migrated rules Group 22
-ok migrated rules ZFCI 28
+ok system export IPC
+ok system export K
+ok system export Post
+ok system export Group
+ok system export ZFCI
 ok large IPC index
 ok current IPC
 ok current K distribution
@@ -431,7 +232,7 @@ ok fold repeats constructor
 ok fold foreign target
 ok reject open fold
 ok fold compiled recursive call
-ok old and new PA encoding agree on nested formula
+ok PA fold agrees with direct arithmetic expansion
 ok proof map binds a hidden witness
 ok missing witness cannot be inferred
 ok unknown source field
@@ -453,15 +254,11 @@ ok MP first
 ok MP moved
 ok missing MP
 ok wrong quotation kind
-ok snapshot is separate from object syntax
-ok snapshot cannot shadow expression
-ok expression cannot shadow snapshot
-ok program snapshot
-ok symbol invalidates snapshot
-ok fresh snapshot after symbol
-ok implementation changes dependencies
+ok no stored metadata
+ok no historical verifier
+ok reject removed judgments
 ok fresh declarations visible
-ok snapshot preserves prior declarations
+ok declarations before symbol
 ok reflect rule bodies
 ok private branching in second map
 ok decimal branch 0
@@ -507,16 +304,15 @@ ok representation must save both blocks
 ok representation cannot duplicate a block
 ok representation cannot call maps
 ok wrong representation language
-ok reject snapshot as object
+ok reject program as object
 ok capture composed paths
 ok capture nested private dependency
 ok reject unsupported proof map
 ok reject implicit reflection
 ok reject unresolved calls
 ok no need to run the program
-ok snapshot includes runtime abbreviations
-ok snapshot includes condition body
-ok program snapshot detects language growth
+ok program includes runtime abbreviations
+ok program includes condition body
 ok no unresolved conditions
 ok read exported program in another session
 ok tampered leading bit
@@ -533,7 +329,6 @@ ok no stale encoded word after symbol registration
 ok weighted packing in another system
 ok wrong digit weight rejected
 ok reject wrong weight composition
-ok old reify cannot serve as program encoding
 ok structural fallback and ordered nested calls
 ok structural word without a call
 ok verify compares actual input
@@ -589,18 +384,17 @@ ok wrong structure of the source language
 ok changed letter fold invalidates old witness
 ok constant letter map is still total with its own witness
 ok self call on unchanged input cannot pass as a child call
-ok choose an entry in a saved program
+ok choose a program entry
 ok read ordered branches
 ok qualified syntax names only
-ok no lookup outside the saved closure
-ok entry rejects system snapshot
+ok no lookup outside the dependency closure
+ok entry rejects system
 ok encoding outside syntax translation
 ok no duplicate encoding
 ok entry is not the standalone program
 ok reject system in program view
 ok check selected entry against current dependencies
-ok inspect historical entry after symbol
-ok program view definitionOf
+ok removed definition accessor
 ok program view resultOf
 ok program view parametersOf
 ok program view subjectOf
@@ -689,4 +483,4 @@ ok two ordered target arguments
 ok template ambiguity before expansion
 ok avoid binder capture in target
 ok target grammar restored before template application
-691 tests passed
+485 tests passed

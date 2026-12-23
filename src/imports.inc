@@ -24,35 +24,14 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
     require(!rule.args.empty(),"unknown source rule "+label);
     require(rule.args.size()==5,"import the original rule directly");
     p.expect("as");rule.args[0]=Tree(p.name());
-    map<string,string> judgments;
-    while(legacy&&p.take("map")){
-        auto old=p.name();p.expect("to");auto dest=p.name();
-        require(judgments.emplace(old,dest).second,"duplicate judgment mapping");
-        require(signature.count(dest)&&owner.at(dest)==scope,"unknown target judgment "+dest);
-        bool found=false;
-        for(auto& j:sys.args)
-            if(j.tag=="Judgment"&&!j.args.empty()&&j.args[0].tag==old)found=true;
-        require(found,"unknown source judgment "+old);
-        vector<string> expected;
-        for(auto& ty:signature.at(old).second)
-            expected.push_back(changeLanguage(Tree(ty),from,lang).tag);
-        require(signature.at(dest).second==expected,"judgment signature mismatch");
-    }
     auto& fields=rule.args;
     map<string,string> vars;
     for(auto& v:fields[1].args){
         v.args[0]=changeLanguage(v.args[0],from,lang);
         vars[v.tag]=v.args[0].tag;
     }
-    auto translate=[&](Tree& j){
-        if(!legacy){j=changeLanguage(move(j),from,lang);return;}
-        require(judgments.count(j.tag),"missing judgment mapping "+j.tag);
-        j.tag=judgments.at(j.tag);
-        for(auto& a:j.args)a=changeLanguage(move(a),from,lang);
-        require(sortOf(j,vars,scope,lang)=="#"+scope,"invalid translated judgment");
-    };
-    for(auto& j:fields[2].args)translate(j);
-    translate(fields[4]);
+    for(auto& j:fields[2].args)j=changeLanguage(move(j),from,lang);
+    fields[4]=changeLanguage(move(fields[4]),from,lang);
     bool wide=p.take("reinstantiate");
     if(wide&&!fields[3].args.empty()){
         p.expect("with");
@@ -61,20 +40,9 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
         size_t i=0;
         for(auto& c:fields[3].args){
             c.tag=replacements[i++];
-            if(!legacy){
-                c.tag=conditionName(scope,c.tag);
-                for(auto& arg:c.args)arg=changeLanguage(move(arg),from,lang);
-                validateCall(c,vars);
-                continue;
-            }
-            require(functions.count(c.tag),"unknown condition "+c.tag);
-            auto& f=functions.at(c.tag).args;
-            require(f[2].tag=="Bool"&&f[1].args.size()==c.args.size(),"condition signature");
-            for(size_t k=0;k<c.args.size();++k){
-                auto& arg=c.args[k];
-                arg=changeLanguage(move(arg),from,lang);
-                require(accepts(sortOf(arg,vars,scope,lang),f[1].args[k].args[0].tag),"condition argument");
-            }
+            c.tag=conditionName(scope,c.tag);
+            for(auto& arg:c.args)arg=changeLanguage(move(arg),from,lang);
+            validateCall(c,vars);
         }
     }
     p.expect(";");

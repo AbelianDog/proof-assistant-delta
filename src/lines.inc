@@ -85,10 +85,10 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
                     }
                     vector<const Tree*> evidence;
                     if(src.premises){
-                        require(match(src.goal,goal,bindings,true),"schema conclusion mismatch "+line.reason);
+                        require(match(src.goal,goal,bindings),"schema conclusion mismatch "+line.reason);
                         for(size_t i=0;i<src.premises;++i){
                             auto index=line.refs[i];
-                            require(match(src.lines[i].goal,goals[index],bindings,true),
+                            require(match(src.lines[i].goal,goals[index],bindings),
                                     "schema premise mismatch "+line.reason);
                             evidence.push_back(&evidenceAt(index));
                         }
@@ -107,12 +107,12 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
             }else{
                 auto& r=ruleOf(s,line.reason).args;
                 auto bindings=argumentsOf(line,args);
-                require(match(r[4],goal,bindings,sigils),"conclusion mismatch "+line.reason);
+                require(match(r[4],goal,bindings),"conclusion mismatch "+line.reason);
                 Tree from("From"),actual("Args");
                 vector<const Tree*> known;
                 for(size_t i=0;i<line.refs.size();++i){
                     auto index=line.refs[i];
-                    require(match(r[2].args[i],goals[index],bindings,sigils),"premise mismatch "+line.reason);
+                    require(match(r[2].args[i],goals[index],bindings),"premise mismatch "+line.reason);
                     chargeProof(evidenceAt(index));
                     from.args.push_back(evidenceAt(index));
                     known.push_back(&goals[index]);
@@ -138,7 +138,7 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
 // Elaborate R(1,S(2)) into ordinary lines. Only written lines get numbers.
 size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const Types& vars){
     Frame guard(depth);
-    if(!sigils||isdigit((unsigned char)p.peek()[0])){
+    if(isdigit((unsigned char)p.peek()[0])){
         auto n=number(p);
         require(n>0&&n<=written.size(),"expected earlier line");
         return written[n-1];
@@ -149,7 +149,7 @@ size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const T
     require(line.refs.size()==r[2].args.size(),"wrong premise count");
     Env bindings;
     for(size_t i=0;i<line.refs.size();++i)
-        require(match(r[2].args[i],script.lines[line.refs[i]].goal,bindings,true),
+        require(match(r[2].args[i],script.lines[line.refs[i]].goal,bindings),
                 "premise mismatch "+line.reason);
     for(auto& param:r[1].args)
         require(bindings.count(param.tag),"write a separate line for "+line.reason+": cannot infer "+param.tag);
@@ -166,7 +166,7 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
         for(auto& param:params.args)if(param.tag==v)wanted=param.args[0].tag;
         bool found=!wanted.empty();
         require(found&&!line.given.count(v)&&!line.contexts.count(v),"invalid explicit parameter "+v);
-        if(sigils&&p.take("via")){
+        if(p.take("via")){
             p.expect("context");
             auto xs=p.list([&]{return inlineObject(p,l,vars,{},s);});
             require(xs.size()==5,"context expects five arguments");
@@ -196,7 +196,7 @@ void proofDef(Parser& p){
         Line line;line.at=p.location();
         require(number(p)==written.size()+1,"expected consecutive proof lines");
         p.expect(".");
-        if(sigils&&schema&&p.peek()=="premise"&&!p.ops.count("premise")){
+        if(schema&&p.peek()=="premise"&&!p.ops.count("premise")){
             ++p.pos;
             require(script.lines.size()==script.premises,"schema premises must come first");
             line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
@@ -252,25 +252,20 @@ void proofDef(Parser& p){
 }
 Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
     if(numeral(t))return t;
-    if(t.args.empty()&&snapshots.count(t.tag))return snapshots.at(t.tag).second;
     if(t.args.empty()&&expressions.count(t.tag))return expressions.at(t.tag);
     if(t.args.empty()&&scripts.count(t.tag)){
         auto& proof=scripts.at(t.tag);
         require(proof.params.args.empty(),"instantiate schema first");
         return proof.goal;
     }
-    if(sigils&&t.tag=="entry")return selectEntry(t,false);
-    if(sigils&&syntaxEncodings.count(t.tag)){
-        require(t.args.size()==1&&t.args[0].args.empty(),"encoding expects one program snapshot");
-        return encodeChecked(representations.at(t.tag),programSnapshot(t.args[0].tag));
+    if(t.tag=="entry"||t.tag=="program")return programReference(t);
+    if(syntaxEncodings.count(t.tag)){
+        require(t.args.size()==1,"encoding expects one program");
+        return encodeChecked(representations.at(t.tag),programReference(t.args[0]));
     }
-    if(sigils&&t.tag=="execution"){
+    if(t.tag=="execution"){
         require(t.args.size()==1,"execution expects a map call");
         return execution(t.args[0]);
-    }
-    if(sigils&&t.tag=="program"){
-        require(t.args.size()==1&&t.args[0].args.empty(),"program expects a map name");
-        return program(t.args[0].tag);
     }
     if(t.tag=="system_code"||t.tag=="reify"||t.tag=="endpoints")return eval(t,{});
     require(functions.count(t.tag),"expected expression, proof or translation "+t.tag);
@@ -327,12 +322,12 @@ void translateBlock(Parser& p){
     while(!p.take("}")){
         if(p.take("proof")){translatedProof(p,group);continue;}
         auto name=p.metaName();p.expect("=");
-        require(!expressions.count(name)&&!exprTemplates.count(name)&&!snapshots.count(name),"duplicate expr "+name);
+        require(!expressions.count(name)&&!exprTemplates.count(name),"duplicate expr "+name);
         auto mapName=p.name(),key=group+"."+mapName;
         if(syntaxEncodings.count(key)){
-            p.expect("(");auto input=p.metaName();p.expect(")");p.expect(";");
+            p.expect("(");auto input=p.expr();p.expect(")");p.expect(";");
             auto& r=representations.at(key);
-            auto result=encodeChecked(r,programSnapshot(input));
+            auto result=encodeChecked(r,programReference(input));
             expressions.emplace(name,move(result));
             cout<<"  "<<mapName<<"  "<<input<<" → "<<name<<" : "<<r.type<<"\n";
             continue;

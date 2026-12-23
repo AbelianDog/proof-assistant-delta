@@ -33,9 +33,9 @@ Delta 研究用户定义的系统之间可以构造什么关系。允许一般�
 0.20 的[编号程序](../../examples/reflection/rule-number.delta)从 First 开始，每越过一条规则加一次 After。分别运行以下命令。三个文件使用各自的 Prop 定义，因此分开加载。
 
 ```sh
-./delta --brief theories/classical/pa/hilbert.delta examples/reflection/rule-number.delta examples/reflection/cpl.delta
-./delta theories/ipc.delta examples/reflection/rule-number.delta examples/reflection/ipc.delta
-./delta theories/k.delta examples/reflection/rule-number.delta examples/reflection/k.delta
+./delta --brief theories/classical/pa/hilbert.delta examples/reflection/rule-number.delta examples/reflection/mp-in-cpl.delta
+./delta theories/ipc.delta examples/reflection/rule-number.delta examples/reflection/mp-in-ipc.delta
+./delta theories/k.delta examples/reflection/rule-number.delta examples/reflection/mp-in-k.delta
 ```
 
 | 系统 | MP 的位置，从 1 开始 | 来源标签 |
@@ -46,7 +46,7 @@ Delta 研究用户定义的系统之间可以构造什么关系。允许一般�
 
 例如 IPC 中 A、B 在 MP 前面，得到 `At(Intuitionist,After(After(First)))`。系统标签由作者给出，位置按实际规则顺序计算。重排规则会改变编号。没有 MP 或没有约定来源标签时，匹配失败。这个实验只定位一条同名规则，没有证明三条规则的内容等价。
 
-[第十三课](../../textbook/lessons/13.delta)演示保存及复查快照。新增名字、补上条件实现后，旧系统引用保留原值，verify 会报告变化。程序快照只覆盖 reify 收集的依赖。复查限于本次运行。
+[第十三课](../../textbook/lessons/13.delta)直接把系统定义传给映射。每次 system_code 调用反映当前规则和已登记的名字。
 
 后续研究把系统和翻译作为参数。以 CPL、IPC 和 K 复用同一编号程序检验接口。读取实际文法、名字登记、规则和侧条件，记录依赖快照。编号应能区分不同系统的同名符号。改变规则、符号或依赖后检查旧引用是否仍对应原来的定义。程序化侧条件超出支持范围时应明确停止。目标理论可选用序列、关系或其他表示，无须预装树理论。
 

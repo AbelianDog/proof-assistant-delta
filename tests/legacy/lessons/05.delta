@@ -1,7 +1,0 @@
-system More extends Pairs {
-    rule Single() { conclude Even(Dot(End)); }
-}
-let old = lift(Pairs, More, p);
-assert check(More, old, Even(two));
-let extra = Step(More, Single, Args, From);
-assert check(More, extra, Even(one));

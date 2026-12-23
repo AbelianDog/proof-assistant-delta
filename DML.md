@@ -1,6 +1,6 @@
-# DML 0.26.0 使用手册
+# DML 0.27.0 使用手册
 
-[入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](docs/history/DML-0.5.md)
+[入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
 ## 文件和执行
 
@@ -54,7 +54,7 @@ p 和 q 已可使用。P 和 Q 必须先由 symbol 登记。用 `|` 合并多个
 | `ident::Capitalized` | 一个大写字母后接至少一个小写字母 | Alice |
 | `ident::Any` | 字母起首，后接任意个字母、数字或下划线 | X_12 |
 
-true 和 false 保留。已声明的范畴名作为分支表示包含。其他小写起首的普通名字可直接列举。大写 P 单独作分支仍是构造子，要列举固定的大写标识符用 `identifier(P)`。旧版 identifier、identifier(x,y) 和 indexed(x) 仍可用。
+true 和 false 保留。已声明的范畴名作为分支表示包含。其他小写起首的普通名字可直接列举。大写 P 单独作分支仍是构造子，要列举固定的大写标识符用 `identifier(P)`。identifier、identifier(x,y) 和 indexed(x) 仍可用。
 
 范围重叠不冲突，但同一命名空间内具体名字只能登记一次。上例再写 `symbol P : Name;` 会报 overlapping identifier。用 scoped 让独立语言复用名字。扩张时已登记的标识符会被继承，旧脚本若在扩张后重复登记同一名字需删去重复声明。system_code 同时保留类别限制和实际声明。
 
@@ -96,7 +96,7 @@ print $built;
 - `as` 后给出核心构造子名。前缀 prefix，中缀 left、right 或 non，优先级 1 至 999，大者结合更紧。binder 声明名字和体，连续名字后写逗号，右侧尽量延伸。括号可改变分组。
 - scoped 语言使用限定类别名。其文法块内写本地名，在对应的规则、证明和 expr 中可写本地构造子与本地记号。非 scoped 语言的类别及记号全局共享。
 - `expr $p : Fm = x ∈ y;` 保存已检查的表达式。元变量声明和使用都写 $ 前缀，后接小写字母开头的简单名字。局部形参优先于同名 expr。x 与 $x 可以同时存在。示例中 $q 和 $built 都输出 `Sets.All(@Sets.x, Sets.In(@Sets.x, @Sets.y))`。普通拼接不改名。
-- 旧式无环 abbr 的卫生展开单独保留。它仍依据 binder 声明改名，不调用程序。文法与缩写的详细限制见 [0.5 手册第二节](docs/history/DML-0.5.md)。
+- abbr 按声明的 binder 避开捕获。缩写无环，不能调用程序。
 
 ## 公理和规则
 
@@ -192,7 +192,7 @@ proof Increment in Hoare : Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) {
 }
 ```
 
-检查器从后置条件 x = S(Zero) 出发，将 x 换成 S(x)，再与给定的前置条件比较。即使你能用算术证明 x = Zero 与这个前置条件等价，Assignment 本身也只检查句法代入。改变前提要另证蕴涵，再用 Consequence。见[完整示例](examples/hoare.delta)。
+检查器从后置条件 x = S(Zero) 出发，将 x 换成 S(x)，再与给定的前置条件比较。即使你能用算术证明 x = Zero 与这个前置条件等价，Assignment 本身也只检查句法代入。改变前提要另证蕴涵，再用 Consequence。见[完整示例](examples/proofs/hoare-programs.delta)。
 
 ## 系统与语言扩张
 
@@ -213,7 +213,7 @@ proof Check in Lamp : Shows(Panel[[On]]) {
 
 - `Panel[[On]]` 中的 Panel 是源系统名。双括号里写一个源表达式。在 `proof ... in Lamp` 中只查从 Panel 到 Lamp 的已声明翻译。即使另一系统也使用 Lights，也不会借用到它的翻译。嵌套时，内层的目标是紧邻的外层源系统。
 - 独立 expr 只给出了目标语言和类别。若筛选后仍有多个入口，请改用 `Signal.color(On)` 点名。不会自动沿多个系统搜索路径，也不会自动生成恒等翻译。
-- `Signal` 是 translation 名。显式写 `Signal.color(On)` 指定入口，也可给具名入口传多个源语言实参。省略入口名时只考虑公开的一元表达式映射。证明、程序快照和系统引用仍用原接口。
+- `Signal` 是 translation 名。显式写 `Signal.color(On)` 指定入口，也可给具名入口传多个源语言实参。省略入口名时只考虑公开的一元表达式映射。证明、程序引用和系统引用仍用原接口。
 - 括号内按源语言读，右括号后恢复外层语言。可以嵌套，例如 `L[[L[[P(0) ⊢ Top]]]]`。内层结果必须属于外层所需的语言和类别。源式可以有对象变量，也能引用已保存的 expr。不能向翻译传入尚未实例化的证明形参。
 - 可用于 expr 右侧、证明目标、证明行、模板前提和证明实参。选择时考虑输入类别、类别包含关系以及外层构造、声明、形参或 derive 指定的结果类别。没有限制的结论位置可能需要手写入口名。原始规则和 abbr 定义里不可调用翻译。
 - `ambiguous inline translation` 会列出冲突入口，请指定其中一个。若翻译名与构造子重名也可写限定入口。出现 `no matching inline` 时核对输入和结果类别。选定后求值失败不会改试别的入口。超出预算报告 Incomplete。
@@ -241,7 +241,7 @@ expr $example : Claim = $under(W);
 2. 递归处理同类子式时沿用全部目标参数。上例的 `$a` 和 `$b` 已经是带入同一份赋值后的子式译文。其他类别的孩子沿用先前声明的普通 fold，nat 原样传递。分支只按源构造子选择。
 3. `expr $under($v:Val)` 保存在脚本中，可在后续 expr 和证明里实例化。定义时先展开行内翻译，再保存有限正文。不能递归，也不能把缺少实参的模板当成表达式。与 abbr 共享按类别代入和绑定改名机制。abbr 定义仍不允许执行翻译。
 4. 有绑定的模板遵守 abbr 的保守限制。绑定位置须写具体名字，可能被绑定的自由名字应改为参数。实参中若有冲突的具体名字则尝试改名，无新鲜名字或尚有无法检查的符号参数时拒绝。量词及其推理规则均由目标系统规定。
-5. 目前只有结构 fold 支持这个后缀。普通 map、proofmap、程序快照和 compose 不接受模板入口。若需要结果供 print 使用，先用 expr 保存一个实例。
+5. 目前只有结构 fold 支持这个后缀。普通 map、proofmap、程序引用和 compose 不接受模板入口。若需要结果供 print 使用，先用 expr 保存一个实例。
 
 ## 翻译实验
 
@@ -294,13 +294,11 @@ print $image;
 
 ### 把系统定义传给翻译
 
-[第十三课](textbook/lessons/13.delta)可单独运行。参数 `$s:Code` 接收定义的树。用 `DML.Syntax` 作源端点，允许从语法数据生成目标对象。私有辅助计算也可以用 Ast 接收和返回树。
+[第十三课](textbook/lessons/13.delta)可单独运行。参数 `$s:Code` 接收定义的树。用 `Delta.Syntax` 作源端点，允许从语法数据生成目标对象。私有辅助计算也可以用 Ast 接收和返回树。
 
 ```delta
-snapshot $before = system_code(One);
-print Inspect.count($before);
+print Inspect.count(system_code(One));
 print Inspect.count(system_code(Two));
-verify $before;
 ```
 
 普通 map 和它的 private 辅助计算可以读取以下视图。传入 reify 所得的程序会报 expects system_code。
@@ -314,7 +312,7 @@ verify $before;
 
 列表使用 `More(首项,余项)` 和 End。读出条件调用不会执行条件。超过 256 项的列表报告 Incomplete。查阅[三个系统的例子](docs/translation/TRANSLATION.md#四参数化与反射)。
 
-snapshot 接受 system_code、reify 或 program，保存当时的引用。之后仍可读取旧值。verify 在同一次运行中重做查询，引用树相同打印 CURRENT，不同报 stale snapshot。它只比较已捕获的内容。快照不能当作对象表达式或证明。
+系统和程序引用在使用时读取当前定义。它们只能作为元层数据使用。若要保留可供目标系统研究的对象，请先编码。
 
 在 [Replay](theories/classical/replay.delta) 中，`expr $resultClaim : Formula = translate Quote.proved(CPL.Result);` 取得目标公式。映射内部的 `infer(CPL,$d)` 提取源证明的结论。要在目标系统中推出这个断言，还需分别引入译出的公理实例并核验分离步骤。这个例子仅依赖演算封闭条件，[可单独运行](theories/classical/README.md#单独核验一次推导的翻译)。
 
@@ -325,15 +323,12 @@ snapshot 接受 system_code、reify 或 program，保存当时的引用。之后
 运行 [第十六课](textbook/lessons/16.delta)。下面只列出使用部分。
 
 ```delta
-snapshot $p = program(Flip.twice);
-snapshot $f = entry($p, Flip.once);
-print Read.cases($f);
-translate Read { $copy = save($f); }
-verify $copy = Read.save($f);
-verify $f;
+print Read.cases(entry(program(Flip.twice), Flip.once));
+translate Read { $copy = save(entry(program(Flip.twice), Flip.once)); }
+verify $copy = Read.save(entry(program(Flip.twice), Flip.once));
 ```
 
-结果为 `Cases(Case(On, Off), Case(Off, On))`。entry 的第一项必须是由 program 保存的原始快照，第二项必须是这份包内的公开映射限定名。选择另一个入口时仍从 $p 开始。缺失的映射不会从当前环境补入。verify $f 重取最初的根程序再选择入口。verify $copy 对照保存的 $f，故源定义变化后两项检查可能给出不同结果。
+结果为 `Cases(Case(On, Off), Case(Off, On))`。entry 的第一项必须是 program 查询，第二项必须是这份包内的公开映射限定名。缺失的映射不会从当前环境补入。verify 对照当前程序及所选入口。
 
 在 `translation Read: Delta.Syntax -> Archive` 的 map 中，对参数 `$p:Code` 可用以下只读操作。原包使用默认入口，选取记录使用指定入口。它们只读编译结果，不调用入口。
 
@@ -341,11 +336,10 @@ verify $f;
 |---|---|
 | entryOf($p) | 当前入口的限定名 |
 | packageOf($p) | 去掉选取记录后的原始 Code |
-| definitionOf($p) | 完整 Function 节点 |
 | parametersOf($p)、resultOf($p) | Params 和结果类别 |
 | subjectOf($p)、branchesOf($p) | 匹配对象和按原顺序排列的 Cases，逐项为 Case(模式,右侧) |
 
-在同一个翻译中写 `encoding save: Data { ... }`，花括号内沿用下面 representation 的模板。目标系统由翻译端点给出。可写 `internalize $copy = Read.save($f);` 或用上面的 translate 块。两者都在登记表达式前逐项核对编码。只有 internalize 还接受直接的入口名及一次运行。普通 map 的函数体不能把 encoding 当成一般函数调用。旧 representation 也可取程序快照。原有 DML.Syntax 和旧编码格式保留。
+在同一个翻译中写 `encoding save: Data { ... }`，花括号内沿用下面 representation 的模板。目标系统由翻译端点给出。也可以写 `internalize $copy = Read.save(entry(program(Flip.twice), Flip.once));`。两种形式都在登记表达式前逐项核对编码。普通 map 不能把 encoding 当成函数调用。
 
 ### 将程序本身表示到对象系统
 
@@ -361,7 +355,7 @@ internalize $saved = Bits(Flip.twice);
 verify $saved = Bits(Flip.twice);
 ```
 
-- `print program(Flip.twice);` 查看编译后的 ProgramV1 及其依赖。`snapshot $v = program(Flip.twice);` 保存元层的 Code 值，`verify $v;` 复查快照。
+- `print program(Flip.twice);` 查看编译后的 ProgramV1 及其依赖。
 - 二进制 representation 按顺序填写两个固定位值和拼接模板。每个参数恰用一次。模板只接受目标文法的无绑定构造子、数字和自己的参数。两个位值必须互异，也不能匹配拼接模板。
 - join 可以有第三个形参，表示右块权重。此时须依次声明单个位的 unit 和连接两段权重的 combine。两种形式最后都可以写一元 wrap。见 [PA 的 Binary](theories/classical/pa/program.delta)。
 - internalize 右侧写限定映射名时只取程序。生成并反向核对成功后，左侧成为普通对象表达式，可以进入证明。`verify $saved = Bits(Flip.twice);` 会重新读取当前入口并核对已有的 Word。它不会登记定理。
@@ -462,9 +456,3 @@ translation Direct: Start -> End {
 - compose 从左往右执行。两边写已经定义的限定映射名，可以引用同组前面的映射。第一条的目标必须等于第二条的源，外侧端点必须与当前 translation 一致。使用相同语言的不同系统也不能混用。
 - 表达式映射须各有一个对象参数，前段的返回类别须能用作后段的输入。规则与普通类别包含相同。证明映射只能与证明映射复合。每一段独立核验，内部结果不占用证明名。
 - `translate Direct { proof Result = send(Start.Input); }` 登记 End.Result。用 `print reify(Direct.send);` 查看复合顺序及依赖。看到 composition endpoint mismatch 时先核对三个系统，看到 composition sort mismatch 时核对类别。
-
-## 兼容模式
-
-0.6 双括号文件用 `delta --v06 文件...`。迁移时只在元变量前加 $，然后移除引用括号。若原来是整个公式的实参，按优先级补圆括号。
-
-旧脚本使用 `delta --legacy 文件...`。旧版的 judgment、顶层 fn、let、assert、手写 Step 和 lift 不属于新证明语法。两个模式不共享进程中的声明。

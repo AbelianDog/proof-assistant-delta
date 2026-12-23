@@ -14,10 +14,8 @@ expr $start : State = On;
 print Flip.once($start);
 print Flip.twice($start);
 
-snapshot $whole = program(Flip.twice);
-snapshot $part = entry($whole, Flip.once);
-print $whole;
-print $part;
+print program(Flip.twice);
+print entry(program(Flip.twice), Flip.once);
 
 translation Look: Delta.Syntax -> S {
     map name($p:Code)->Ast { entryOf($p) }
@@ -25,18 +23,16 @@ translation Look: Delta.Syntax -> S {
     map result($p:Code)->Ast { resultOf($p) }
     map subject($p:Code)->Ast { subjectOf($p) }
     map rows($p:Code)->Ast { branchesOf($p) }
-    map definition($p:Code)->Ast { definitionOf($p) }
     map original($p:Code)->Code { packageOf($p) }
 }
 
-print Look.name($whole);
-print Look.name($part);
-print Look.params($part);
-print Look.result($part);
-print Look.subject($part);
-print Look.rows($part);
-print Look.definition($part);
-print Look.name(Look.original($part));
+print Look.name(program(Flip.twice));
+print Look.name(entry(program(Flip.twice), Flip.once));
+print Look.params(entry(program(Flip.twice), Flip.once));
+print Look.result(entry(program(Flip.twice), Flip.once));
+print Look.subject(entry(program(Flip.twice), Flip.once));
+print Look.rows(entry(program(Flip.twice), Flip.once));
+print Look.name(Look.original(entry(program(Flip.twice), Flip.once)));
 
 language Tables {
     Data ::= Nil | Cons(Data,Data) | Raw(nat,Data)
@@ -72,14 +68,12 @@ translation Inspect: Delta.Syntax -> Audit {
     }
 }
 
-snapshot $single = program(Flip.once);
 translate Inspect {
-    $first = first($single);
-    $book = save($single);
+    $first = first(program(Flip.once));
+    $book = save(program(Flip.once));
 }
 print $first;
-verify $book = Inspect.save($single);
-verify $single;
+verify $book = Inspect.save(program(Flip.once));
 
 proof Check in Audit : Rows($book,Row(Light,Dark),Row(Dark,Light)) {
     1. Rows($book,Row(Light,Dark),Row(Dark,Light)) by ReadRows;

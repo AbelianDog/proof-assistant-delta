@@ -1,9 +1,0 @@
-system Group extends Algebra {
- rule Assoc(a:Term,b:Term,c:Term){
-   conclude Th(Eq(Mul(Mul(a,b),c),Mul(a,Mul(b,c))));
- }
- rule LeftUnit(a:Term){ conclude Th(Eq(Mul(E,a),a)); }
- rule RightUnit(a:Term){ conclude Th(Eq(Mul(a,E),a)); }
- rule LeftInv(a:Term){ conclude Th(Eq(Mul(Inv(a),a),E)); }
- rule RightInv(a:Term){ conclude Th(Eq(Mul(a,Inv(a)),E)); }
-}

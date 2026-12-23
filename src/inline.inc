@@ -169,7 +169,6 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     return result;
 }
 Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="",string target=""){
-    if(!sigils)return object(p,lang,vars);
     bool used=false;
     p.sourceOps=[&](const string& name,bool quote)->const map<string,Parser::Op>*{
         auto group=inlineGroup(name);
