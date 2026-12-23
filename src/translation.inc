@@ -12,7 +12,7 @@ map<string,Plan> plans;
 // intermediate system even if two systems have identical languages.
 void route(Parser& p,const string& group,const string& s,const string& d,bool identity){
     auto local=p.name(),key=group+"."+local;
-    require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&
+    require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&!templateFolds.count(key)&&
             !plans.count(key)&&!signature.count(key)&&!macros.count(key),"invalid route name "+key);
     string input,output;
     Tree body("$value");
@@ -56,7 +56,7 @@ void route(Parser& p,const string& group,const string& s,const string& d,bool id
 
 void proofMap(Parser& p,const string& group,const string& s,const string& d){
     auto local=p.name(),key=group+"."+local;
-    require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&!plans.count(key),
+    require(systems.count(s)&&local.find('.')==string::npos&&!functions.count(key)&&!templateFolds.count(key)&&!plans.count(key),
             "invalid or duplicate proof map "+key);
     p.expect("via");
     Plan plan{s,d,group+"."+p.name(),{},{},{},{}};
@@ -262,13 +262,21 @@ Tree quotePlan(const string& key){
 map<pair<string,string>,string> folds;
 void foldMap(Parser& p,const string& group,const string& source,const string& target){
     auto local=p.name(),key=group+"."+local;
-    require(!syntaxEncodings.count(key)&&local.find('.')==string::npos&&!functions.count(key)&&!plans.count(key)&&
+    require(!syntaxEncodings.count(key)&&local.find('.')==string::npos&&!functions.count(key)&&!templateFolds.count(key)&&!plans.count(key)&&
             !signature.count(key)&&!macros.count(key),"duplicate or invalid fold "+key);
+    Tree outer;
+    if(p.peek()=="("){
+        outer=p.params();
+        require(!outer.args.empty(),"empty fold parameters");
+    }
     p.expect(":");auto input=p.name();p.expect("->");auto result=p.name();
     require(systems.count(source),"fold requires a source system");
     auto src=langOf(source),dst=langOf(target);
     require(sorts.count(input)&&sorts.at(input)==src&&inLanguage(result,dst),"invalid fold endpoint sort");
-    require(!folds.count({group,input}),"ambiguous fold for "+input);
+    bool templated=!outer.args.empty();
+    auto external=parameters(outer,dst);
+    TemplateFold form{input,result,outer,{}};
+    require(templated||!folds.count({group,input}),"ambiguous fold for "+input);
     require(!openNames.count(input),"open fold sort "+input);
     for(auto& n:names)require(n.second!=input,"identifier fold sort "+input);
     for(auto& n:series)require(n.second!=input,"indexed fold sort "+input);
@@ -286,7 +294,7 @@ void foldMap(Parser& p,const string& group,const string& source,const string& ta
         require(missing.erase(pat.tag),"unexpected or duplicate fold case "+pat.tag);
         auto& fields=signature.at(pat.tag).second;
         require(fields.size()==pat.args.size(),"fold pattern arity "+pat.tag);
-        Env calls;Types vars;
+        Env calls;Types vars=external;
         for(size_t i=0;i<fields.size();++i){
             auto& arg=pat.args[i];auto& type=fields[i];
             require(arg.args.empty()&&arg.tag[0]=='$'&&!vars.count(arg.tag),"expected distinct fold variables");
@@ -301,11 +309,21 @@ void foldMap(Parser& p,const string& group,const string& source,const string& ta
         p.ops=localOps.count(dst)?localOps.at(dst):ops;
         auto body=object(p,dst,vars);
         require(accepts(sortOf(body,vars),result),"fold result sort "+key);
-        def.args.emplace_back("Case",vector<Tree>{move(pat),replace_vars(move(body),calls)});
+        if(templated){
+            Tree slots=outer;
+            for(auto& arg:pat.args)slots.args.emplace_back(arg.tag,vector<Tree>{Tree(vars.at(arg.tag))});
+            bool binds=false;
+            inspectTemplate(body,{},binds);
+            form.branches.emplace(pat.tag,Macro{move(slots),move(body),binds,result});
+        }else def.args.emplace_back("Case",vector<Tree>{move(pat),replace_vars(move(body),calls)});
         p.expect(";");
     }
     p.ops=ops;
     if(!missing.empty())throw runtime_error("missing fold case "+*missing.begin());
+    if(templated){
+        templateFolds.emplace(key,move(form));
+        return;
+    }
     folds[{group,input}]=key;
     functions.emplace(key,move(def));
 }

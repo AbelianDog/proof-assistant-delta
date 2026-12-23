@@ -86,14 +86,17 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
 }
 
 Tree expand(const string& n,const vector<Tree>& actual,const map<string,string>& vars,bool pure){
-    const auto& m=macros.at(n);
-    require(actual.size()==m.params.args.size(),"abbreviation arity "+n);
+    return fillTemplate(macros.at(n),n,actual,vars,pure);
+}
+Tree fillTemplate(const Macro& m,const string& n,const vector<Tree>& actual,const map<string,string>& vars,bool pure){
+    string label=n[0]=='$'?"expression template":"abbreviation";
+    require(actual.size()==m.params.args.size(),label+" arity "+n);
     Env args;
     set<string> avoid;
     bool symbolic=false;
     for(size_t i=0;i<actual.size();++i){
         const auto& param=m.params.args[i];
-        require(accepts(sortOf(actual[i],vars),param.args[0].tag),"abbreviation argument "+n);
+        require(accepts(sortOf(actual[i],vars),param.args[0].tag),label+" argument "+n);
         args[param.tag]=actual[i];
         collect(actual[i],avoid,vars,symbolic);
     }

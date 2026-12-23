@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.25.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.26.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十六课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十七课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.25.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.26.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -329,6 +329,14 @@ twice 调用了 once。我们想看这份程序中的 once 怎样处理 On 和 O
 如果另有一份翻译也把开关状态译成灯的颜色，Delta 会列出两个入口。此时可像第 17 行那样写 `Signal.color(On)`，明确选用 Signal 的 color。
 
 练习　只把证明标题里的 On 改成 Off。目标现在是 Shows(Red)，末行仍是 Shows(Green)，会报 `final goal mismatch`。改回 On，再把 `Panel[[On]]` 换成 `Signal.color(On)`，结果与原来相同。
+
+#chapter[第十八课　同一个公式，不同的赋值]
+P 在赋值 V 下成立，写成 AtP(V)。换成 W 就写 AtP(W)。怎样只写一次 P → Q，就能分别谈论它在两种赋值下是否成立？运行 `./delta textbook/lessons/18.delta`。
+#lesson("18")
+#output("If(AtP(W), AtQ(W))\nPASS Study.Instance = If(AtP(V), AtP(V))")
+`CPL[[P → Q]]($v)` 分两段读。双括号里写 CPL 公式。外面的 `$v` 是 Study 里的赋值。sat 先把 P 和 Q 分别写成 AtP 和 AtQ，两处都填入同一个赋值，再用 If 连接。把这段写法存成 `$under` 后，填 W 就得到输出第一行。
+
+证明用的是 P → P。翻译给出目标，Refl 提供证明。练习　把 `$under(W)` 改成 `$under(V)`。第一行的两个 W 都变成 V，证明不变。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

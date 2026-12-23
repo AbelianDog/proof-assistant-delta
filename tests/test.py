@@ -1411,5 +1411,58 @@ run('exact source even with shared language',quoted.replace('proof Check','syste
 run('nested system brackets',scopes.replace('BC(AB(X + X + X) + X + X)','Two[[One[[X + X + X]] + X + X]]'),
     0,'C.Pair(C.Pair(C.X, C.X), C.X)')
 run('no implicit path search',scopes+'expr $y : C.F = One[[X]];',1,'no matching translation from One')
+
+lesson18=source('textbook/lessons/18.delta')
+run('valuation template',lesson18,0,'If(AtP(W), AtQ(W))')
+run('valuation schema instantiated',lesson18,0,'PASS Study.Instance')
+run('explicit template fold',lesson18.replace('CPL[[P → Q]]','Holds.sat(P → Q)'),0,'If(AtP(W), AtQ(W))')
+run('formula remains a source expression',lesson18.replace('P → Q]]','P → V]]'),1,'foreign constructor')
+run('target argument stays outside',lesson18.replace('Q]]($v)','Q]](P)'),1,'foreign constructor')
+run('template requires actuals',lesson18.replace('Q]]($v)','Q]]'),1,'no matching translation')
+run('template extra actual',lesson18.replace('Q]]($v)','Q]]($v,W)'),1,'no matching translation')
+run('wrong target argument sort',lesson18.replace('Q]]($v)','Q]](AtP(W))'),1,'no matching translation')
+run('template expression requires argument',lesson18.replace('$under(W)','$under'),1,'arity')
+run('template expression checks argument',lesson18.replace('$under(W)','$under(AtP(V))'),1,'expression template argument')
+run('no recursive expr template',lesson18.replace('CPL[[P → Q]]($v)','$under($v)'),1,'unknown metavariable')
+run('slot cannot shadow a pattern',lesson18.replace('sat($v:Val)','sat($a:Val)').replace('AtP($v);','AtP($a);').replace('AtQ($v);','AtQ($a);'),1,'distinct fold variables')
+run('bad parameter language',lesson18.replace('sat($v:Val)','sat($v:Fm)'),1,'invalid parameter')
+run('no implicit proof from template',lesson18.replace('P → P]](V)','P → Q]](V)'),1,'final goal mismatch')
+run('no upward escape',lesson18.replace('P → Q]]','P → ↑$v]]'),1,'expected identifier')
+run('ordinary map cannot masquerade as template',quoted.replace('Panel[[On]]','Panel[[On]](Green)'),1,'no matching translation')
+pair=lesson18.split('expr $under')[0].replace('sat($v:Val)','sat($v:Val,$w:Val)').replace('Q => AtQ($v)','Q => AtQ($w)')
+run('two ordered target arguments',pair+'expr $x : Claim = CPL[[P → Q]](V,W); print $x;',0,'If(AtP(V), AtQ(W))')
+duplicate=lesson18.replace('expr $under','''translation Other: CPL -> Study {
+    fold alt($v:Val): Fm -> Claim { P => AtQ($v); Q => AtP($v); $a → $b => If($a,$b); }
+}
+expr $under''')
+run('template ambiguity before expansion',duplicate,1,'Holds.sat or Other.alt')
+run('avoid binder capture in target', '''
+language Input { Letter ::= P; }
+system Source using Input {}
+language Target {
+    Name ::= indexed(x);
+    Claim ::= Name "=" Name as Eq non 50 | "∀" Name Claim as All binder;
+}
+system Host using Target {}
+translation T: Source -> Host {
+    fold bind($v:Name): Letter -> Claim { P => ∀x, $v = x; }
+}
+expr $c : Claim = Source[[P]](x);
+print $c;
+''',0,'All(@x0, Eq(@x, @x0))')
+run('target grammar restored before template application', '''
+language Src scoped { F ::= P | F "+" F as Add left 50; }
+language Dst scoped { T ::= V | T "+" T as Sum right 50; }
+system A using Src {}
+system B using Dst {}
+translation Read: A -> B {
+    fold at($v:Dst.T): Src.F -> Dst.T {
+        P => $v;
+        $a + $b => $a + $b;
+    }
+}
+expr $x : Dst.T = A[[P + P + P]](V + V + V);
+print $x;
+''',0,'Dst.Sum(Dst.Sum(Dst.Sum(Dst.V, Dst.Sum(Dst.V, Dst.V)), Dst.Sum(Dst.V, Dst.Sum(Dst.V, Dst.V))), Dst.Sum(Dst.V, Dst.Sum(Dst.V, Dst.V)))')
 mode=[]
 print(count,'tests passed')

@@ -544,7 +544,7 @@ void internalize(Parser& p,const string& name,bool verify){
         cout<<")\n";
         return;
     }
-    require(!expressions.count(name)&&!snapshots.count(name),"duplicate expr "+name);
+    require(!expressions.count(name)&&!exprTemplates.count(name)&&!snapshots.count(name),"duplicate expr "+name);
     auto term=encodeChecked(r,code);
     expressions.emplace(name,move(term));
     cout<<"INTERNALIZED "<<query;

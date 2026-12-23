@@ -1,0 +1,30 @@
+language Prop {
+    Fm ::= P | Q | Fm "→" Fm as Imp right 30;
+}
+system CPL using Prop {}
+
+language Models {
+    Val ::= V | W;
+    Claim ::= AtP(Val) | AtQ(Val) | If(Claim,Claim);
+}
+system Study using Models {
+    axiom Refl($v:Val): If(AtP($v),AtP($v));
+}
+
+translation Holds: CPL -> Study {
+    fold sat($v:Val): Fm -> Claim {
+        P => AtP($v);
+        Q => AtQ($v);
+        $a → $b => If($a,$b);
+    }
+}
+expr $under($v:Val) : Claim = CPL[[P → Q]]($v);
+expr $example : Claim = $under(W);
+print $example;
+
+proof schema Check($v:Val) in Study : CPL[[P → P]]($v) {
+    1. If(AtP($v),AtP($v)) by Refl;
+}
+proof Instance in Study : CPL[[P → P]](V) {
+    1. If(AtP(V),AtP(V)) by proof Study.Check(V);
+}

@@ -1,6 +1,7 @@
 // Runtime members for DML 0.6. Only elaborated inline calls may invoke translation code.
 using Types=map<string,string>;
 Types domains;
+map<string,Macro> exprTemplates;
 Env expressions, declarations;
 map<string,string> conditionLanguages;
 
@@ -17,6 +18,11 @@ Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
     if(!literal&&t.args.empty()){
         if(vars.count(t.tag))return t;
         if(expressions.count(t.tag))return expressions.at(t.tag);
+    }
+    if(sigils&&exprTemplates.count(t.tag)){
+        require(!vars.count(t.tag),"shadowed template "+t.tag);
+        for(auto& arg:t.args)arg=syntax(move(arg),l,vars);
+        return fillTemplate(exprTemplates.at(t.tag),t.tag,t.args,vars,false);
     }
     if(sigils&&t.tag[0]=='$')throw runtime_error("unknown metavariable "+t.tag);
     if((literal||sigils)&&t.args.empty()){
@@ -37,11 +43,27 @@ Tree object(Parser& p,const string& l,const Types& vars){
 }
 #include "inline.inc"
 void expressionDef(Parser& p){
-    auto name=p.metaName();p.expect(":");auto ty=p.name();p.expect("=");
-    require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name)&&!snapshots.count(name),"invalid or duplicate expr "+name);
+    auto name=p.metaName();
+    Tree params;
+    if(sigils&&p.peek()=="("){
+        params=p.params();
+        require(!params.args.empty(),"empty template parameters");
+    }
+    p.expect(":");auto ty=p.name();p.expect("=");
+    require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name)&&!exprTemplates.count(name)&&!snapshots.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
     if(localOps.count(l))p.ops=localOps.at(l);
+    if(!params.args.empty()){
+        auto vars=parameters(params,l);
+        auto body=inlineObject(p,l,vars,ty);
+        p.expect(";");p.ops=ops;
+        require(accepts(sortOf(body,vars,l,l),ty),"template result mismatch");
+        bool binds=false;
+        inspectTemplate(body,{},binds);
+        exprTemplates.emplace(name,Macro{move(params),move(body),binds,ty});
+        return;
+    }
     Tree t;
     if(sigils&&p.peek()=="translate"&&functions.count(p.tokens.at(p.pos+1).first)){
         ++p.pos;

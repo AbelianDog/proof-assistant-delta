@@ -138,7 +138,15 @@ struct Parser{
         }
         if(take("(")){auto t=expr();expect(")");return t;}
         if(take("@"))return Tree("@"+name());
-        if(sigils&&peek()=="$")return Tree(metaName());
+        if(sigils&&peek()=="$"){
+            auto n=metaName();
+            if(sourceOps&&peek()=="("){
+                auto xs=list([&]{return expr();});
+                require(!xs.empty(),"empty template arguments");
+                return {n,move(xs)};
+            }
+            return Tree(n);
+        }
         if(take("$"))return Tree("$"+name());
         bool quote=pos+2<tokens.size()&&tokens[pos+1].first=="["&&tokens[pos+2].first=="[";
         if(sourceOps&&(quote||(pos+1<tokens.size()&&tokens[pos+1].first=="("))){
@@ -154,6 +162,12 @@ struct Parser{
                     expect("]");expect("]");
                 }else args=list([&]{return expr();});
                 ops=move(outer);
+                // Parse template arguments only after restoring the target notation.
+                if(peek()=="("){
+                    auto actual=list([&]{return expr();});
+                    require(!actual.empty()&&args.size()==1,"expected one source and nonempty target arguments");
+                    args.emplace_back("#actual",move(actual));
+                }
                 return {(quote?"#source:":"#inline:")+head,move(args)};
             }
         }

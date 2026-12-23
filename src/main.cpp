@@ -500,7 +500,7 @@ struct Runtime {
     #include "internalization.inc"
     void snapshotDef(Parser& p){
         auto name=p.metaName();p.expect("=");
-        require(!expressions.count(name)&&!snapshots.count(name),"duplicate snapshot "+name);
+        require(!expressions.count(name)&&!exprTemplates.count(name)&&!snapshots.count(name),"duplicate snapshot "+name);
         auto query=p.expr();p.expect(";");
         require(query.tag=="system_code"||query.tag=="reify"||query.tag=="program"||query.tag=="entry","expected system_code or reify or program or entry");
         snapshots.emplace(name,make_pair(query,observe(query)));
@@ -588,7 +588,7 @@ struct Runtime {
     void function(Parser&p,string prefix=""){
         string n=prefix+p.name();
         require(!syntaxEncodings.count(n),"duplicate encoding "+n);
-        require(!plans.count(n),"duplicate proof map");
+        require(!plans.count(n)&&!templateFolds.count(n),"duplicate proof map or template fold");
         if(!legacy)require(n.find('.',prefix.size())==string::npos,"expected local map name");
         checkFunctionConflict(n,signature.count(n));
         require(!macros.count(n)&&!functions.count(n)&&n!="infer"&&n!="lift"&&n!="eq"&&n!="check"&&n!="split"&&n!="to_ast"&&n!="isBinder"&&n!="reify"&&n!="system_code"&&n!="endpoints","duplicate function "+n);

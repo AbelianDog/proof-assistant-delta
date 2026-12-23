@@ -327,7 +327,7 @@ void translateBlock(Parser& p){
     while(!p.take("}")){
         if(p.take("proof")){translatedProof(p,group);continue;}
         auto name=p.metaName();p.expect("=");
-        require(!expressions.count(name)&&!snapshots.count(name),"duplicate expr "+name);
+        require(!expressions.count(name)&&!exprTemplates.count(name)&&!snapshots.count(name),"duplicate expr "+name);
         auto mapName=p.name(),key=group+"."+mapName;
         if(syntaxEncodings.count(key)){
             p.expect("(");auto input=p.metaName();p.expect(")");p.expect(";");

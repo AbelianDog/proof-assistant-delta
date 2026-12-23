@@ -669,4 +669,24 @@ ok name the translation to resolve a tie
 ok exact source even with shared language
 ok nested system brackets
 ok no implicit path search
-671 tests passed
+ok valuation template
+ok valuation schema instantiated
+ok explicit template fold
+ok formula remains a source expression
+ok target argument stays outside
+ok template requires actuals
+ok template extra actual
+ok wrong target argument sort
+ok template expression requires argument
+ok template expression checks argument
+ok no recursive expr template
+ok slot cannot shadow a pattern
+ok bad parameter language
+ok no implicit proof from template
+ok no upward escape
+ok ordinary map cannot masquerade as template
+ok two ordered target arguments
+ok template ambiguity before expansion
+ok avoid binder capture in target
+ok target grammar restored before template application
+691 tests passed

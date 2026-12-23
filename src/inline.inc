@@ -1,3 +1,10 @@
+struct TemplateFold {
+    string input,result;
+    Tree params;
+    map<string,Macro> branches;
+};
+map<string,TemplateFold> templateFolds;
+
 // Plan a whole object expression before running any translation. Keep one
 // witness of ambiguity per alternative, avoiding products of child choices.
 struct Reading { string type; Tree plan; string ambiguity; };
@@ -42,7 +49,11 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         src=langOf(innerTarget);
     }
     vector<Readings> children;
-    for(auto& a:t.args)children.push_back(readings(a,src,vars,innerTarget,input||call));
+    bool applied=call&&t.args.size()==2&&t.args.back().tag=="#actual";
+    if(applied){
+        children.push_back(readings(t.args[0],src,vars,innerTarget,true));
+        for(auto& a:t.args.back().args)children.push_back(readings(a,lang,vars,target,input));
+    }else for(auto& a:t.args)children.push_back(readings(a,src,vars,innerTarget,input||call));
     Readings out;
     auto candidate=[&](string head,string result,const vector<string>& params){
         if(params.size()!=children.size())return;
@@ -62,6 +73,17 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
     auto addMaps=[&](const string& group){
         bool automatic=quote||name==group;
         string prefix=group+".";
+        if(applied){
+            for(auto it=templateFolds.lower_bound(prefix);it!=templateFolds.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
+                tick();
+                if(!automatic&&it->first!=name)continue;
+                auto& form=it->second;
+                auto ts=types(form.params);
+                ts.insert(ts.begin(),form.input);
+                candidate("#inline:"+it->first,form.result,ts);
+            }
+            return;
+        }
         for(auto it=functions.lower_bound(prefix);it!=functions.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
             tick();
             if(!automatic&&it->first!=name)continue;
@@ -83,6 +105,9 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         require(!out.empty(),"no matching translation from "+name+" to "+(target.empty()?lang:target));
     }else if(call){
         addMaps(group);
+    }else if(exprTemplates.count(name)){
+        auto& m=exprTemplates.at(name);
+        candidate(name,m.result,types(m.params));
     }else if(macros.count(name)){
         auto& m=macros.at(name);
         candidate(name,m.result,types(m.params));
@@ -94,9 +119,41 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
     require(!out.empty(),"no matching inline translation or argument sorts for "+name);
     return out;
 }
+// Only the source tree controls recursion. Target arguments are syntax, never
+// evaluated or matched. Child images and parameters share abbr hygiene.
+Tree applyFold(const TemplateFold& form,const string& group,const Tree& source,
+               const vector<Tree>& actual,const Types& vars){
+    Frame frame(depth);tick();
+    auto& fields=signature.at(source.tag).second;
+    vector<Tree> slots=actual;
+    for(size_t i=0;i<fields.size();++i){
+        auto& child=source.args[i];
+        if(fields[i]==form.input)slots.push_back(applyFold(form,group,child,actual,vars));
+        else if(fields[i]=="nat")slots.push_back(child);
+        else{
+            auto& key=folds.at({group,fields[i]});
+            slots.push_back(eval(Tree(key,{Tree("#child")}),{{"#child",child}}));
+        }
+    }
+    return fillTemplate(form.branches.at(source.tag),source.tag,slots,vars,false);
+}
 Tree runInline(Tree t,const string& lang,const Types& vars){
     Tree call(t.tag.substr(8));
     auto src=langOf(endpoints.at(inlineGroup(call.tag)).args[0].tag);
+    if(templateFolds.count(call.tag)){
+        auto& form=templateFolds.at(call.tag);
+        auto source=syntax(move(t.args[0]),src,vars);
+        require(sortOf(source,{},src,src)==form.input,"template source mismatch");
+        vector<Tree> actual;
+        for(size_t i=1;i<t.args.size();++i){
+            auto arg=syntax(move(t.args[i]),lang,vars);
+            require(accepts(sortOf(arg,vars,lang,lang),form.params.args[i-1].args[0].tag),"template argument mismatch");
+            actual.push_back(move(arg));
+        }
+        auto result=applyFold(form,inlineGroup(call.tag),source,actual,vars);
+        require(accepts(sortOf(result,vars,lang,lang),form.result),"template result mismatch");
+        return result;
+    }
     auto& def=functions.at(call.tag).args;
     Env env;
     for(size_t i=0;i<t.args.size();++i){
@@ -137,7 +194,7 @@ Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="
         t=chosen->plan;
     }
     t=syntax(move(t),lang,vars);
-    if(used)p.checkHeight(t);
+    if(used||!exprTemplates.empty())p.checkHeight(t);
     require(inLanguage(sortOf(t,vars,lang,lang),lang),"expected object expression");
     return t;
 }
