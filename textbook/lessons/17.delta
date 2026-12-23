@@ -1,0 +1,21 @@
+language Switch { State ::= On | Off; }
+system Panel using Switch {}
+language Lights {
+    Color ::= Red | Green;
+    Claim ::= Shows(Color);
+}
+system Lamp using Lights {
+    derive Claim;
+    axiom Ready: Shows(Green);
+}
+translation Signal: Panel -> Lamp {
+    fold color: State -> Color {
+        On => Green;
+        Off => Red;
+    }
+}
+expr $lit : Color = Signal.color(On);
+proof Check in Lamp : Shows(Signal(On)) {
+    1. Shows(Green) by Ready;
+}
+print $lit;

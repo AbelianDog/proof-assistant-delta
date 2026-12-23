@@ -1,0 +1,121 @@
+// Plan a whole object expression before running any translation. Keep one
+// witness of ambiguity per alternative, avoiding products of child choices.
+struct Reading { string type; Tree plan; string ambiguity; };
+using Readings=vector<Reading>;
+const Reading* selectReading(const Readings& xs,const string& wanted,string& ambiguity){
+    const Reading* first=nullptr;
+    for(auto& x:xs){
+        tick();
+        if(!wanted.empty()&&!accepts(x.type,wanted))continue;
+        if(first){
+            ambiguity=first->plan.tag.substr(8)+" or "+x.plan.tag.substr(8);
+            break;
+        }
+        first=&x;
+        if(!x.ambiguity.empty())ambiguity=x.ambiguity;
+    }
+    return first;
+}
+string inlineGroup(const string& name)const{
+    return endpoints.count(name)?name:name.substr(0,name.rfind('.'));
+}
+Readings readings(const Tree& t,const string& lang,const Types& vars,bool input=false){
+    Frame frame(depth);tick();
+    bool call=t.tag.compare(0,8,"#inline:")==0;
+    if(!call&&t.args.empty()){
+        require(!input||!vars.count(t.tag),"inline translation needs concrete input "+t.tag);
+        return {{sortOf(syntax(t,lang,vars),vars,lang,lang),t,{}}};
+    }
+    string name=call?t.tag.substr(8):t.tag,group=inlineGroup(name),src=lang;
+    string ctor=localOps.count(lang)&&name.find('.')==string::npos?lang+"."+name:name;
+    if(call){
+        require(!signature.count(ctor)&&!macros.count(name),"ambiguous translation and constructor "+name);
+        auto& ends=endpoints.at(group).args;
+        require(langOf(ends[1].tag)==lang,"translation target language mismatch "+group);
+        src=langOf(ends[0].tag);
+    }
+    vector<Readings> children;
+    for(auto& a:t.args)children.push_back(readings(a,src,vars,input||call));
+    Readings out;
+    auto candidate=[&](string head,string result,const vector<string>& params){
+        if(params.size()!=children.size())return;
+        Reading r{result,Tree(head),{}};
+        for(size_t i=0;i<params.size();++i){
+            auto choice=selectReading(children[i],params[i],r.ambiguity);
+            if(!choice)return;
+            r.plan.args.push_back(choice->plan);
+        }
+        out.push_back(move(r));
+    };
+    auto types=[](const Tree& params){
+        vector<string> ts;
+        for(auto& p:params.args)ts.push_back(p.args[0].tag);
+        return ts;
+    };
+    if(call){
+        bool automatic=name==group;
+        string prefix=group+".";
+        for(auto it=functions.lower_bound(prefix);it!=functions.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
+            tick();
+            if(!automatic&&it->first!=name)continue;
+            auto& f=it->second.args;
+            auto ts=types(f[1]);
+            if((automatic&&ts.size()!=1)||!inLanguage(f[2].tag,lang))continue;
+            if(all_of(ts.begin(),ts.end(),[&](auto& ty){return inLanguage(ty,src);}))
+                candidate("#inline:"+it->first,f[2].tag,ts);
+        }
+    }else if(macros.count(name)){
+        auto& m=macros.at(name);
+        candidate(name,m.result,types(m.params));
+    }else{
+        require(signature.count(ctor)&&owner.at(ctor)==lang,"unknown or foreign constructor "+ctor);
+        auto& sig=signature.at(ctor);
+        candidate(name,sig.first,sig.second);
+    }
+    require(!out.empty(),"no matching inline translation or argument sorts for "+name);
+    return out;
+}
+Tree runInline(Tree t,const string& lang,const Types& vars){
+    Tree call(t.tag.substr(8));
+    auto src=langOf(endpoints.at(inlineGroup(call.tag)).args[0].tag);
+    auto& def=functions.at(call.tag).args;
+    Env env;
+    for(size_t i=0;i<t.args.size();++i){
+        auto arg=syntax(move(t.args[i]),src,vars);
+        auto actual=sortOf(arg,{},src,src);
+        require(accepts(actual,def[1].args[i].args[0].tag),"inline argument mismatch");
+        auto key="#arg"+to_string(i);
+        env.emplace(key,move(arg));
+        call.args.emplace_back(key);
+    }
+    auto result=eval(call,env);
+    require(accepts(sortOf(result,{},lang,lang),def[2].tag),"inline result mismatch");
+    return result;
+}
+Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted=""){
+    if(!sigils||endpoints.empty())return object(p,lang,vars);
+    bool used=false;
+    p.sourceOps=[&](const string& name)->const map<string,Parser::Op>*{
+        auto group=inlineGroup(name);
+        if(!endpoints.count(group))return nullptr;
+        auto& system=endpoints.at(group).args[0].tag;
+        if(!systems.count(system))return nullptr;
+        used=true;
+        auto src=langOf(system);
+        return localOps.count(src)?&localOps.at(src):&ops;
+    };
+    auto t=p.expr();
+    p.sourceOps={};
+    if(used){
+        auto xs=readings(t,lang,vars);
+        string ambiguity;
+        auto chosen=selectReading(xs,wanted,ambiguity);
+        require(chosen,"no matching inline translation for "+wanted);
+        require(ambiguity.empty(),"ambiguous inline translation: "+ambiguity);
+        t=chosen->plan;
+    }
+    t=syntax(move(t),lang,vars);
+    if(used)p.checkHeight(t);
+    require(inLanguage(sortOf(t,vars,lang,lang),lang),"expected object expression");
+    return t;
+}

@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.23.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.24.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,9 +17,9 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十四课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十六课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.23.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.24.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -317,6 +317,18 @@ twice 调用了 once。我们想看这份程序中的 once 怎样处理 On 和 O
 `$p` 保存程序，`$f` 在同一份程序里标出 once。`$copy` 是 Archive 里的一个 Data。第一条 verify 检查它能否按原样读回。第二条 verify 检查当前定义是否仍与快照相符。
 
 练习　把第一条 verify 的参数换成 Flip.once。为什么失败？单独引用 once 时，包里没有调用它的 twice，也没有选取入口的记录。改回 `$f` 即可。
+
+#chapter[第十七课　在证明里写另一门语言的式子]
+开关用 On 和 Off 表示状态，指示灯用 Green 和 Red 表示颜色。已知灯是绿的。怎样在灯的系统里写出“灯显示开关打开时对应的颜色”？
+
+运行 `./delta textbook/lessons/17.delta`。
+#lesson("17")
+#output("PASS Lamp.Check = Shows(Green)\nGreen")
+读证明标题时，从 Shows 往里看。它需要一种颜色。遇到 Signal，括号里就可以写开关的状态 On。读完右括号，回到灯的语言。翻译表第一行把 On 换成 Green，所以要证的是 Shows(Green)。证明的第 1 行用 Ready 给出了它。
+
+`Signal.color(On)` 点名使用 color。这里接收状态、返回颜色的入口只有一个，所以也能写 `Signal(On)`。若有两个都合适，就得写出名字。
+
+练习　只把证明标题里的 On 改成 Off。目标现在是 Shows(Red)，末行仍是 Shows(Green)，会报 `final goal mismatch`。改回 On，再把 Signal 换成 Signal.color，结果与原来相同。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

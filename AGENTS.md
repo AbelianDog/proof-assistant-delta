@@ -1,6 +1,6 @@
 # Delta 开发交接
 
-适用于本目录及子目录。与用户用中文沟通。基线为 0.23.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
+适用于本目录及子目录。与用户用中文沟通。基线为 0.24.0，C++17。这里记录长期约束，具体任务以用户本轮指示为准。不要把路线图当成已经授权的开发任务。
 
 ## 版本与提交
 
@@ -38,6 +38,7 @@ make test
 ./delta textbook/lessons/14.delta
 ./delta textbook/lessons/15.delta
 ./delta textbook/lessons/16.delta
+./delta textbook/lessons/17.delta
 ./delta --brief --fuel=5000000 theories/classical/pa/logic.delta theories/classical/pa/substitution.delta theories/classical/pa/pa.delta theories/classical/pa/addition.delta theories/samples/unary/source.delta theories/samples/unary/pa.delta
 ./delta --brief --fuel=5000000 theories/samples/unary/source.delta theories/samples/unary/sets.delta
 ./delta --brief --fuel=5000000 theories/samples/ski/calculus.delta theories/samples/ski/compiler.delta theories/samples/ski/check.delta
@@ -64,6 +65,6 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic src/main.cpp -o delta.exe
 py -3 -X utf8 tests/test.py .\delta.exe
 ```
 
-- 基线 640 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
+- 基线 659 项。测试数量会变化，报告实际结果。缺依赖时说明哪些验证没做。不要改弱反例以消除失败。
 - 改规则或语法时补一个正例和至少一个会被错误实现接受的反例。改内部化时测试源程序篡改或依赖改变。改表示格式时解释兼容性，并保留对旧表示的可核查比较。
 - 行为变更同步修订相关手册、示例和路线图。向用户说明实际测试、已知缺陷和自行决定的事项。元概念通常用自然语言解释，公式留给明确指定的对象系统。

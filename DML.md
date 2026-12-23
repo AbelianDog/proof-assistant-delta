@@ -1,4 +1,4 @@
-# DML 0.23.0 使用手册
+# DML 0.24.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](docs/history/DML-0.5.md)
 
@@ -199,6 +199,23 @@ proof Increment in Hoare : Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) {
 `system T extends S` 继承同语言规则和 derive，不能覆盖旧规则。直接引用父系统证明时自动换用目标系统标签并重验。禁止反向、跨语言和跨多级祖先自动引用。
 
 `language Plus extends Base` 要求 Base 为 scoped 语言或其后继。`import S R as Old;` 在扩张系统引入规则，保留源参数范围和原条件。`import S R as Wide reinstantiate;` 按新文法实例化。若原来有条件，须追加 `with(c1,c2)` 指定已声明的目标条件。请直接引入原规则，不可再次转引。见[第六课](textbook/lessons/06.delta)及[条件示例](examples/conditions.delta)。
+
+## 在目标表达式里写源式
+
+[第十七课](textbook/lessons/17.delta)中，Panel 有 On 和 Off，Lamp 有 Green 和 Red。Signal 把前者翻译到后者。以下两处调用都得到 Green。
+
+```delta
+expr $lit : Color = Signal.color(On);
+proof Check in Lamp : Shows(Signal(On)) {
+    1. Shows(Green) by Ready;
+}
+```
+
+- `Signal` 是 translation 名。显式写 `Signal.color(On)` 指定入口，也可给具名入口传多个源语言实参。省略入口名时只考虑公开的一元表达式映射。证明、程序快照和系统引用仍用原接口。
+- 括号内按源语言读，右括号后恢复外层语言。可以嵌套，例如 `Dual(Dual(P(0) ⊢ Top))`。内层结果必须属于外层所需的语言和类别。源式可以有对象变量，也能引用已保存的 expr。不能向翻译传入尚未实例化的证明形参。
+- 可用于 expr 右侧、证明目标、证明行、模板前提和证明实参。选择时考虑输入类别、类别包含关系以及外层构造、声明、形参或 derive 指定的结果类别。没有限制的结论位置可能需要手写入口名。原始规则和 abbr 定义里不可调用翻译。
+- `ambiguous inline translation` 会列出冲突入口，请指定其中一个。若翻译名与构造子重名也可写限定入口。出现 `no matching inline` 时核对输入和结果类别。选定后求值失败不会改试别的入口。超出预算报告 Incomplete。
+- 展开只生成目标对象。上例仍须用 Ready 证明目标。多次使用相同译文时可先用 expr 保存，避免重复求值。原有 translate 块仍可用于查看对照、保存输出与转换证明。
 
 ## 翻译实验
 

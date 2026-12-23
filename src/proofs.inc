@@ -1,4 +1,4 @@
-// Runtime members for DML 0.6. Object construction never calls the evaluator.
+// Runtime members for DML 0.6. Only elaborated inline calls may invoke translation code.
 using Types=map<string,string>;
 Types domains;
 Env expressions, declarations;
@@ -10,6 +10,7 @@ string langOf(const string& s)const{
 }
 Tree syntax(Tree t,const string& l,const Types& vars,bool literal=false){
     Frame frame(depth);tick();
+    if(t.tag.compare(0,8,"#inline:")==0)return runInline(move(t),l,vars);
     if(numeral(t))return t;
     if(t.tag=="#literal")return syntax(move(t.args.at(0)),l,vars,true);
     require(sigils||(t.tag[0]!='$'&&t.tag[0]!='@'),"use [[...]] for object names");
@@ -34,6 +35,7 @@ Tree object(Parser& p,const string& l,const Types& vars){
     require(inLanguage(ty,l),"expected object expression");
     return t;
 }
+#include "inline.inc"
 void expressionDef(Parser& p){
     auto name=p.metaName();p.expect(":");auto ty=p.name();p.expect("=");
     require((sigils||islower((unsigned char)name[0]))&&name.find('.')==string::npos&&!expressions.count(name)&&!snapshots.count(name),"invalid or duplicate expr "+name);
@@ -49,7 +51,7 @@ void expressionDef(Parser& p){
                 "translation target language mismatch");
         t=observe(call);
         sortOf(t,{},l,l);
-    }else t=object(p,l,{});
+    }else t=inlineObject(p,l,{},ty);
     p.expect(";");p.ops=ops;
     typed(t,ty);expressions[name]=t;
 }

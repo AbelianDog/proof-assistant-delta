@@ -1302,7 +1302,7 @@ endpoint=sample('unary/pa')
 family=sample('unary/sets')
 study_run('height soundness and completeness in PA',height+unary+endpoint,'PASS PA.Complete')
 study_run('intersection of all closed sets',unary+family,'PASS Sets.Complete')
-study_run('read the actual three-step rule',triple+family.split('proof Sound')[0],
+study_run('read the actual three-step rule',triple+family.split('proof Sound')[0]+'print $closed;',
           'Stable(Succ(Succ(Succ(O))))')
 study_run('three steps invalidate the PA successor proof',height+triple+endpoint,'conclusion mismatch',True)
 study_run('three steps invalidate the old family proof',triple+family,'premise mismatch',True)
@@ -1332,5 +1332,62 @@ study_run('preserving entailment direction is wrong',duality.replace('=> $b ⊢ 
           'translated conclusion mismatch',True)
 study_run('dual requires swapping top and bottom',duality.replace('Top => Bot','Top => Top'),
           'translated conclusion mismatch',True)
+
+lesson17=source('textbook/lessons/17.delta')
+run('inline lesson with a hand-written target',lesson17,0,'PASS Lamp.Check')
+run('inline translation supplies no theorem',lesson17.replace('Signal(On)','Signal(Off)'),1,'final goal mismatch')
+run('wrong inline output category',lesson17.replace('$lit : Color','$lit : Claim'),1,'no matching inline')
+run('inline source rejects target constructors',lesson17.replace('Signal.color(On)','Signal.color(Green)'),1,'foreign constructor')
+run('unknown explicit map',lesson17.replace('Signal.color','Signal.missing'),1,'no matching inline')
+run('no open input in schemas',lesson17+'''
+translation Stay: Lamp -> Lamp { identity same: Color; }
+proof schema Bad($x:Color) in Lamp : Shows(Stay($x)) { 1. Shows(Green) by Ready; }
+''',1,'concrete input')
+run('inline syntax unavailable in rules',lesson17+'''
+system More using Lights { axiom Bad: Shows(Signal(On)); }
+''',1,'unknown object')
+alt=lesson17.replace('fold color:', '''map other($s:State)->Color { match $s { Off => Green } }
+    fold color:''')
+run('ambiguous even when only one map runs',alt,1,'Signal.color or Signal.other')
+run('qualified map resolves ambiguity',alt.replace('Signal(On)','Signal.color(On)'),0,'PASS Lamp.Check')
+run('no retry after a partial map fails',alt.replace('Signal(On)','Signal.other(On)'),1,'no matching case')
+run('wrong language inside ambiguous call',alt.replace('Signal(On)','Signal(Signal.other(On))'),1,'target language mismatch')
+run('result type selects a map in a constructor',lesson17.replace('fold color:', '''
+    map claim($s:State)->Claim { Shows(Red) }
+    fold color:''')+'expr $c : Claim = Signal(Off); print $c;',0,'Shows(Red)')
+run('explicit multiple source arguments',lesson17.replace('fold color:', '''
+    map pick($s:State,$t:State)->Color { Signal.color($t) }
+    fold color:''').replace('Signal.color(On)','Signal.pick(Off,On)'),0,'PASS Lamp.Check')
+run('ambiguity precedes inner map execution',alt.replace('translation Signal:', '''
+translation Self: Panel -> Panel {
+    map partial($s:State)->State { match $s { Off => On } }
+}
+translation Signal:''').replace('Signal(On)','Signal(Self(On))'),1,'ambiguous inline')
+run('inline resource exhaustion',lesson17.replace('fold color:', '''
+    map loop($s:State)->Color { Signal.loop($s) }
+    fold color:''').replace('Signal.color(On)','Signal.loop(On)'),2,'Incomplete',fuel=150)
+scopes='''language A scoped { F ::= X | F "+" F as Pair left 50; }
+language B scoped { F ::= X | F "+" F as Pair right 50; }
+language C scoped { F ::= X | F "+" F as Pair left 50; }
+system One using A {}
+system Two using B {}
+system Three using C {}
+translation AB: One -> Two {
+    map read($x:A.F)->B.F { match $x { A.Pair(A.Pair(A.X,A.X),A.X) => B.X } }
+}
+translation BC: Two -> Three {
+    map read($x:B.F)->C.F { match $x { B.Pair(B.X,B.Pair(B.X,B.X)) => C.X } }
+}
+expr $x : C.F = BC(AB(X + X + X) + X + X) + X + X;
+print $x;
+'''
+run('nested inline operator scopes restore associativity',scopes,0,'C.Pair(C.Pair(C.X, C.X), C.X)')
+run('wrong intermediate language',scopes.replace('BC(AB','AB(AB'),1,'target language mismatch')
+run('inner call fails without a fallback',scopes.replace('AB(X + X + X)','AB(X)'),1,'no matching case')
+run('shared spelling in two source languages',scopes+'''
+translation AC: One -> Three { map read($x:A.F)->C.F { C.X } }
+expr $both : C.F = AC(X) + BC(X + X + X);
+print $both;
+''',0,'C.Pair(C.X, C.X)')
 mode=[]
 print(count,'tests passed')

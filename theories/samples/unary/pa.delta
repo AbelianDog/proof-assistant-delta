@@ -1,7 +1,7 @@
 translation Length: E -> PA {
     fold word: Word -> Term { Z => Zero; Next($w) => S($w); }
 }
-translate Length { $step = word($stride); }
+expr $step : Term = Length($stride);
 
 // k is the height of a proof. Its endpoint after k advances is step × k.
 symbol k, n : Var;

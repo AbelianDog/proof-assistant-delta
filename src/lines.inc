@@ -162,17 +162,18 @@ size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const T
 void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const Types& vars){
     if(p.take("with"))do{
         auto v=p.metaName();
-        bool found=false;
-        for(auto& param:params.args)found|=param.tag==v;
+        string wanted;
+        for(auto& param:params.args)if(param.tag==v)wanted=param.args[0].tag;
+        bool found=!wanted.empty();
         require(found&&!line.given.count(v)&&!line.contexts.count(v),"invalid explicit parameter "+v);
         if(sigils&&p.take("via")){
             p.expect("context");
-            auto xs=p.list([&]{return object(p,l,vars);});
+            auto xs=p.list([&]{return inlineObject(p,l,vars);});
             require(xs.size()==5,"context expects five arguments");
             line.contexts.emplace(v,move(xs));
         }else{
             p.expect(":");p.expect("=");
-            line.given.emplace(v,object(p,l,vars));
+            line.given.emplace(v,inlineObject(p,l,vars,wanted));
         }
     }while(p.take(","));
 }
@@ -188,7 +189,7 @@ void proofDef(Parser& p){
     script.system=s;
     auto vars=parameters(script.params,l);
     if(localOps.count(l))p.ops=localOps.at(l);
-    p.expect(":");script.goal=object(p,l,vars);validateDomain(s,script.goal,vars);
+    p.expect(":");script.goal=inlineObject(p,l,vars,domains[s]);validateDomain(s,script.goal,vars);
     p.expect("{");
     vector<size_t> written;
     while(!p.take("}")){
@@ -198,12 +199,12 @@ void proofDef(Parser& p){
         if(sigils&&schema&&p.peek()=="premise"&&!p.ops.count("premise")){
             ++p.pos;
             require(script.lines.size()==script.premises,"schema premises must come first");
-            line.goal=object(p,l,vars);validateDomain(s,line.goal,vars);
+            line.goal=inlineObject(p,l,vars,domains[s]);validateDomain(s,line.goal,vars);
             p.expect(";");written.push_back(script.lines.size());
             script.lines.push_back(move(line));++script.premises;
             continue;
         }
-        line.goal=object(p,l,vars);validateDomain(s,line.goal,vars);
+        line.goal=inlineObject(p,l,vars,domains[s]);validateDomain(s,line.goal,vars);
         p.expect("by");line.citation=p.take("proof");
         if(!line.citation)p.take("rule");
         line.reason=p.name();
@@ -212,7 +213,13 @@ void proofDef(Parser& p){
             auto& src=scripts.at(line.reason);
             require(src.system==s||(parent.count(s)&&parent.at(s)==src.system),"not a direct parent proof");
             bool explicitArgs=p.peek()=="(";
-            if(explicitArgs)line.actual=p.list([&]{return object(p,l,vars);});
+            if(explicitArgs){
+                size_t index=0;
+                line.actual=p.list([&]{
+                    require(index<src.params.args.size(),"proof arity");
+                    return inlineObject(p,l,vars,src.params.args[index++].args[0].tag);
+                });
+            }
             if(explicitArgs||!src.premises)
                 require(src.params.args.size()==line.actual.size(),"proof arity");
             if(src.premises){

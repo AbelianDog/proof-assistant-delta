@@ -638,4 +638,23 @@ ok lattice duality round trip
 ok reversing cut requires swapping premises
 ok preserving entailment direction is wrong
 ok dual requires swapping top and bottom
-640 tests passed
+ok inline lesson with a hand-written target
+ok inline translation supplies no theorem
+ok wrong inline output category
+ok inline source rejects target constructors
+ok unknown explicit map
+ok no open input in schemas
+ok inline syntax unavailable in rules
+ok ambiguous even when only one map runs
+ok qualified map resolves ambiguity
+ok no retry after a partial map fails
+ok wrong language inside ambiguous call
+ok result type selects a map in a constructor
+ok explicit multiple source arguments
+ok ambiguity precedes inner map execution
+ok inline resource exhaustion
+ok nested inline operator scopes restore associativity
+ok wrong intermediate language
+ok inner call fails without a fallback
+ok shared spelling in two source languages
+659 tests passed

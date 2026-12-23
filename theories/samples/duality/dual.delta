@@ -65,9 +65,9 @@ translate Dual {
     proof Back = turn(L.Union);
     proof Again = turn(L.Path);
 }
-proof Check in L : (P(1) ∨ P(0)) ⊢ (P(0) ∨ P(1)) {
+proof Check in L : Dual.order((P(0) ∧ P(1)) ⊢ (P(1) ∧ P(0))) {
     1. (P(1) ∨ P(0)) ⊢ (P(0) ∨ P(1)) by proof L.Union;
 }
-proof Recover in L : Neg(P(0) ∨ Bot) ⊢ Neg(P(0) ∧ Top) {
+proof Recover in L : Dual(Dual(Neg(P(0) ∨ Bot) ⊢ Neg(P(0) ∧ Top))) {
     1. Neg(P(0) ∨ Bot) ⊢ Neg(P(0) ∧ Top) by proof L.Again;
 }

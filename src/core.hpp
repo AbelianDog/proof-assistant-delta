@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <functional>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -84,6 +85,7 @@ struct Parser{
     }
     struct Op { string ctor,kind; int power; };
     map<string,Op> ops;
+    function<const map<string,Op>*(const string&)> sourceOps;
     bool quoted()const{return peek()[0]=='"';}
     Op production(const string& left,vector<string>& args,string& symbol){
         require(quoted(),"expected quoted operator");
@@ -138,6 +140,17 @@ struct Parser{
         if(take("@"))return Tree("@"+name());
         if(sigils&&peek()=="$")return Tree(metaName());
         if(take("$"))return Tree("$"+name());
+        if(sourceOps&&pos+1<tokens.size()&&tokens[pos+1].first=="("){
+            if(auto table=sourceOps(peek())){
+                require(!ops.count(peek()),"translation conflicts with operator "+peek());
+                auto head=name();
+                auto outer=move(ops);
+                ops=*table;
+                auto args=list([&]{return expr();});
+                ops=move(outer);
+                return {"#inline:"+head,move(args)};
+            }
+        }
         if(ops.count(peek())){
             auto op=ops.at(peek());++pos;
             if(op.kind=="prefix")return Tree(op.ctor,{expr(op.power)});
