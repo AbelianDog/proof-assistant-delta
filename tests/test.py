@@ -130,8 +130,8 @@ let x=y;
 assert check(More,Step(More,Fixed,Args(x),From),Th(Eq(y,@x)));
 ''')
 run('identifier class quoted',alg+'print system_code(Group);',0,'Indexed(Name, x)')
-run('named signature',source('examples/names.delta'))
-run('relation name as variable',source('examples/names.delta')+'print infer(Sample,Step(Sample,Example,Args(r2),From));',1,'expected Variable')
+run('named signature',source('examples/language/names.delta'))
+run('relation name as variable',source('examples/language/names.delta')+'print infer(Sample,Step(Sample,Example,Args(r2),From));',1,'expected Variable')
 for label in ('Ext','EmptySet','Pair','Union','Power','Infinity','Foundation','Choice','Inaccessible'):
     # Check closedness independently from the DML freshness program.
     with tempfile.TemporaryDirectory() as tmp:
@@ -223,7 +223,7 @@ translation Copy: S -> S { fn A()->T { B } }
 assert eq(Copy.A(),B);
 assert check(S,d,J(A));
 ''')
-scoped=source('examples/scoped.delta')
+scoped=source('examples/language/scoped.delta')
 run('scoped translation',scoped,0,'T.Th(Right.Eq(@Right.x, @Right.x))')
 run('scoped export',scoped+'print system_code(S);',0,'Ctor(Left.Eq, Left.Fm, Left.Term, Left.Term)')
 run('scoped name export',scoped+'print system_code(T);',0,'Identifier(Right.Term, Right.x)')
@@ -245,7 +245,7 @@ abbr Hold(t:Local.Term):Local.Fm = Local.All(Local.x,Local.In(Local.x,t));
 assert eq(Hold(Local.x),Local.All(Local.x0,Local.In(Local.x0,Local.x)));
 assert eq(x ∈ y,In(x,y));
 ''')
-ext=source('examples/extension.delta')
+ext=source('examples/language/extension.delta')
 run('definition elimination',ext,0,'Th(Base.Imp(Base.In(@Base.x, @Base.x), Base.In(@Base.x, @Base.x)))')
 run('old schema rejects nested predicate',ext+'''
 print infer(Plain,Step(Plain,OldId,Args(Plus.Imp(atom,pred)),From));
@@ -856,7 +856,7 @@ run('Hoare substitution inside nested assertions',hoare+'''
 proof Nested in Hoare : Triple(¬(S(x) + y = y) ∧ S(x) = y,x ← S(x),¬(x + y = y) ∧ x = y) {
     1. Triple(¬(S(x) + y = y) ∧ S(x) = y,x ← S(x),¬(x + y = y) ∧ x = y) by Assignment;
 }''')
-indices=source('examples/indices.delta')
+indices=source('examples/language/indices.delta')
 run('natural index round trip',indices,0,'1729 ↦ Atom(1729)')
 mutation('reject leading zero',indices,'Atom(1729)','Atom(01729)','leading zero')
 mutation('reject wrong index type',indices,'Atom(1729)','Atom(x1)','sort mismatch')
@@ -902,7 +902,7 @@ expr $old : Term = translate Previous.formula($nested);
 expr $new : Term = translate Code.formula($nested);
 proof Compare in PA : $old = $new { 1. $old = $new by Refl; }
 """,0,'PASS PA.Compare',fuel=1000000)
-witness=source('examples/witness.delta')
+witness=source('examples/translation/witness.delta')
 run('proof map binds a hidden witness',witness,0,'PASS Marks.Check')
 mutation('missing witness cannot be inferred',witness,' with $w := $index','','cannot infer proof map parameter')
 mutation('unknown source field',witness,'$w := $index','$w := $absent','unknown source parameter')
@@ -936,7 +936,7 @@ translate Test { proof Copy = move(S.Source); }
 run('translated projection returns supplied proof',projection,0,'PASS S.Copy')
 mutation('binding cannot override goal',projection,'$x := $a','$x := $b','translated conclusion mismatch')
 run('Glivenko replay with reduced budget',auto,0,'PASS IPC.CheckImage',fuel=2000000,timeout=60)
-numbering=source('examples/rule-number.delta')
+numbering=source('examples/reflection/rule-number.delta')
 for theory,name,tag,rank in [('classical/pa/hilbert','cpl','Classical',5),('ipc','ipc','Intuitionist',3),('k','k','ModalLogic',4)]:
     code=source('theories/'+theory+'.delta')+'\n'+numbering+source('examples/reflection/'+name+'.delta')
     run('reflect '+name+' rule order',code,0,'At('+tag+', '+'After('*(rank-1)+'First'+')'*rank)
@@ -959,7 +959,7 @@ views='translation View: DML.Syntax -> S { map grammar($s:Code)->Ast { declarati
 run('fresh declarations visible',opened+views+'print View.grammar(system_code(S));',0,'Identifier(T, x)')
 run('snapshot preserves prior declarations',opened+views+'print View.grammar($old);',0,'IdentifierClass(T, SmallLetter), End')
 run('reflect rule bodies',tiny+views.replace('-> S','-> IPC').replace('declarationsOf','rulesOf')+'print View.grammar(system_code(IPC));',0,'Rule(MP, Params, Premises, Conditions, A)')
-parity=source('examples/parity.delta')
+parity=source('examples/translation/parity.delta')
 run('private branching in second map',parity,0,'Ticket(1729) ↦ Blue')
 for number in ['0','8','12345678901234567890123456789012']:
     run('decimal branch '+number,parity.replace('1729',number),0,'Ticket('+number+') ↦ Red')
@@ -972,7 +972,7 @@ mutation('missing branch still fails through composition',parity,', 8 => true,\n
 recursive=parity.replace('match lastDigit($i)', 'match $i').replace('_ => false','_ => even(dropDigit($i))')
 run('recursive decimal traversal reaches zero',recursive,0,'Ticket(1729) ↦ Red')
 run('divergent branch remains incomplete',recursive.replace('dropDigit($i)','$i'),2,'Incomplete',fuel=200)
-compose=source('examples/compose.delta')
+compose=source('examples/translation/compose.delta')
 run('composed expression and proof agree with sequential path',compose,0,'PASS End.Compare = Red')
 run('composition retains unused constructor image',compose+"""
 expr $other : Letter = B;
@@ -1289,5 +1289,48 @@ proof Invalid in Contexts : Recoverable(Falsity) {
     1. Recoverable(Falsity) by Here;
 }
 ''','conclusion mismatch')
+# Four translation studies. Each is loaded in its own environment.
+def sample(*files):
+    return '\n'.join(source('theories/samples/'+f+'.delta') for f in files)
+def study_run(name,script,expected,error=False):
+    run(name,script,int(error),expected,fuel=5000000,timeout=30)
+
+unary=sample('unary/source')
+triple=unary.replace('Next(Next($w))','Next(Next(Next($w)))')
+height=arithmetic('logic','substitution','pa','addition')
+endpoint=sample('unary/pa')
+family=sample('unary/sets')
+study_run('height soundness and completeness in PA',height+unary+endpoint,'PASS PA.Complete')
+study_run('intersection of all closed sets',unary+family,'PASS Sets.Complete')
+study_run('read the actual three-step rule',triple+family.split('proof Sound')[0],
+          'Stable(Succ(Succ(Succ(O))))')
+study_run('three steps invalidate the PA successor proof',height+triple+endpoint,'conclusion mismatch',True)
+study_run('three steps invalidate the old family proof',triple+family,'premise mismatch',True)
+study_run('three steps yield the multiples of three',triple+family.replace('Succ(Succ(O))','Succ(Succ(Succ(O)))'),
+          'PASS Sets.Complete')
+study_run('reject a different unary alphabet',unary.replace('Z | Next','Z | Other | Next'),
+          'no matching case',True)
+study_run('reject a different initial rule',unary.replace('Initial: Z','Initial: Next(Z)'),
+          'no matching case',True)
+study_run('reject a constant jump',unary.replace('Next(Next($w))','Next(Next(Z))'),
+          'no matching case',True)
+
+ski=sample('ski/calculus','ski/compiler','ski/check')
+study_run('SKI nested reduction and shadowing',ski,'PASS SKI.Shadow')
+study_run('SKI actually replays a derivation',ski,'PASS SKI.Beta from Walk.Nested')
+study_run('SKI rejects an incorrect substitution',ski.replace('Pair($j,V($j)) => $n','Pair($j,V($j)) => $m'),
+          'translated conclusion mismatch',True)
+study_run('SKI cannot discard the bound variable',ski.replace('Pair(true,V(_)) => I','Pair(true,V(_)) => K'),
+          'translated conclusion mismatch',True)
+study_run('SKI cannot use a constant certificate with a free occurrence',
+          ski.replace('V(0),V(2)) by Hit','V(0),V(2)) by Constant'),'condition rejected',True)
+duality=sample('duality/lattice','duality/dual')
+study_run('lattice duality round trip',duality,'PASS L.Recover')
+study_run('reversing cut requires swapping premises',duality.replace('Cut from 2,1','Cut from 1,2'),
+          'premise mismatch',True)
+study_run('preserving entailment direction is wrong',duality.replace('=> $b ⊢ $a','=> $a ⊢ $b'),
+          'translated conclusion mismatch',True)
+study_run('dual requires swapping top and bottom',duality.replace('Top => Bot','Top => Top'),
+          'translated conclusion mismatch',True)
 mode=[]
 print(count,'tests passed')

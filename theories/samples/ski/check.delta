@@ -1,0 +1,21 @@
+// λx. x (y x), applied to z.
+expr $f : LamTerm = Lam(0,Apply(Var(0),Apply(Var(1),Var(0))));
+expr $shadow : LamTerm = Lam(0,Lam(0,Var(0)));
+translate Compile {
+    $compiled = term($f);
+    $hidden = term($shadow);
+}
+proof Nested in Walk : Visit(0,Ap(V(0),Ap(V(1),V(0))),V(2)) {
+    1. Visit(0,V(0),V(2)) by Hit;
+    2. Visit(0,V(1),V(2)) by Constant;
+    3. Visit(0,Ap(V(1),V(0)),V(2)) by Fork from 2,1;
+    4. Visit(0,Ap(V(0),Ap(V(1),V(0))),V(2)) by Fork from 1,3;
+}
+translate Simulation { proof Beta = reduce(Walk.Nested); }
+
+proof Check in SKI : Ap($compiled,V(2)) ↠ Ap(V(2),Ap(V(1),V(2))) {
+    1. Ap($compiled,V(2)) ↠ Ap(V(2),Ap(V(1),V(2))) by proof SKI.Beta;
+}
+proof Shadow in SKI : Ap($hidden,V(3)) ↠ I {
+    1. Ap($hidden,V(3)) ↠ I by Discard;
+}

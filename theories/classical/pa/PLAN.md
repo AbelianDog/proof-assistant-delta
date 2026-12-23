@@ -38,7 +38,7 @@
 
 ## 四、译文如何对应实际 CPL
 
-[ProgramV1 实验](../../../INTERNALIZATION.md)已可把程序及依赖自动表示为 PA 项，尚需在 PA 中定义取指令、代入、检查有限执行记录的关系，并说明它们与求值器的对应。
+[ProgramV1 实验](../../../docs/translation/INTERNALIZATION.md)已可把程序及依赖自动表示为 PA 项，尚需在 PA 中定义取指令、代入、检查有限执行记录的关系，并说明它们与求值器的对应。
 
 [Reader](trace.delta) 已用独立系统的两条规则核验 Code.letter 的基础分支和一次递归返回。这个实验可以对照将来的算术定义，尚未将同样的检查构造为 PA 公式。
 

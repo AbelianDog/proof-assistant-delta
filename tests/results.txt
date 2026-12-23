@@ -620,4 +620,22 @@ ok reject detached book with wrong argument
 ok renaming the wrapper preserves its action
 ok constant map remains total
 ok a constant has no hole to recover
-622 tests passed
+ok height soundness and completeness in PA
+ok intersection of all closed sets
+ok read the actual three-step rule
+ok three steps invalidate the PA successor proof
+ok three steps invalidate the old family proof
+ok three steps yield the multiples of three
+ok reject a different unary alphabet
+ok reject a different initial rule
+ok reject a constant jump
+ok SKI nested reduction and shadowing
+ok SKI actually replays a derivation
+ok SKI rejects an incorrect substitution
+ok SKI cannot discard the bound variable
+ok SKI cannot use a constant certificate with a free occurrence
+ok lattice duality round trip
+ok reversing cut requires swapping premises
+ok preserving entailment direction is wrong
+ok dual requires swapping top and bottom
+640 tests passed

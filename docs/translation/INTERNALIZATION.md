@@ -12,11 +12,11 @@ translate 需要一个具体的命题公式 $first。internalize 不需要输入
 
 ## 0.23 保存入口
 
-[第十六课](textbook/lessons/16.delta)演示同一程序包中选择入口。原包的树和字节保持 V1。只在显式选择时新增 `Code(EntryV1(入口名), 原包)`，它与单独抽取该入口得到的 ProgramV1 结构不同。EntryV1 的第二层原包仍保留默认入口。没有通用 node 模板的表示需自行覆盖新结构。对原包使用 [Study.book](theories/classical/pa/study.delta) 与旧 Inspect 得到逐项相同的项，回归中直接比较。
+[第十六课](../../textbook/lessons/16.delta)演示同一程序包中选择入口。原包的树和字节保持 V1。只在显式选择时新增 `Code(EntryV1(入口名), 原包)`，它与单独抽取该入口得到的 ProgramV1 结构不同。EntryV1 的第二层原包仍保留默认入口。没有通用 node 模板的表示需自行覆盖新结构。对原包使用 [Study.book](../../theories/classical/pa/study.delta) 与旧 Inspect 得到逐项相同的项，回归中直接比较。
 
 ## 运行
 
-从仓库根目录运行。[第十四课](textbook/lessons/14.delta)使用普通二进制字，第二条命令在 [PA](theories/classical/pa/program.delta) 中使用算术项。加上 --brief 可以避免在终端输出整个算术项。
+从仓库根目录运行。[第十四课](../../textbook/lessons/14.delta)使用普通二进制字，第二条命令在 [PA](../../theories/classical/pa/program.delta) 中使用算术项。加上 --brief 可以避免在终端输出整个算术项。
 
 ```sh
 ./delta textbook/lessons/14.delta
@@ -35,7 +35,7 @@ PASS PA.ProgramNotZero
 
 ## 哪一份程序
 
-用 `print program(Code.formula);` 查看读取的树。可以在 [encoding.delta](theories/classical/pa/encoding.delta) 之后、program.delta 之前另加这个命令。只看执行体时可与 `print reify(Code.formula);` 对照。
+用 `print program(Code.formula);` 查看读取的树。可以在 [encoding.delta](../../theories/classical/pa/encoding.delta) 之后、program.delta 之前另加这个命令。只看执行体时可与 `print reify(Code.formula);` 对照。
 
 0.21 的 ProgramV1 以**编译后的单个表达式映射**为入口。它从求值器使用的 Function 表读取参数、结果类别、匹配对象、有序分支和所有可见的递归调用。fold 已编译为 match，compose 已编译为嵌套调用。空白、注释、原始记号和已展开的缩写拼法不参与编码。分支顺序、形参名、限定名和实际登记的符号参与编码。它不对程序作等价化简。
 
@@ -47,7 +47,7 @@ PASS PA.ProgramNotZero
 
 ## V1 的二进制表示和逆向检查
 
-实现见 [internalization.inc](src/internalization.inc)。以下约定使另一份实现可以从目标值恢复树。
+实现见 [internalization.inc](../../src/internalization.inc)。以下约定使另一份实现可以从目标值恢复树。
 
 1. 前序遍历有序树。字典初始为空，编号从 1 开始。新标签写整数 0、标签字节数、原始字节，随即按首次出现顺序登记。旧标签写字典编号。两种情况下接着都写直接孩子个数，再按顺序写各个孩子。
 2. 上述非负整数均用最短的无符号 LEB128 编码。低七位组在先，后面还有组时置本字节的最高位。每个字节按最高位在先展开成八位。整串最前面加一个 1，保留开头的零。
@@ -105,7 +105,7 @@ Call(Flip.twice, Args(On), On, 1,
 
 ### 怎样绕开二进制
 
-[第十五课](textbook/lessons/15.delta)使用三种可搭配的写法，按以下顺序选用。
+[第十五课](../../textbook/lessons/15.delta)使用三种可搭配的写法，按以下顺序选用。
 
 1. `case "On" = Light;` 把标签和元数匹配的节点直接换成目标构造子，保留其全部孩子及次序。元数由目标构造子的签名给出。可以为同一标签的不同元数分别取名。只写 case 时不需要 nat、树理论或列表，覆盖不全会报告缺少的标签和元数。
 2. `case "Dependencies"(*) = Definitions;` 把任意个孩子组成列表，交给一元目标构造子。需先用 empty、more 定义列表。固定元数的 case 优先。
@@ -117,9 +117,9 @@ empty 和 more 必须能区分。每个 case 独占其结果构造子，且不�
 
 ### 在两个独立的目标理论里核验证据
 
-[Audit](examples/execution.delta) 没有使用 nat。ReadFirst 把表中第一行的键和值与实际输入、匹配对象和返回值逐个对齐。ReadSecond 还要求第一行的键不等于输入。规则中的重复参数保证执行记录内的表与结论指定的表相同。给定这份表和输入，结论的输出须与表和记录都一致。
+[Audit](../../examples/execution.delta) 没有使用 nat。ReadFirst 把表中第一行的键和值与实际输入、匹配对象和返回值逐个对齐。ReadSecond 还要求第一行的键不等于输入。规则中的重复参数保证执行记录内的表与结论指定的表相同。给定这份表和输入，结论的输出须与表和记录都一致。
 
-[Reader](theories/classical/pa/trace.delta) 读取实际 Code.letter 的递归定义和两次执行。程序的源是 CPL，译入 PA，审阅记录的是第三个系统 Reader。它的 Leaf 规则检查零分支，Step 规则要求给出子调用的证明。两步必须引用同一份程序并共享同一份子记录。侧条件 result 从引用里找出入口定义，按选中分支的右侧逐层消去后继，直至到达零或子调用的返回值。向用户显示的三层后继来自要证明的结论，核验规则没有写死递归分支添加几个后继。
+[Reader](../../theories/classical/pa/trace.delta) 读取实际 Code.letter 的递归定义和两次执行。程序的源是 CPL，译入 PA，审阅记录的是第三个系统 Reader。它的 Leaf 规则检查零分支，Step 规则要求给出子调用的证明。两步必须引用同一份程序并共享同一份子记录。侧条件 result 从引用里找出入口定义，按选中分支的右侧逐层消去后继，直至到达零或子调用的返回值。向用户显示的三层后继来自要证明的结论，核验规则没有写死递归分支添加几个后继。
 
 回归测试在新进程中只加载审阅理论、导出的目标表达式和证明，再重验结论。删除源程序、翻译器声明和 representation 不影响这些目标推导。篡改表的行次、递归体、匹配对象或子调用结果会被相应的规则拒绝。把 Code.letter 改为每次加一个后继，原先声称有三个后继的证明失败，改成两个后继后通过。
 
@@ -127,10 +127,10 @@ empty 和 more 必须能区分。每个 case 独占其结果构造子，且不�
 
 ## 不提供输入的全称证明
 
-[全定义性实验](theories/classical/pa/TOTALITY.md)只读取 ProgramV1。Folds 对编号和公式归纳，分别证明 Code.letter 和 Code.formula 对任意合式输入有输出。Reader 和 Audit 的目标是核验一份给定的有限记录，Folds 解决的是能否为每个输入构造结果的问题。
+[全定义性实验](../../theories/classical/pa/TOTALITY.md)只读取 ProgramV1。Folds 对编号和公式归纳，分别证明 Code.letter 和 Code.formula 对任意合式输入有输出。Reader 和 Audit 的目标是核验一份给定的有限记录，Folds 解决的是能否为每个输入构造结果的问题。
 
 ## 如何检验和继续
 
-[独立测试](tests/internalization.py)在 Python 中以标准自然数计算实际 PA 项，直接从数值解码，再比对 program、reify 和两个 system_code。另有一棵固定的 Flip.twice 参考树。[回归](tests/test.py)还把导出的字放进新进程，分别修改入口、私有计算、缩写、侧条件、规则、端点或一个位。任一变化都应使原核对失败。
+[独立测试](../../tests/internalization.py)在 Python 中以标准自然数计算实际 PA 项，直接从数值解码，再比对 program、reify 和两个 system_code。另有一棵固定的 Flip.twice 参考树。[回归](../../tests/test.py)还把导出的字放进新进程，分别修改入口、私有计算、缩写、侧条件、规则、端点或一个位。任一变化都应使原核对失败。
 
 下一步可把两个专用的核验关系扩展到任意个分支、嵌套模式和多次递归调用。PA 内对字节格式的读取与执行关系仍待定义。

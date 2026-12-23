@@ -1,0 +1,73 @@
+// Each template receives the translated premises in their original order.
+proof schema Same($a:Fm) in L : $a ⊢ $a { 1. $a ⊢ $a by Id; }
+proof schema Least($a:Fm) in L : Bot ⊢ $a { 1. Bot ⊢ $a by Low; }
+proof schema Greatest($a:Fm) in L : $a ⊢ Top { 1. $a ⊢ Top by High; }
+proof schema ProjectL($a:Fm,$b:Fm) in L : ($a ∧ $b) ⊢ $a {
+    1. ($a ∧ $b) ⊢ $a by First;
+}
+proof schema ProjectR($a:Fm,$b:Fm) in L : ($a ∧ $b) ⊢ $b {
+    1. ($a ∧ $b) ⊢ $b by Second;
+}
+proof schema InjectL($a:Fm,$b:Fm) in L : $a ⊢ ($a ∨ $b) {
+    1. $a ⊢ ($a ∨ $b) by Left;
+}
+proof schema InjectR($a:Fm,$b:Fm) in L : $b ⊢ ($a ∨ $b) {
+    1. $b ⊢ ($a ∨ $b) by Right;
+}
+proof schema Pair($a:Fm,$b:Fm,$c:Fm) in L : $a ⊢ ($b ∧ $c) {
+    1. premise $a ⊢ $b;
+    2. premise $a ⊢ $c;
+    3. $a ⊢ ($b ∧ $c) by Meet from 1,2;
+}
+proof schema Split($a:Fm,$b:Fm,$c:Fm) in L : ($b ∨ $c) ⊢ $a {
+    1. premise $b ⊢ $a;
+    2. premise $c ⊢ $a;
+    3. ($b ∨ $c) ⊢ $a by Join from 1,2;
+}
+proof schema Backwards($a:Fm,$b:Fm,$c:Fm) in L : $c ⊢ $a {
+    1. premise $b ⊢ $a;
+    2. premise $c ⊢ $b;
+    3. $c ⊢ $a by Cut from 2,1;
+}
+proof schema Anti($a:Fm,$b:Fm) in L : Neg($b) ⊢ Neg($a) {
+    1. premise $a ⊢ $b;
+    2. Neg($b) ⊢ Neg($a) by Reverse from 1;
+}
+
+translation Dual: L -> L {
+    fold formula: Fm -> Fm {
+        P($i) => P($i);
+        Top => Bot;
+        Bot => Top;
+        Neg($a) => Neg($a);
+        $a ∧ $b => $a ∨ $b;
+        $a ∨ $b => $a ∧ $b;
+    }
+    fold order: Order -> Order { $a ⊢ $b => $b ⊢ $a; }
+    proofmap turn via order {
+        Id => L.Same;
+        Low => L.Greatest;
+        High => L.Least;
+        First => L.InjectL;
+        Second => L.InjectR;
+        Left => L.ProjectL;
+        Right => L.ProjectR;
+        Meet => L.Split;
+        Join => L.Pair;
+        Cut => L.Backwards;
+        Reverse => L.Anti;
+    }
+}
+translate Dual {
+    proof Union = turn(L.Swap);
+    proof Path = turn(L.Route);
+    proof Ends = turn(L.Bounds);
+    proof Back = turn(L.Union);
+    proof Again = turn(L.Path);
+}
+proof Check in L : (P(1) ∨ P(0)) ⊢ (P(0) ∨ P(1)) {
+    1. (P(1) ∨ P(0)) ⊢ (P(0) ∨ P(1)) by proof L.Union;
+}
+proof Recover in L : Neg(P(0) ∨ Bot) ⊢ Neg(P(0) ∧ Top) {
+    1. Neg(P(0) ∨ Bot) ⊢ Neg(P(0) ∧ Top) by proof L.Again;
+}

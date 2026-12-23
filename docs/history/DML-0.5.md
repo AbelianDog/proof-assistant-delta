@@ -2,7 +2,7 @@
 
 # DML 0.5.0 实用语言手册
 
-初次使用请先跟着[七课入门教程](textbook/Delta.pdf)动手练习。本手册供查阅语法与接口。
+初次使用请先跟着[七课入门教程](../../textbook/Delta.pdf)动手练习。本手册供查阅语法与接口。
 
 以下按执行顺序介绍当前解释器。可单独运行标为 dml 的完整示例。命令行参数必须先列依赖，再列使用方。源码 UTF-8，注释从双斜线至行末。声明顺序有意义。没有模块导入、通用局部语句块或静态类型推断。
 
@@ -88,7 +88,7 @@ assert eq(Subset(x,y),Forall(z,Imp(In(z,x),In(z,y))));
 
 使用该语言的 system 块（含继承块）只启用该语言的记号。例如在两个系统中都能写 `t = t`，分别生成 `Left.Eq` 和 `Right.Eq`。块外恢复全局记号，函数、缩写和顶层表达式应显式写出限定构造子。判断仍须全局唯一，可以手写 `S.Th` 和 `T.Th`。函数、缩写及 let 也没有自动加前缀。
 
-运行 `./delta examples/scoped.delta` 可查看两个语言之间的项、公式和推导翻译。旧式 language 保留原来的全局名字及导出格式。
+运行 `./delta examples/language/scoped.delta` 可查看两个语言之间的项、公式和推导翻译。旧式 language 保留原来的全局名字及导出格式。
 
 ## 3. 规则、侧条件和继承
 
@@ -120,7 +120,7 @@ assert check(Larger,Step(Larger,Extra,Args,From),Seen(b));
 
 `language Plus extends Base { Fm += P(Term); }` 要求 Base 是 scoped 语言或其后继。Plus 拥有独立的限定名，继承原文法与记号，可再声明类别、构造子、名字及包含关系。原语言保持不变。即使只使用继承符号，Plus.x 和 Base.x 也结构不同。
 
-下面节选自 [extension.delta](examples/extension.delta)。目标系统须先声明判断。
+下面节选自 [extension.delta](../../examples/language/extension.delta)。目标系统须先声明判断。
 
 ```dml
 system Plain using Plus {
@@ -133,7 +133,7 @@ system Plain using Plus {
 - import 逐条引入祖先语言上的规则。每种前提和结论判断都要写一组 map，目标判断的参数类别须与换过语言前缀的源签名完全一致。引入后的规则不能再经 import 转引，多级扩张请直接引用原规则。
 - OldId 接受 Plus 语法的实参。核验时还要把整棵实参树换回 Base 前缀并按原文法检查，原 where 也在原实参上执行。新增谓词即便嵌套在旧联结词中也会被拒绝。
 - Id 显式扩大参数范围。源规则有侧条件时，必须在 reinstantiate 后加 `with(f,g)`，依次指定每个 where 的目标函数。系统检查签名并在推导时执行，函数与原条件的数学关系由使用者论证。
-- 引入规则不会建立 lift 路径。用 `./delta examples/extension.delta` 运行定义消去示例。最后一条推导的中间公式含 P，结论只用继承符号。脚本核对翻译后的旧语言结论，没有给出一般保守性证明。
+- 引入规则不会建立 lift 路径。用 `./delta examples/language/extension.delta` 运行定义消去示例。最后一条推导的中间公式含 P，结论只用继承符号。脚本核对翻译后的旧语言结论，没有给出一般保守性证明。
 
 ## 4. 程序与观察接口
 

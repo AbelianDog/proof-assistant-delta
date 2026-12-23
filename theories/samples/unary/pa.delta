@@ -1,0 +1,78 @@
+translation Length: E -> PA {
+    fold word: Word -> Term { Z => Zero; Next($w) => S($w); }
+}
+translate Length { $step = word($stride); }
+
+// k is the height of a proof. Its endpoint after k advances is step × k.
+symbol k, n : Var;
+// The two equations are the initial and recursive clauses of the height code.
+proof Base in PA : $step × Zero = Zero {
+    1. $step × Zero = Zero by MulZero;
+}
+proof Advance in PA : ∀k, $step × S(k) = S(S($step × k)) {
+    1. $step × S(k) = ($step × k) + $step by MulSucc;
+    2. ($step × k) + $step = S(($step × k) + S(Zero)) by AddSucc;
+    3. ($step × k) + S(Zero) = S(($step × k) + Zero) by AddSucc;
+    4. ($step × k) + Zero = $step × k by AddZero;
+    5. $step × S(k) = S(($step × k) + S(Zero)) by proof FOL.Forward from 2,1;
+    6. $step × S(k) = S(S(($step × k) + Zero)) by proof FOL.Forward from 3,5;
+    7. $step × S(k) = S(S($step × k)) by proof FOL.Forward from 4,6;
+    8. ∀k, $step × S(k) = S(S($step × k)) by Gen from 7;
+}
+expr $at : Formula = $step × k = k + k;
+expr $after : Formula = $step × S(k) = S(k) + S(k);
+
+proof Endpoint in PA : ∀k, $at {
+    1. $step × Zero = Zero by proof PA.Base;
+    2. Zero + Zero = Zero by AddZero;
+    3. $step × Zero = Zero + Zero by proof FOL.Backward from 2,1;
+
+    4. ∀k, $step × S(k) = S(S($step × k)) by proof PA.Advance;
+    5. $step × S(k) = S(S($step × k)) by proof FOL.Specialize from 4 with $t := k;
+    6. $at ⇒ $step × S(k) = S(S(k + k)) by proof FOL.IfEqual from 5;
+
+    7. ∀x y, S(x) + y = S(x + y) by proof PA.SuccPlus;
+    8. ∀y, S(k) + y = S(k + y) by proof FOL.Specialize from 7 with $t := k;
+    9. S(k) + k = S(k + k) by proof FOL.Specialize from 8 with $t := k;
+    10. S(k) + S(k) = S(S(k) + k) by AddSucc;
+    11. S(k) + S(k) = S(S(k + k)) by proof FOL.Forward from 9,10;
+    12. $at ⇒ $after by proof FOL.Backward from 11,6;
+    13. ∀k, $at by proof PA.Induct from 3,12;
+}
+
+// Existential quantification is written as not-forall-not.
+proof schema ExistsMap($v:Var,$p:Formula,$q:Formula) in PA :
+    Not(∀$v, Not($p)) ⇒ Not(∀$v, Not($q)) {
+    1. premise $p ⇒ $q;
+    2. Not($q) ⇒ Not($p) by proof FOL.Contra from 1;
+    3. (∀$v, Not($q)) ⇒ Not($q) by Universal with $t := $v;
+    4. (∀$v, Not($q)) ⇒ Not($p) by proof FOL.Chain from 3,2;
+    5. ∀$v, (∀$v, Not($q)) ⇒ Not($p) by Gen from 4;
+    6. (∀$v, (∀$v, Not($q)) ⇒ Not($p)) ⇒
+       ((∀$v, Not($q)) ⇒ (∀$v, Not($p))) by Distribute;
+    7. (∀$v, Not($q)) ⇒ (∀$v, Not($p)) by MP from 6,5;
+    8. Not(∀$v, Not($p)) ⇒ Not(∀$v, Not($q)) by proof FOL.Contra from 7;
+}
+
+expr $reachable : Formula = Not(∀k, Not(n = $step × k));
+expr $even : Formula = Not(∀k, Not(n = k + k));
+
+proof Sound in PA : ∀n, $reachable ⇒ $even {
+    1. ∀k, $at by proof PA.Endpoint;
+    2. $at by proof FOL.Specialize from 1 with $t := k;
+    3. $at ⇒ (n = $step × k ⇒ n = k + k) by Replace with $x := slot, $p := n = slot;
+    4. n = $step × k ⇒ n = k + k by MP from 3,2;
+    5. $reachable ⇒ $even by proof PA.ExistsMap from 4;
+    6. ∀n, $reachable ⇒ $even by Gen from 5;
+}
+
+proof Complete in PA : ∀n, $even ⇒ $reachable {
+    1. ∀k, $at by proof PA.Endpoint;
+    2. $at by proof FOL.Specialize from 1 with $t := k;
+    3. k + k = $step × k by proof FOL.Symmetry from 2 with $x := slot;
+    4. (k + k = $step × k) ⇒ (n = k + k ⇒ n = $step × k)
+       by Replace with $x := slot, $p := n = slot;
+    5. n = k + k ⇒ n = $step × k by MP from 4,3;
+    6. $even ⇒ $reachable by proof PA.ExistsMap from 5;
+    7. ∀n, $even ⇒ $reachable by Gen from 6;
+}

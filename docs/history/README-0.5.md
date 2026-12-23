@@ -2,7 +2,7 @@
 
 # Delta 0.5.0 · DML
 
-第一次使用 Delta？打开 [DML 教程与使用手册 PDF](textbook/Delta.pdf)，跟着七课从空文件写到跨系统推导翻译。另有[配套代码和编译说明](textbook/README.md)及 [DML 语言手册](DML.md)。
+第一次使用 Delta？打开 [DML 教程与使用手册 PDF](../../textbook/Delta.pdf)，跟着七课从空文件写到跨系统推导翻译。另有[配套代码和编译说明](../../textbook/README.md)及 [DML 语言手册](../../DML.md)。
 
 先运行独立示例。保存源码时使用 UTF-8。
 
@@ -53,7 +53,7 @@ src/templates.inc 在声明时检查并展开依赖。模板绑定位置使用�
 
 ## 从形式语言开始
 
-先运行 `./delta examples/names.delta`。集合论与群论的完整加载命令见 [theories/README.md](theories/README.md)。当前示例由 DML 直接加载。tests/legacy 单独保存 0.2 的生成器和回归样本。
+先运行 `./delta examples/language/names.delta`。集合论与群论的完整加载命令见 [theories/README.md](../../theories/README.md)。当前示例由 DML 直接加载。tests/legacy 单独保存 0.2 的生成器和回归样本。
 
 ```dml
 language Named {
@@ -66,14 +66,14 @@ language Named {
 ```
 
 - identifier 枚举准确拼写。indexed 允许原名或追加任意非空十进制数字串。x01 和 x1 区分。前缀不能以数字结尾。名字以 ASCII 小写字母起首，随后可用字母、数字和下划线。true 和 false 保留。不同类别不允许重叠。
-- Term 包含 Variable 和 Constant，树上不增加包装。构造子大写起首，括号内写已声明类别或当前递归类别。裸写已声明类别表示包含，零元构造子可用 E() 消歧。可在同一语言声明块里写 Formula += ...; 追加选项。scoped 语言支持跨文件扩张，先加载基语言。见 [同名语言](examples/scoped.delta) 和 [定义消去](examples/extension.delta)。
+- Term 包含 Variable 和 Constant，树上不增加包装。构造子大写起首，括号内写已声明类别或当前递归类别。裸写已声明类别表示包含，零元构造子可用 E() 消歧。可在同一语言声明块里写 Formula += ...; 追加选项。scoped 语言支持跨文件扩张，先加载基语言。见 [同名语言](../../examples/language/scoped.delta) 和 [定义消去](../../examples/language/extension.delta)。
 - Atom(r2,x,a) 是公式。Atom(x,r2,a) 和 Forall(a,Atom(r2,x,a)) 在合式性检查时被拒绝。固定元数的关系也可以直接声明为 In(Term,Term)。DML 的普通 AST 构造操作允许构造未检查的树，规则声明、类型边界和证明核验时检查类别。
 - 规则形参、函数参数、模式绑定或当前 let 优先于同名对象。@x 明指对象语言的 x，打印时也带 @。match 中普通小写模式仍然绑定，匹配固定名字用 @x。零参数函数不可与对象名重名。各语言在同一运行中共享名字表。
 - 规则模板中的 $name 插入已有 let 树，插入时检查其类别。它保留对象名，允许外层量词绑定。函数调用仍用普通表达式。旧例见 tests/legacy/zf03.delta。
 
 ## 0.5.0 的语言扩张
 
-运行 `./delta examples/scoped.delta` 查看不同语言如何复用同一套记号，再运行 `./delta examples/extension.delta` 查看新增谓词的定义与消去。引入规则时，`import` 默认保留原参数范围，`reinstantiate` 显式扩大范围。详见 [DML 手册](DML.md)。示例核验具体推导，一般保守性仍待证明。
+运行 `./delta examples/language/scoped.delta` 查看不同语言如何复用同一套记号，再运行 `./delta examples/language/extension.delta` 查看新增谓词的定义与消去。引入规则时，`import` 默认保留原参数范围，`reinstantiate` 显式扩大范围。详见 [DML 手册](../../DML.md)。示例核验具体推导，一般保守性仍待证明。
 
 ## 继承和推导
 

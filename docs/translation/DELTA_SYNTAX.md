@@ -2,17 +2,17 @@
 
 初读请先看[从程序引用到内部证明](SYNTAX_GUIDE.md)。那里按 0.23 的运行结果解释每一步，再回到这里讨论后续方案。
 
-设计稿，基于 0.22.0。文中的新记法用于评审，尚不能执行。现有可运行的起点是 [Code](theories/classical/pa/encoding.delta)、[FormulaTotal](theories/classical/pa/totality.delta) 和[证明说明](theories/classical/pa/TOTALITY.md)。
+设计稿，基于 0.22.0。文中的新记法用于评审，尚不能执行。现有可运行的起点是 [Code](../../theories/classical/pa/encoding.delta)、[FormulaTotal](../../theories/classical/pa/totality.delta) 和[证明说明](../../theories/classical/pa/TOTALITY.md)。
 
 后续的[参数化翻译设计案](PARAMETRIC_TRANSLATION.md)进一步区分引用定义、编码开放公式和用目标理论中的参数构造译文。新语法评审以该案为准。
 
 ## 0.23 实施记录
 
-[第十六课](textbook/lessons/16.delta)实现 A、B 的首版读取与编码接口。[Folds 的三行证明](theories/classical/pa/derived-totality.delta)用已有的 map 和 proof schema 完成 C 的见证构造和分支核验。暂未实现下文的 research、study、by equation 语法、通用结构递归定理或 PA 内部的 Eval。
+[第十六课](../../textbook/lessons/16.delta)实现 A、B 的首版读取与编码接口。[Folds 的三行证明](../../theories/classical/pa/derived-totality.delta)用已有的 map 和 proof schema 完成 C 的见证构造和分支核验。暂未实现下文的 research、study、by equation 语法、通用结构递归定理或 PA 内部的 Eval。
 
 ### 第二个实验带来的修正
 
-[Glivenko 公式翻译](theories/glivenko/README.md#用-deltasyntax-研究公式翻译本身)只调用一次缩写。对整个输入作结构归纳会掩盖最简单的证明。只要核对缩写展开后的有限上下文，就能沿着两个蕴涵的左边找回输入。当前用独立的 Contexts 演算完成，尚未复用 Folds 的归纳定理。
+[Glivenko 公式翻译](../../theories/glivenko/README.md#用-deltasyntax-研究公式翻译本身)只调用一次缩写。对整个输入作结构归纳会掩盖最简单的证明。只要核对缩写展开后的有限上下文，就能沿着两个蕴涵的左边找回输入。当前用独立的 Contexts 演算完成，尚未复用 Folds 的归纳定理。
 
 这给阶段 D 提供了一个更小的推广方向。允许右侧直接引用整个输入作为数据，区分“填入原输入”和“对原输入再次递归”。前者在输入类别可嵌入目标类别时安全，后者仍须提供下降证据。若提前展开缩写，还要核对展开结果与原程序之间的联系。现在手工匹配 Dependencies 的开销明显，优先考虑公开按名查找缩写定义的视图。
 
@@ -115,7 +115,7 @@ p 是 Arithmetic 对 P 的编码项，f 是入口编号。x 已经是 PA 中表�
 
 ## 怎样避免每换一份翻译就重建元理论
 
-当前 [Folds](theories/fold-logic.delta) 把两个句法类别、五个构造子和五种求值情形写进规则。它适合作为比较基准。正式库应把构造子表、各参数类别、分支和调用位置作为数据传入。读者在表面仍看见 Atom 和 Imp。
+当前 [Folds](../../theories/fold-logic.delta) 把两个句法类别、五个构造子和五种求值情形写进规则。它适合作为比较基准。正式库应把构造子表、各参数类别、分支和调用位置作为数据传入。读者在表面仍看见 Atom 和 Imp。
 
 先研究一个小而明确的片段。源文法为有限多类别的自由构造文法。每个入口按最外层构造子穷尽且互斥地分支。右侧只用目标构造子、合式常量及对直接子项的递归调用，允许交换和重复子结果。暂不含任意私有计算、动态查询、绑定代入或依赖侧条件的分支。
 
@@ -149,7 +149,7 @@ p 是 Arithmetic 对 P 的编码项，f 是入口编号。x 已经是 PA 中表�
 | 将 P 送入 E | 目标项及其所属语言和类别 | 无对应分支、类别错误或资源耗尽 |
 | 回读并与 P 比较 | 本次往返一致的记录 | 不能唯一读取、尾部残留或结构不同 |
 
-沿用 [program 的构造顺序](src/internalization.inc)。外层 Code 有两个孩子。ProgramV1 保存默认入口和各翻译的端点，Dependencies 保存系统、额外语言、绑定声明、缩写和函数。递归调用通过名字指向定义。对外公开两种读法，同一棵有序树既能按标签和孩子遍历，也能按上表取出带类别的部件。读取器不得悄悄跳过未知字段。原始树可保存，不支持的视图须报告原因。
+沿用 [program 的构造顺序](../../src/internalization.inc)。外层 Code 有两个孩子。ProgramV1 保存默认入口和各翻译的端点，Dependencies 保存系统、额外语言、绑定声明、缩写和函数。递归调用通过名字指向定义。对外公开两种读法，同一棵有序树既能按标签和孩子遍历，也能按上表取出带类别的部件。读取器不得悄悄跳过未知字段。原始树可保存，不支持的视图须报告原因。
 
 选择 P 中的 letter 不重算 program(Code.letter)。后者另建以 letter 为根的包。比较引用时检查版本、完整树和选定入口。比较两个编码项时还须知道目标语言及编码定义。哈希只用于查找候选。改名、调整声明顺序或改变一个随端点收录的规则都可能改变包，即使输出相同。
 
@@ -159,7 +159,7 @@ p 是 Arithmetic 对 P 的编码项，f 是入口编号。x 已经是 PA 中表�
 
 ## C 的最低可用版本
 
-先做一条从样稿到[现有证明](theories/classical/pa/totality.delta)的完整路径。研究者选用库里已写好的 Inspect 和 Folds 规则，不必在证明文件里再列一遍标签。首版可以由独立前端生成普通 Delta 文件，先不改证明核验器。
+先做一条从样稿到[现有证明](../../theories/classical/pa/totality.delta)的完整路径。研究者选用库里已写好的 Inspect 和 Folds 规则，不必在证明文件里再列一遍标签。首版可以由独立前端生成普通 Delta 文件，先不改证明核验器。
 
 | 作者写的情形 | 从程序取得的见证 | 应用的现有规则 |
 |---|---|---|
@@ -218,6 +218,6 @@ FormulaTotal · Imp(a,b)
 
 ## 兼容性与待决问题
 
-现有 [ProgramV1 与 ExecutionV1](INTERNALIZATION.md) 和 [DML.Syntax 示例](textbook/lessons/13.delta) 保持可读。公共文法应区分程序、入口、表达式和执行记录。第一阶段只承诺受支持的表达式映射。证明映射、动态反射及自引用仍需独立设计。遇到无法表达的定义要报告位置，不得静默遗漏。变更编码时保留旧解码器和跨版本对照样本。
+现有 [ProgramV1 与 ExecutionV1](INTERNALIZATION.md) 和 [DML.Syntax 示例](../../textbook/lessons/13.delta) 保持可读。公共文法应区分程序、入口、表达式和执行记录。第一阶段只承诺受支持的表达式映射。证明映射、动态反射及自引用仍需独立设计。遇到无法表达的定义要报告位置，不得静默遗漏。变更编码时保留旧解码器和跨版本对照样本。
 
 仍需通过原型决定的事项包括公开读取操作的拼写、结构编码和二进制编码在 PA 中的成本，以及何时值得把第二套理论的证明展开方法抽象出来。程序等价性另作研究，不参与快照匹配。

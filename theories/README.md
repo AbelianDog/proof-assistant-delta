@@ -56,6 +56,8 @@
 
 ## 系统间的翻译
 
+- [四个短实验](samples/README.md) 从一元推导的算术编码与集合封闭性，到 λ 抽象消去和命题对偶。每个实验列出运行命令、依赖和证明范围。
+
 - [Glivenko 双重否定](glivenko/README.md) 将经典定理译入 IPC，并模拟 MP。
 - [纯一阶逻辑实验](classical/README.md) 将元理论假设明确写在条件公式里。
 - [PA 实验](classical/pa/README.md) 研究算术编码和归纳，目前还没有完成一般可靠性与完全性证明。

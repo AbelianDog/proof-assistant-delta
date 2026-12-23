@@ -1,0 +1,64 @@
+// A fragment about families of subsets of N. The argument X is implicit:
+// Contains(n)(X) means n in X; Stable(d)(X) means X+d is contained in X.
+language Families {
+    Nat ::= O | Succ(Nat);
+    Family ::= Contains(Nat) | Stable(Nat) | Both(Family,Family);
+    Set ::= Multiples(Nat) | Intersection(Family);
+    Claim ::= Member(Set,Family) | Every(Family,Family) | Subset(Set,Set);
+}
+system Sets using Families {
+    derive Claim;
+    axiom Zero($d:Nat): Member(Multiples($d),Contains(O));
+    axiom Shift($d:Nat): Member(Multiples($d),Stable($d));
+    rule Meet($x:Set,$a:Family,$b:Family) {
+        premise Member($x,$a);
+        premise Member($x,$b);
+        conclude Member($x,Both($a,$b));
+    }
+    rule LowerBound($x:Set,$f:Family) {
+        premise Member($x,$f);
+        conclude Subset(Intersection($f),$x);
+    }
+    axiom First($a:Family,$b:Family): Every(Both($a,$b),$a);
+    axiom Second($a:Family,$b:Family): Every(Both($a,$b),$b);
+
+    // Intersection preserves these two properties, including the empty family.
+    rule CommonPoint($f:Family,$n:Nat) {
+        premise Every($f,Contains($n));
+        conclude Member(Intersection($f),Contains($n));
+    }
+    rule CommonShift($f:Family,$d:Nat) {
+        premise Every($f,Stable($d));
+        conclude Member(Intersection($f),Stable($d));
+    }
+    // Induction on k for k*d in X.
+    rule Induct($x:Set,$d:Nat) {
+        premise Member($x,Contains(O));
+        premise Member($x,Stable($d));
+        conclude Subset(Multiples($d),$x);
+    }
+}
+
+translation Closure: E -> Sets {
+    fold number: Word -> Nat { Z => O; Next($w) => Succ($w); }
+    map family($d:Word)->Family {
+        Both(Contains(O),Stable(Closure.number($d)))
+    }
+}
+translate Closure { $closed = family($stride); }
+expr $evens : Set = Multiples(Succ(Succ(O)));
+expr $least : Set = Intersection($closed);
+
+proof Sound in Sets : Subset($least,$evens) {
+    1. Member($evens,Contains(O)) by Zero;
+    2. Member($evens,Stable(Succ(Succ(O)))) by Shift;
+    3. Member($evens,$closed) by Meet from 1,2;
+    4. Subset($least,$evens) by LowerBound from 3;
+}
+proof Complete in Sets : Subset($evens,$least) {
+    1. Every($closed,Contains(O)) by First;
+    2. Every($closed,Stable(Succ(Succ(O)))) by Second;
+    3. Member($least,Contains(O)) by CommonPoint from 1;
+    4. Member($least,Stable(Succ(Succ(O)))) by CommonShift from 2;
+    5. Subset($evens,$least) by Induct from 3,4;
+}

@@ -217,9 +217,9 @@ PASS PA.AddComm")
 我们想让命题字母可以用 p、q，也可以用任选的单个大写字母。另有一类人名，允许用大写首字母或 Alice 这样的名字。
 #lesson("10")
 #output("PASS Logic.Example = Imp(@P, Imp(@q, @P))")
-为什么证明里能直接写 q，P 却要先登记？第 2 行已经列出了 p 和 q。竖线表示另一个选择。`ident::BigLetter` 规定以后可以登记哪种名字。第 6 行才选定 P 和 Q。删去其中的 P 再运行，检查器就找不到证明里的 P 了。
+第 2 行列出了 p 和 q，所以可以直接写 q。`ident::BigLetter` 允许登记单个大写字母。第 6 行才选定 P 和 Q，删去 P 就无法核验证明。
 
-Atom 和 Name 都允许单个大写字母。把第 7 行的 X 换成 P，运行后会看到 `overlapping identifier`。第 6 行已将 P 登记为命题字母。恢复 X 后，两类名字就能分清了。
+把第 7 行的 X 换成 P，会报 `overlapping identifier`。第 6 行已将 P 登记为命题字母，不能再用作人名。把它改回 X。
 
 == 练习　允许 PA 当作命题字母
 先把第 6 行改成 `symbol P, Q, PA : Atom;`。PA 有两个字母，所以不符合 BigLetter。要允许任意长度的全大写单词，把第 2 行改为
@@ -229,7 +229,7 @@ BigWord 也接受单个大写字母，所以原证明仍然能通过。再试着
 小写字母和全小写单词分别用 SmallLetter 和 SmallWord。Capitalized 接受 Alice，拒绝 ALICE 和 A。Any 允许字母起首，后面可以带数字和下划线。使用时都要加上 `ident::`。
 
 == x1 和 Atom(1) 有什么区别？
-`Name ::= ident::SmallLetter [nat];` 允许给单个小写字母加数字尾缀。写 `symbol x, x1 : Name;` 就登记了两个名字。x1 是完整名字。若要单独读出数字，用 `Atom(nat)` 定义构造子，写成 Atom(1)。运行 `./delta examples/indices.delta`，看翻译如何取出 1729 再放回去。试把 1729 换成 0，编号仍然合法。
+`Name ::= ident::SmallLetter [nat];` 允许登记带数字的名字 x1。要单独取出数字，用 `Atom(nat)` 构造 Atom(1)。运行 `./delta examples/language/indices.delta`，试把 1729 换成 0。
 
 #chapter[实战　从赋值后的目标倒推]
 希望程序执行完 `y ← x` 后，y 与 x 相等。执行前需要什么条件？
@@ -257,7 +257,7 @@ Start 只有一条公理，能推出 A。我们约定 A 译成 C，B 译成 D。
 
 练习：把 First 右边的 End.Output 换成 End.Wrong。后者确实证明了 D，但 A 的译文是 C，所以会看到 translated conclusion mismatch。改回原名，删掉 B 的翻译分支，再观察 missing fold case。
 
-另一个练习：运行 `./delta examples/witness.delta`。Item(7) 译成 Exists，模板却要用 7 构造 Mark(7)。`with $w := $index` 把源规则的编号交给目标模板。删去这段再运行，看看为什么仅凭 Exists 推不出编号。
+另一个练习：运行 `./delta examples/translation/witness.delta`。Item(7) 译成 Exists，模板却要用 7 构造 Mark(7)。`with $w := $index` 把源规则的编号交给目标模板。删去这段再运行，看看为什么仅凭 Exists 推不出编号。
 
 #chapter[第十二课　把两次翻译接起来]
 开关只有 On 和 Off 两种状态。翻转两次，结果和原来一样吗？先猜下面三次调用各会得到什么，再运行 `./delta textbook/lessons/12.delta`。
@@ -270,9 +270,9 @@ once 负责翻转。keep 是恒等映射，输入什么就返回什么。twice �
 练习二　把 then 右边改成 Flip.keep，保留 Off 作为输入。第一次翻转得到 On，第二次保持 On，所以 twice 的结果变为 On。
 
 == 在不同系统之间复合
-运行 `./delta examples/compose.delta`。Count 把 A 译成 One，Paint 再把 One 译成 Red。Direct.color 把两步合在一起。Direct.send 则把两份证明翻译接起来。中间系统的证明也要通过检查，最后才能在 End 中引用结果。
+运行 `./delta examples/translation/compose.delta`。Count 把 A 译成 One，Paint 再把 One 译成 Red。Direct.color 把两步合在一起。Direct.send 则把两份证明翻译接起来。中间系统的证明也要通过检查，最后才能在 End 中引用结果。
 
-运行 `./delta examples/parity.delta`。试把 Ticket(1729) 改成 Ticket(1728)，输出从 Blue 变为 Red。第二段的 `lastDigit($i)` 取出末位，私有计算 even 判断它是否为偶数。调用者仍只写 `color($ticket)`。
+运行 `./delta examples/translation/parity.delta`。试把 Ticket(1729) 改成 Ticket(1728)，输出从 Blue 变为 Red。第二段的 `lastDigit($i)` 取出末位，私有计算 even 判断它是否为偶数。调用者仍只写 `color($ticket)`。
 
 #chapter[第十三课　读取系统的规则]
 Two 只写了一条公理，为什么下面的程序会数出两条？运行 `./delta textbook/lessons/13.delta`。

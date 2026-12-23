@@ -19,10 +19,10 @@
 - 第 7–8 节回到双重否定和算术编码，分别解释两个项目用了哪些预设。
 - 第 9 节讨论“内核已经有树，为什么还要另写句法理论”。
 
-把第 1 到第 6 段代码依次追加到同一个 `switch.delta`，每加完一段都可以从头运行。也可以直接打开[完整文件](examples/syntax-guide.delta)。在项目根目录运行完整文件的命令是
+把第 1 到第 6 段代码依次追加到同一个 `switch.delta`，每加完一段都可以从头运行。也可以直接打开[完整文件](../../examples/translation/syntax-guide.delta)。在项目根目录运行完整文件的命令是
 
 ```sh
-./delta --brief examples/syntax-guide.delta
+./delta --brief examples/translation/syntax-guide.delta
 ```
 
 Windows 下用 `.\delta.exe` 代替 `./delta`。`--brief` 让通过的证明只显示名字。若用自己建立的文件，把末尾的路径换成 `switch.delta`。
@@ -149,7 +149,7 @@ Code(
 
 图上的每个位置叫**节点**。这个位置的名字叫**标签**。Case 有两个直接接在下面的节点，叫它的**孩子**，先 On 后 Off。On 和 Off 下面没有孩子。程序包的其他部分也可以这样不断画开。由于这种树记录的是写法及各部分的组合关系，我们叫它**句法树**。
 
-在 [C++ 的 Tree 定义](src/core.hpp)里，`tag` 存标签，`args` 按顺序存各个孩子。比较两棵树是否相同，就比较标签和各个孩子，顺序也必须相同。你不必懂 C++ 才能读上面的括号写法。
+在 [C++ 的 Tree 定义](../../src/core.hpp)里，`tag` 存标签，`args` 按顺序存各个孩子。比较两棵树是否相同，就比较标签和各个孩子，顺序也必须相同。你不必懂 C++ 才能读上面的括号写法。
 
 **内核**在本文中指 Delta 负责保存和检查这些结构、按声明核验推导的基础实现。它能保存 `Case(On, Off)`，也能保存一条数学公式。能用同一种数据结构保存它们，并不意味着可以把一个程序分支当成一条公式使用。
 
@@ -383,7 +383,7 @@ Book(..., Deps(..., Fn(..., ..., ..., ..., Row(Light, Dark), Row(Dark, Light))))
 
 ### 旧例子里的 representation 和 internalize 去哪里了？
 
-在[较早的开关例子](examples/execution.delta)中，`representation Native in Audit : Data` 用来单独声明一种表示方法。Native 是名字，Audit 是接收系统，Data 是输出类别。现在也能把同样的模板放进 translation，写为 `encoding save: Data`，目标系统由翻译头给出。旧写法仍然有效。
+在[较早的开关例子](../../examples/execution.delta)中，`representation Native in Audit : Data` 用来单独声明一种表示方法。Native 是名字，Audit 是接收系统，Data 是输出类别。现在也能把同样的模板放进 translation，写为 `encoding save: Data`，目标系统由翻译头给出。旧写法仍然有效。
 
 `internalize` 的作用是“按指定方法把整份程序或一次执行写成对象表达式”。例如在第 5 段末尾追加 `internalize $again = Inspect.save($single);`，会另外保存一个与 `$book` 内容相同的 Data。它也能直接接受入口名。这里若只想看一条分支，用普通 map 就够了。
 
@@ -423,7 +423,7 @@ proof Check in Audit : Rows($book,Row(Light,Dark),Row(Dark,Light)) {
 
 ## 7　回到双重否定。怎样从“读出两行”走到证明一个一般性质？
 
-现在把开关换成数学公式。先看[原项目的翻译](theories/glivenko/example.delta)。下面引用的是其中一个方法，不用追加到开关文件里。
+现在把开关换成数学公式。先看[原项目的翻译](../../theories/glivenko/example.delta)。下面引用的是其中一个方法，不用追加到开关文件里。
 
 ```delta
 map formula($a:Prop)->Prop { NN($a) }
@@ -435,7 +435,7 @@ Prop 是命题公式这一类表达式。输入来自经典命题逻辑 CPL，�
 
 ### 先查 NN 是什么
 
-`NN` 是作者自己起的名字。[定义文件](theories/glivenko/lemmas.delta)开头有两行。
+`NN` 是作者自己起的名字。[定义文件](../../theories/glivenko/lemmas.delta)开头有两行。
 
 ```delta
 abbr Not($a:Prop):Prop = $a → Bot;
@@ -444,7 +444,7 @@ abbr NN($a:Prop):Prop = Not(Not($a));
 
 `abbr` 声明一个**缩写**。读到左边的写法时，按右边的模板把参数填入就能展开。Bot 表示假，公式中的箭头 `→` 表示蕴涵。这里的箭头属于命题语言，和声明 map 返回类别时的 `->` 用途不同。把 Not 展开两次，得到 ((A → ⊥) → ⊥)。
 
-[读取文件](theories/glivenko/read.delta)里用的还是刚才那几步。
+[读取文件](../../theories/glivenko/read.delta)里用的还是刚才那几步。
 
 ```delta
 snapshot $g = program(Glivenko.formula);
@@ -464,7 +464,7 @@ Abbreviation 记录缩写名、参数、结果类别和展开体。Imp 是写成
 
 ### 研究系统如何使用这份记录？
 
-这里负责证明的系统叫 [Contexts](theories/glivenko/contexts.delta)。名字来自**上下文**，在这个例子里专指留出空位、可以填入公式的写法。用 □ 表示空位，双重否定的上下文就是 ((□ → ⊥) → ⊥)。
+这里负责证明的系统叫 [Contexts](../../theories/glivenko/contexts.delta)。名字来自**上下文**，在这个例子里专指留出空位、可以填入公式的写法。用 □ 表示空位，双重否定的上下文就是 ((□ → ⊥) → ⊥)。
 
 | 研究时提出的句子 | 读法 |
 |---|---|
@@ -489,7 +489,7 @@ rule Expand($p:Data,$body:Data,$c:Context) {
 - `where` 写**侧条件**，即应用这条规则时还要通过一次指定的计算检查。`condition` 是声明这种检查的关键字。这里的 wrapper 会核对程序确实把原参数交给包内那个缩写，并且该缩写的展开体恰好是前提所读的 `$body`。它还检查两个系统的文法以及假常量和蕴涵的声明。
 - `conclude` 写满足前两项后允许得到的结论。这里才把上下文 `$c` 和整份程序 `$p` 联系起来。
 
-在[证明文件](theories/glivenko/properties.delta)中，`by Expand from 4` 的意思是使用 Expand，并让本证明的第 4 行提供前提。`by proof Contexts.Action` 则引用已经核验的另一份具名证明。若看到 `by Cancel from 1,4`，表示按次序用第 1 行和第 4 行满足 Cancel 的两个前提。
+在[证明文件](../../theories/glivenko/properties.delta)中，`by Expand from 4` 的意思是使用 Expand，并让本证明的第 4 行提供前提。`by proof Contexts.Action` 则引用已经核验的另一份具名证明。若看到 `by Cancel from 1,4`，表示按次序用第 1 行和第 4 行满足 Cancel 的两个前提。
 
 ### 证明单射性究竟用了什么？
 
@@ -509,11 +509,11 @@ rule Expand($p:Data,$body:Data,$c:Context) {
 
 这些原则明写在 Contexts 里。若问题换成“对每一份 CPL 证明，能否得到对应的 IPC 证明”，就需要读**推导本身**。项目里的 `proofmap` 用来声明怎样逐步转换一份证明。0.23 的 program 尚不支持引用这种方法。刚才关于公式的证明没有解决这个更大的问题。
 
-要自己重验，可以按 [Glivenko 项目说明](theories/glivenko/README.md#用-deltasyntax-研究公式翻译本身)运行。最后三条通过记录属于 Contexts。
+要自己重验，可以按 [Glivenko 项目说明](../../theories/glivenko/README.md#用-deltasyntax-研究公式翻译本身)运行。最后三条通过记录属于 Contexts。
 
 ## 8　另一个容易混淆的地方。译文属于 PA，证明在哪里？
 
-[命题公式算术编码项目](theories/classical/pa/encoding.delta)把公式译成皮亚诺算术 PA 中的项。**项**在这里指零、后继、加法、乘法等组成的表达式。例如 `S(Zero)` 表示零的后继。译出一个这样的表达式无需计算出它代表的十进制数。
+[命题公式算术编码项目](../../theories/classical/pa/encoding.delta)把公式译成皮亚诺算术 PA 中的项。**项**在这里指零、后继、加法、乘法等组成的表达式。例如 `S(Zero)` 表示零的后继。译出一个这样的表达式无需计算出它代表的十进制数。
 
 这个项目另有一份名叫 Study 的翻译，专门研究前一份程序。它用到的入口选择和第 2 段完全相同。
 
@@ -526,7 +526,7 @@ snapshot $letters = entry($root, Code.letter);
 
 原方法用 `fold` 定义。fold 表示按输入的构造方式分情况，先翻译需要的子项，再用它们的结果拼出整项。遇到蕴涵 A → B，就要用到左右两个子公式的译文。遇到命题字母，就要调用 Code.letter 处理字母编号。为了研究同一份程序，我们始终留在 `$root` 这份包里。
 
-[最终证明](theories/classical/pa/derived-totality.delta)里最值得逐字读的是标题。
+[最终证明](../../theories/classical/pa/derived-totality.delta)里最值得逐字读的是标题。
 
 ```delta
 proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u)
@@ -539,13 +539,13 @@ proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u)
 | `exists u` | 至少能找到一个输出项 u |
 | `Eval($program,Formulas,a,u)` | 在指定程序的公式入口，输入 a 可以得到输出 u |
 
-这里的 forall、exists 和 Eval 都由 [Folds 所用的语言](theories/fold-logic.delta)定义。`$program` 是一份已保存的具体程序数据。a 和 u 则写在 Folds 的句子里，分别受“每个”和“存在”约束，所以没有美元符号。证明时并没有给 C++ 传入一个叫“所有公式”的值。
+这里的 forall、exists 和 Eval 都由 [Folds 所用的语言](../../theories/fold-logic.delta)定义。`$program` 是一份已保存的具体程序数据。a 和 u 则写在 Folds 的句子里，分别受“每个”和“存在”约束，所以没有美元符号。证明时并没有给 C++ 传入一个叫“所有公式”的值。
 
-假设左右子公式已有输出 u、v。现在要证明整个蕴涵也有输出，需要提出一个符合条件的具体项。数学上把这个用来说明“存在”的项称为**见证**。[Study.witness](theories/classical/pa/study.delta) 读取蕴涵分支，把对子式的调用替换成 u、v，自动构造这个候选项。
+假设左右子公式已有输出 u、v。现在要证明整个蕴涵也有输出，需要提出一个符合条件的具体项。数学上把这个用来说明“存在”的项称为**见证**。[Study.witness](../../theories/classical/pa/study.delta) 读取蕴涵分支，把对子式的调用替换成 u、v，自动构造这个候选项。
 
-谁来检查它？[证明模板](theories/classical/pa/fold-proofs.delta)里仍需应用 ArrowValue 等规则。模板用 `proof schema` 声明，意思是先写一份带参数的推导，使用时填入本次材料并核验各步。如果辅助程序交换了左右结果，规则中的检查仍能拒绝错误的见证。最后，FormulaInduction 规则把各个构造情形的证明合起来。这种从每种构造方式推到全部有限输入的推理叫**结构归纳**。
+谁来检查它？[证明模板](../../theories/classical/pa/fold-proofs.delta)里仍需应用 ArrowValue 等规则。模板用 `proof schema` 声明，意思是先写一份带参数的推导，使用时填入本次材料并核验各步。如果辅助程序交换了左右结果，规则中的检查仍能拒绝错误的见证。最后，FormulaInduction 规则把各个构造情形的证明合起来。这种从每种构造方式推到全部有限输入的推理叫**结构归纳**。
 
-因此，PA 提供的是译文的语言，Folds 提供的是本次证明的推理规则。若要求定理本身也在 PA 中成立，还得在 PA 里表示程序、定义求值、给出相应的算术推导。[项目说明](theories/classical/pa/TOTALITY.md)给出了可运行命令和目前的证明范围。
+因此，PA 提供的是译文的语言，Folds 提供的是本次证明的推理规则。若要求定理本身也在 PA 中成立，还得在 PA 里表示程序、定义求值、给出相应的算术推导。[项目说明](../../theories/classical/pa/TOTALITY.md)给出了可运行命令和目前的证明范围。
 
 ## 9　回到设计本身。内核里既然有树，理论里还要不要再造一份？
 
@@ -591,4 +591,4 @@ proof FormulaTotal in Folds : forall a, exists u, Eval($program,Formulas,a,u)
 - 说明所选理论的规则为什么适合这次研究。换一个理论，原证明不能仅凭改掉 `in` 后面的系统名就自动成立。
 - 说明理论中的求值记录怎样对应实际执行。核验一份内部证明不会同时验证 C++ 解释器。看到 Incomplete，表示本次资源不足，不能据此判定程序永远不会返回。
 
-下一步最直接的改进是让研究者能在当前快照里按名找到 NN 的声明。第 7 节里 wrapper 还要手工检查整张依赖表。详细的未实现方案单列在[设计稿](DELTA_SYNTAX.md)。要查已发布的用法，见 [DML 手册](DML.md)。要查程序包具体保存哪些定义，见[内部化说明](INTERNALIZATION.md)。这里的“内部化”就是把程序写成某个形式系统允许的表达式，让它能出现在该系统的定理里。
+下一步最直接的改进是让研究者能在当前快照里按名找到 NN 的声明。第 7 节里 wrapper 还要手工检查整张依赖表。详细的未实现方案单列在[设计稿](DELTA_SYNTAX.md)。要查已发布的用法，见 [DML 手册](../../DML.md)。要查程序包具体保存哪些定义，见[内部化说明](INTERNALIZATION.md)。这里的“内部化”就是把程序写成某个形式系统允许的表达式，让它能出现在该系统的定理里。

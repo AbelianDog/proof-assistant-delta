@@ -1,0 +1,34 @@
+language Unary { Word ::= Z | Next(Word); }
+system E using Unary {
+    derive Word;
+    axiom Initial: Z;
+    rule Advance($w:Word) {
+        premise $w;
+        conclude Next(Next($w));
+    }
+}
+snapshot $source = system_code(E);
+
+// Read Z and w / Next^d(w). Reject other rule shapes.
+translation Inspect: Delta.Syntax -> E {
+    map stride($s:Code)->Word {
+        private count($body:Ast,$arg:Ast)->Word {
+            match Test($body,$arg) {
+                Test($x,$x) => Z,
+                Test(Next($t),$x) => Next(count($t,$x))
+            }
+        }
+        private checked($param:Ast,$x:Ast,$body:Ast)->Word {
+            match Bind(split($param),$x) {
+                Bind(Parts($v,Children(Word)),$v) => count($body,$v)
+            }
+        }
+        match Input(declarationsOf($s),rulesOf($s)) {
+            Input(More(Sort(Word),More(Ctor(Z,Word),More(Ctor(Next,Word,Word),End))),
+            More(Rule(_,Params,Premises,Conditions,Z),
+            More(Rule(_,Params($param),Premises($x),Conditions,$body),End))) =>
+                checked($param,$x,$body)
+        }
+    }
+}
+translate Inspect { $stride = stride($source); }

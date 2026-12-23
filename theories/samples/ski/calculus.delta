@@ -1,0 +1,71 @@
+// Free identifiers are numbered. Lam binds occurrences with its own number.
+language LambdaTerms { LamTerm ::= Var(nat) | Apply(LamTerm,LamTerm) | Lam(nat,LamTerm); }
+system Lambda using LambdaTerms {}
+
+language Combinators {
+    Term ::= V(nat) | I | K | S | Ap(Term,Term);
+    Goal ::= Term "↠" Term as Red non 10;
+    Flag ::= Yes | No;
+    Task ::= Visit(nat,Term,Term);
+}
+
+// A finite case tree for abstracting x from M and applying to N.
+system Walk using Combinators {
+    derive Task;
+    condition occurs($x:nat,$m:Term,$expected:Flag);
+    axiom Hit($x:nat,$n:Term): Visit($x,V($x),$n);
+    rule Constant($x:nat,$m:Term,$n:Term) {
+        where occurs($x,$m,No);
+        conclude Visit($x,$m,$n);
+    }
+    rule Fork($x:nat,$a:Term,$b:Term,$n:Term) {
+        premise Visit($x,$a,$n);
+        premise Visit($x,$b,$n);
+        where occurs($x,Ap($a,$b),Yes);
+        conclude Visit($x,Ap($a,$b),$n);
+    }
+}
+implement Walk.occurs {
+    private either($a:Flag,$b:Flag)->Flag {
+        match $a { Yes => Yes, No => $b }
+    }
+    private flag($b:Bool)->Flag { match $b { true => Yes, false => No } }
+    private contains($x:nat,$m:Term)->Flag {
+        match $m {
+            V($i) => flag(eq($x,$i)),
+            Ap($l,$r) => either(contains($x,$l),contains($x,$r)),
+            _ => No
+        }
+    }
+    eq(contains($x,$m),$expected)
+}
+
+// Reflexive transitive compatible closure of the three contractions.
+system SKI using Combinators {
+    derive Goal;
+    axiom Identity($x:Term): Ap(I,$x) ↠ $x;
+    axiom Discard($x:Term,$y:Term): Ap(Ap(K,$x),$y) ↠ $x;
+    axiom Share($p:Term,$q:Term,$x:Term):
+        Ap(Ap(Ap(S,$p),$q),$x) ↠ Ap(Ap($p,$x),Ap($q,$x));
+    axiom Stay($a:Term): $a ↠ $a;
+    rule Chain($x:Term,$y:Term,$z:Term) {
+        premise $x ↠ $y; premise $y ↠ $z; conclude $x ↠ $z;
+    }
+    rule Congruence($x:Term,$y:Term,$u:Term,$v:Term) {
+        premise $x ↠ $u; premise $y ↠ $v; conclude Ap($x,$y) ↠ Ap($u,$v);
+    }
+}
+proof schema UseI($x:Term) in SKI : Ap(I,$x) ↠ $x {
+    1. Ap(I,$x) ↠ $x by Identity;
+}
+proof schema UseK($x:Term,$y:Term) in SKI : Ap(Ap(K,$x),$y) ↠ $x {
+    1. Ap(Ap(K,$x),$y) ↠ $x by Discard;
+}
+proof schema UseS($p:Term,$q:Term,$x:Term,$u:Term,$v:Term) in SKI :
+    Ap(Ap(Ap(S,$p),$q),$x) ↠ Ap($u,$v) {
+    1. premise Ap($p,$x) ↠ $u;
+    2. premise Ap($q,$x) ↠ $v;
+    3. Ap(Ap(Ap(S,$p),$q),$x) ↠ Ap(Ap($p,$x),Ap($q,$x)) by Share;
+    4. Ap(Ap($p,$x),Ap($q,$x)) ↠ Ap($u,$v) by Congruence from 1,2;
+    5. Ap(Ap(Ap(S,$p),$q),$x) ↠ Ap($u,$v) by Chain from 3,4;
+}

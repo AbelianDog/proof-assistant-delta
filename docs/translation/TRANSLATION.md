@@ -6,36 +6,36 @@ Delta 研究用户定义的系统之间可以构造什么关系。允许一般�
 
 ## 一、从构造子的像生成结构递归
 
-[算术编码](theories/classical/pa/encoding.delta)中，蕴涵的两个孩子都要先编码，字母的编号也要单独编码。语言定义已经提供这些类别信息。让作者给出每种构造子的像，生成器检查重叠、遗漏、参数个数和目标类别，并生成普通程序供执行和引用。
+[算术编码](../../theories/classical/pa/encoding.delta)中，蕴涵的两个孩子都要先编码，字母的编号也要单独编码。语言定义已经提供这些类别信息。让作者给出每种构造子的像，生成器检查重叠、遗漏、参数个数和目标类别，并生成普通程序供执行和引用。
 
 先支持封闭的自由句法。每个模式只拆一层，右侧形参表示相应孩子的像。若还需要原子树、多个可能的像、带环境的递归，仍可用一般 map。开放符号、绑定和类别包含需单独规定覆盖的意义。只有递归沿严格子树下降且辅助调用终止时才能据此断言终止。验收要对照旧程序，并故意删除构造子分支。
 
 ## 二、由源推导构造目标证明
 
-[Glivenko 实验](theories/glivenko/README.md)的公式像是整体双重否定。G(A → B) 与 G(A) → G(B) 不同，不能直接对两条译文使用 MP。对每个源步骤先处理有序前提，再用目标模板证明当前结论的像。共同公理用 Intro，新消去公理用 NNElimination，MP 用 NNMP。
+[Glivenko 实验](../../theories/glivenko/README.md)的公式像是整体双重否定。G(A → B) 与 G(A) → G(B) 不同，不能直接对两条译文使用 MP。对每个源步骤先处理有序前提，再用目标模板证明当前结论的像。共同公理用 Intro，新消去公理用 NNElimination，MP 用 NNMP。
 
 只接受已核验的源记录。检查分支是否覆盖源规则，逐步匹配译文和前提，最后对完整目标记录重新核验。错误目标、漏分支、次序错误、错误端点都要拒绝。先验证排中律、消去律与皮尔士律，再用无关系统排除特判。更一般的接口应允许匹配源规则参数、原前提及其像，也可直接输出数项或目标公式。
 
-0.17 已支持从具体源步骤取参数。见[见证示例](examples/witness.delta)。同一个目标 Exists 可以对应不同的源编号，只有先取得实际规则参数，才能按该编号构造证据。核验目标结论本身不能保证见证选择符合研究者的意图，若要研究保真性，还要单独表达并证明这种对应。
+0.17 已支持从具体源步骤取参数。见[见证示例](../../examples/translation/witness.delta)。同一个目标 Exists 可以对应不同的源编号，只有先取得实际规则参数，才能按该编号构造证据。核验目标结论本身不能保证见证选择符合研究者的意图，若要研究保真性，还要单独表达并证明这种对应。
 
 ## 三、复合与在表达式中使用译文
 
 恒等翻译用于比较基线。复合时检查中间系统、类别和参数，区分名字相同的无关语言。比较逐次执行与复合执行所得具体树，再明确一般交换性要在哪个理论中证明。嵌入表达式的翻译仅在形成目标句法之前执行。PA 内量化的变量没有给出具体源公式，不能靠执行外部程序一次得到一般结论。缩写仍不调用程序。
 
-0.18 可用 identity 和 compose 显式构造一元表达式映射及证明映射的路线。[三系统实例](examples/compose.delta)对照顺次执行、直接复合和先做恒等的结果。[往返实验](theories/glivenko/roundtrip.delta)表明源和目标相同并不能保证恒等。沿 Glivenko 译到 IPC 再嵌入 CPL 后，恢复原结论还需经典消去。内嵌调用及一般性质仍待研究。
+0.18 可用 identity 和 compose 显式构造一元表达式映射及证明映射的路线。[三系统实例](../../examples/translation/compose.delta)对照顺次执行、直接复合和先做恒等的结果。[往返实验](../../theories/glivenko/roundtrip.delta)表明源和目标相同并不能保证恒等。沿 Glivenko 译到 IPC 再嵌入 CPL 后，恢复原结论还需经典消去。内嵌调用及一般性质仍待研究。
 
-0.19 的[编号实例](examples/parity.delta)把第二段的分支留在原映射内。调用者只看见输入和最终译文。复合仍执行两段，保留各自的失败与预算消耗。私有计算进入程序引用，便于核对分支所依赖的定义。
+0.19 的[编号实例](../../examples/translation/parity.delta)把第二段的分支留在原映射内。调用者只看见输入和最终译文。复合仍执行两段，保留各自的失败与预算消耗。私有计算进入程序引用，便于核对分支所依赖的定义。
 
 ## 四、参数化与反射
 
 **参数化**让程序接收所研究的系统。例如在 `mp($source:Code)` 中换一个实参，就能查另一个系统的 MP。**反射**让程序读到定义本身。例如 `ruleNames($source)` 取出当时登记的规则名，包括继承而来的规则。作者不用再抄一份表。
 
-0.20 的[编号程序](examples/rule-number.delta)从 First 开始，每越过一条规则加一次 After。分别运行以下命令。三个文件使用各自的 Prop 定义，因此分开加载。
+0.20 的[编号程序](../../examples/reflection/rule-number.delta)从 First 开始，每越过一条规则加一次 After。分别运行以下命令。三个文件使用各自的 Prop 定义，因此分开加载。
 
 ```sh
-./delta --brief theories/classical/pa/hilbert.delta examples/rule-number.delta examples/reflection/cpl.delta
-./delta theories/ipc.delta examples/rule-number.delta examples/reflection/ipc.delta
-./delta theories/k.delta examples/rule-number.delta examples/reflection/k.delta
+./delta --brief theories/classical/pa/hilbert.delta examples/reflection/rule-number.delta examples/reflection/cpl.delta
+./delta theories/ipc.delta examples/reflection/rule-number.delta examples/reflection/ipc.delta
+./delta theories/k.delta examples/reflection/rule-number.delta examples/reflection/k.delta
 ```
 
 | 系统 | MP 的位置，从 1 开始 | 来源标签 |
@@ -46,21 +46,21 @@ Delta 研究用户定义的系统之间可以构造什么关系。允许一般�
 
 例如 IPC 中 A、B 在 MP 前面，得到 `At(Intuitionist,After(After(First)))`。系统标签由作者给出，位置按实际规则顺序计算。重排规则会改变编号。没有 MP 或没有约定来源标签时，匹配失败。这个实验只定位一条同名规则，没有证明三条规则的内容等价。
 
-[第十三课](textbook/lessons/13.delta)演示保存及复查快照。新增名字、补上条件实现后，旧系统引用保留原值，verify 会报告变化。程序快照只覆盖 reify 收集的依赖。复查限于本次运行。
+[第十三课](../../textbook/lessons/13.delta)演示保存及复查快照。新增名字、补上条件实现后，旧系统引用保留原值，verify 会报告变化。程序快照只覆盖 reify 收集的依赖。复查限于本次运行。
 
 后续研究把系统和翻译作为参数。以 CPL、IPC 和 K 复用同一编号程序检验接口。读取实际文法、名字登记、规则和侧条件，记录依赖快照。编号应能区分不同系统的同名符号。改变规则、符号或依赖后检查旧引用是否仍对应原来的定义。程序化侧条件超出支持范围时应明确停止。目标理论可选用序列、关系或其他表示，无须预装树理论。
 
 ## 五、在指定理论中研究翻译
 
-0.23 的 [Delta.Syntax](textbook/lessons/16.delta) 可以在同一程序包内选取入口和读取分支。见[自动构造五个见证](theories/classical/pa/TOTALITY.md)。
+0.23 的 [Delta.Syntax](../../textbook/lessons/16.delta) 可以在同一程序包内选取入口和读取分支。见[自动构造五个见证](../../theories/classical/pa/TOTALITY.md)。
 
 下一步设计见 [Delta.Syntax](DELTA_SYNTAX.md)。以现有全定义性证明为基准，讨论如何统一编码与翻译、展开数学记法，以及如何核对内部定理所指的程序。下文记录已实现的实验。
 
-分别记录具体执行、具体目标证明、程序的一般性质和表示的保真性。可选择研究全定义性、合式性、单射性、推导保持与反映以及复合相容性。这些性质由研究者选择，不能强制每个翻译都满足。引用程序及其依赖后，还要在研究系统中定义执行和证书核验，说明内部定义为何对应实际程序。用源程序篡改、依赖改变和错误结论检验边界。最终以 [PA 实验](theories/classical/pa/PLAN.md) 区分内部算术定理和它对实际 CPL 的含义。
+分别记录具体执行、具体目标证明、程序的一般性质和表示的保真性。可选择研究全定义性、合式性、单射性、推导保持与反映以及复合相容性。这些性质由研究者选择，不能强制每个翻译都满足。引用程序及其依赖后，还要在研究系统中定义执行和证书核验，说明内部定义为何对应实际程序。用源程序篡改、依赖改变和错误结论检验边界。最终以 [PA 实验](../../theories/classical/pa/PLAN.md) 区分内部算术定理和它对实际 CPL 的含义。
 
 ### 对所有输入证明有输出
 
-[全定义性实验](theories/classical/pa/TOTALITY.md)给出两个全称存在定理。映射由内部化取得，证明没有调用任何具体输入。编号情形用一次结构归纳，公式情形再用一次。蕴涵分支从独立的两个子结果构造项。可在只加载 Folds、两份导出对象和证明的环境中重新核验。
+[全定义性实验](../../theories/classical/pa/TOTALITY.md)给出两个全称存在定理。映射由内部化取得，证明没有调用任何具体输入。编号情形用一次结构归纳，公式情形再用一次。蕴涵分支从独立的两个子结果构造项。可在只加载 Folds、两份导出对象和证明的环境中重新核验。
 
 定理相对于 Folds 的求值关系。证明输出存在之后，仍可单独询问输出是否唯一、不同输入是否具有不同编码、源推导怎样对应目标推导。与运行时的符合性也需要另作说明。
 
@@ -68,7 +68,7 @@ Delta 研究用户定义的系统之间可以构造什么关系。允许一般�
 
 [结构表示](INTERNALIZATION.md)可以保留目标理论关心的节点，其他节点也能完整保存。ExecutionV1 把完整程序和执行树放在一起。目标理论根据自己的规则判断记录能支持什么结论。
 
-[Audit](examples/execution.delta) 用两条规则核验查表。[Reader](theories/classical/pa/trace.delta) 从实际程序的定义中找出递归分支，利用子调用的证明核验递归结果。即使原映射以 PA 为目标，审阅理论也不需要采用 PA。两个理论都只针对特定的程序片段。任意模式匹配和一般执行关系仍是开放任务。
+[Audit](../../examples/execution.delta) 用两条规则核验查表。[Reader](../../theories/classical/pa/trace.delta) 从实际程序的定义中找出递归分支，利用子调用的证明核验递归结果。即使原映射以 PA 为目标，审阅理论也不需要采用 PA。两个理论都只针对特定的程序片段。任意模式匹配和一般执行关系仍是开放任务。
 
 ### 0.21 把执行程序本身送入 PA
 
@@ -78,4 +78,4 @@ PA.ProgramNotZero 只核验了生成项的外层形式。下一步先用 Code.le
 
 ### 先前的算术准备
 
-[编码分离](theories/classical/pa/README.md)证明的是 2n+2 与 2i+1 不相等、两项均非零，并检查了一次具体特化。这些结果有助于表示 CPL 公式，单凭它们还不能推出 Code.formula 的程序性质。
+[编码分离](../../theories/classical/pa/README.md)证明的是 2n+2 与 2i+1 不相等、两项均非零，并检查了一次具体特化。这些结果有助于表示 CPL 公式，单凭它们还不能推出 Code.formula 的程序性质。

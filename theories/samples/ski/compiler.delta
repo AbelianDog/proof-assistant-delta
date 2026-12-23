@@ -1,0 +1,50 @@
+translation Compile: Lambda -> SKI {
+    map bracket($x:nat,$m:Term)->Term {
+        private either($a:Bool,$b:Bool)->Bool {
+            match $a { true => true, false => $b }
+        }
+        private free($i:nat,$t:Term)->Bool {
+            match $t {
+                V($j) => eq($i,$j),
+                Ap($l,$r) => either(free($i,$l),free($i,$r)),
+                _ => false
+            }
+        }
+        match Pair(free($x,$m),$m) {
+            Pair(false,_) => Ap(K,$m),
+            Pair(true,V(_)) => I,
+            Pair(true,Ap($a,$b)) =>
+                Ap(Ap(S,Compile.bracket($x,$a)),Compile.bracket($x,$b))
+        }
+    }
+    map term($t:LamTerm)->Term {
+        match $t {
+            Var($i) => V($i),
+            Apply($a,$b) => Ap(Compile.term($a),Compile.term($b)),
+            Lam($x,$body) => Compile.bracket($x,Compile.term($body))
+        }
+    }
+}
+
+// Independent substitution on binder-free terms.
+translation Simulation: Walk -> SKI {
+    map subst($x:nat,$m:Term,$n:Term)->Term {
+        match Pair($x,$m) {
+            Pair($j,V($j)) => $n,
+            Pair(_,Ap($a,$b)) =>
+                Ap(Simulation.subst($x,$a,$n),Simulation.subst($x,$b,$n)),
+            _ => $m
+        }
+    }
+    map goal($t:Task)->Goal {
+        match $t {
+            Visit($i,$a,$b) =>
+                Red(Ap(Compile.bracket($i,$a),$b),Simulation.subst($i,$a,$b))
+        }
+    }
+    proofmap reduce via goal {
+        Hit => SKI.UseI;
+        Constant => SKI.UseK;
+        Fork => SKI.UseS;
+    }
+}

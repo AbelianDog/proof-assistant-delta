@@ -1,6 +1,6 @@
 # DML 0.23.0 使用手册
 
-[入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](DML-0.5.md)
+[入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](docs/history/DML-0.5.md)
 
 ## 文件和执行
 
@@ -72,7 +72,7 @@ expr $b : Formula = Atom(1);
 
 `[nat]` 允许名字带一串十进制数字，也允许不带。x1 是一个完整名字，必须单独登记，x01 与 x1 不同。与之相对，Atom(1) 的参数 1 是独立的句法对象。编号用 0 或无前导零的十进制数字串表示，长度不受机器整数位数限制。对象系统没有因此得到算术公理或归纳规则。
 
-nat 可直接作参数类别，也可以用 `Index ::= nat;` 包含它。可写 `expr $i : nat = 1729;`，在模式中直接匹配 0 或用元变量取得编号。[完整翻译示例](examples/indices.delta)演示了读取和重新构造。当前模式保留 nat 作为类别名。
+nat 可直接作参数类别，也可以用 `Index ::= nat;` 包含它。可写 `expr $i : nat = 1729;`，在模式中直接匹配 0 或用元变量取得编号。[完整翻译示例](examples/language/indices.delta)演示了读取和重新构造。当前模式保留 nat 作为类别名。
 
 ## 语言与表达式
 
@@ -96,7 +96,7 @@ print $built;
 - `as` 后给出核心构造子名。前缀 prefix，中缀 left、right 或 non，优先级 1 至 999，大者结合更紧。binder 声明名字和体，连续名字后写逗号，右侧尽量延伸。括号可改变分组。
 - scoped 语言使用限定类别名。其文法块内写本地名，在对应的规则、证明和 expr 中可写本地构造子与本地记号。非 scoped 语言的类别及记号全局共享。
 - `expr $p : Fm = x ∈ y;` 保存已检查的表达式。元变量声明和使用都写 $ 前缀，后接小写字母开头的简单名字。局部形参优先于同名 expr。x 与 $x 可以同时存在。示例中 $q 和 $built 都输出 `Sets.All(@Sets.x, Sets.In(@Sets.x, @Sets.y))`。普通拼接不改名。
-- 旧式无环 abbr 的卫生展开单独保留。它仍依据 binder 声明改名，不调用程序。文法与缩写的详细限制见 [0.5 手册第二节](DML-0.5.md)。
+- 旧式无环 abbr 的卫生展开单独保留。它仍依据 binder 声明改名，不调用程序。文法与缩写的详细限制见 [0.5 手册第二节](docs/history/DML-0.5.md)。
 
 ## 公理和规则
 
@@ -202,6 +202,8 @@ proof Increment in Hoare : Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) {
 
 ## 翻译实验
 
+[四个短实验](theories/samples/README.md)分别展示用步数编码推导、生成集合封闭条件、按分支树构造 SKI 归约，以及怎样交换推导前提的顺序。
+
 [第七课](textbook/lessons/07.delta) 用 `translation Encode: S -> T` 内的 map 分别生成数词和公式。映射按名字调用，可递归，内部调用同组映射使用限定名。`print Encode.number(S.Example);` 将已核验的源证明交给映射。lastRule 读取最后一步的规则名。其他实参可以来自 expr 或映射输出。映射的执行结果不会自动登记为证明，端点也没有规定逐层对应或推导保持义务。
 
 在第七课末尾追加以下内容，可一次执行两项翻译并保存结果。
@@ -221,7 +223,7 @@ Encode : S -> T
 
 translation 声明映射，translate 调用它。块内按顺序执行，等号左边是新的元变量，右边写组内映射名。返回类由 map 声明给出，必须属于目标语言。结果在块外可用。传入证明时会显示源证明的限定名和结论。↦ 是输出分隔符。运算符以语言声明的记号显示，print 仍打印构造树。运行时加 `--brief` 可隐藏 PASS 后的完整目标，不影响核验。
 
-普通 map 的开头可以定义 private 辅助计算。例如[按编号选颜色](examples/parity.delta)中的第二段在内部判断奇偶，调用者只使用 Direct.color。
+普通 map 的开头可以定义 private 辅助计算。例如[按编号选颜色](examples/translation/parity.delta)中的第二段在内部判断奇偶，调用者只使用 Direct.color。
 
 ```delta
 private even($i:nat)->Bool {
@@ -267,7 +269,7 @@ verify $before;
 | `rulesOf($s)` | 规则树，含形参、有序前提、侧条件调用和结论 |
 | `declarationsOf($s)` | 语言登记项，含构造子、标识符类别及已登记名字 |
 
-列表使用 `More(首项,余项)` 和 End。读出条件调用不会执行条件。超过 256 项的列表报告 Incomplete。查阅[三个系统的例子](TRANSLATION.md#四参数化与反射)。
+列表使用 `More(首项,余项)` 和 End。读出条件调用不会执行条件。超过 256 项的列表报告 Incomplete。查阅[三个系统的例子](docs/translation/TRANSLATION.md#四参数化与反射)。
 
 snapshot 接受 system_code、reify 或 program，保存当时的引用。之后仍可读取旧值。verify 在同一次运行中重做查询，引用树相同打印 CURRENT，不同报 stale snapshot。它只比较已捕获的内容。快照不能当作对象表达式或证明。
 
@@ -275,7 +277,7 @@ snapshot 接受 system_code、reify 或 program，保存当时的引用。之后
 
 ### 选择入口和保存程序（0.23）
 
-想了解程序引用、编码和理论内证明之间的关系，先读 [Delta.Syntax 与 Translation](SYNTAX_GUIDE.md)。
+想了解程序引用、编码和理论内证明之间的关系，先读 [Delta.Syntax 与 Translation](docs/translation/SYNTAX_GUIDE.md)。
 
 运行 [第十六课](textbook/lessons/16.delta)。下面只列出使用部分。
 
@@ -320,7 +322,7 @@ verify $saved = Bits(Flip.twice);
 - 二进制 representation 按顺序填写两个固定位值和拼接模板。每个参数恰用一次。模板只接受目标文法的无绑定构造子、数字和自己的参数。两个位值必须互异，也不能匹配拼接模板。
 - join 可以有第三个形参，表示右块权重。此时须依次声明单个位的 unit 和连接两段权重的 combine。两种形式最后都可以写一元 wrap。见 [PA 的 Binary](theories/classical/pa/program.delta)。
 - internalize 右侧写限定映射名时只取程序。生成并反向核对成功后，左侧成为普通对象表达式，可以进入证明。`verify $saved = Bits(Flip.twice);` 会重新读取当前入口并核对已有的 Word。它不会登记定理。
-- ProgramV1 只支持表达式映射的一个片段。遇到证明映射、动态查询、导入规则等会报错。遇到 Incomplete 时先检查预算和生成的项高。完整边界、运行命令和字节格式见[内部化说明](INTERNALIZATION.md)。
+- ProgramV1 只支持表达式映射的一个片段。遇到证明映射、动态查询、导入规则等会报错。遇到 Incomplete 时先检查预算和生成的项高。完整边界、运行命令和字节格式见[内部化说明](docs/translation/INTERNALIZATION.md)。
 
 ### 直接映射构造子和记录执行
 
@@ -346,7 +348,7 @@ print execution(Flip.twice($start));
 - empty 与 more 定义空列表和非空列表。可写 `case "Dependencies"(*) = Definitions;` 将任意个孩子放进列表再交给一元构造子。固定元数优先。可选的 node 把剩余节点保存为 nat 标签和孩子列表，需放在 case 之前。结构表示也可在最后写 wrap。
 - 不带实参表取程序，带实参表取一次成功的执行记录，零参数调用也要写括号。实参是已有的对象表达式元变量或十进制数字。想先运行另一个映射时，先把它的结果保存到元变量。
 - print execution 展示程序和调用树。Call 按顺序列出函数名、参数、匹配对象、分支序号、有序子调用与返回值。分支从 1 起算。verify 会重跑给定调用并核对记录。两种表示都可以保存执行记录。
-- 要从记录推出结论，需在目标系统中给出规则和证明。见[运行方式及证据边界](INTERNALIZATION.md)。
+- 要从记录推出结论，需在目标系统中给出规则和证明。见[运行方式及证据边界](docs/translation/INTERNALIZATION.md)。
 
 [全定义性证明](theories/classical/pa/TOTALITY.md)演示另一种用法。只传映射名，取出程序定义后，在独立理论中用结构归纳证明所有输入都有输出。量词和归纳原则均由该理论声明。
 
@@ -388,7 +390,7 @@ translate Glivenko {
 
 ### 把源规则的参数传给证明模板
 
-[完整示例](examples/witness.delta)中，Give 的结论 Item(7) 译成 Exists。这个目标不包含 7，但目标模板要先证明 Mark(7)。在显式分支末尾写
+[完整示例](examples/translation/witness.delta)中，Give 的结论 Item(7) 译成 Exists。这个目标不包含 7，但目标模板要先证明 Mark(7)。在显式分支末尾写
 
 ```delta
 Give => Marks.Introduce with $w := $index;
@@ -396,11 +398,11 @@ Give => Marks.Introduce with $w := $index;
 
 左边的 $w 来自目标模板，右边的 $index 来自当前源规则的参数表。若要先转换编号，可在同一 translation 中先定义 `map number($i:nat)->nat { $i }`，再写 `with $w := number($index)`。此处直接使用组内的一元映射名。多个绑定用逗号分隔。shared axioms 没有统一的源参数表，不接受 with。
 
-参数在每个步骤重新取值，须与目标和所有前提一致。名称和重复绑定在声明时检查，类型和实际匹配在执行时检查。运行 `./delta examples/witness.delta`，再删掉 with 子句，比较结果。
+参数在每个步骤重新取值，须与目标和所有前提一致。名称和重复绑定在声明时检查，类型和实际匹配在执行时检查。运行 `./delta examples/translation/witness.delta`，再删掉 with 子句，比较结果。
 
 ### 恒等与复合
 
-[第十二课](textbook/lessons/12.delta)演示同一系统内的复合。[三个系统的例子](examples/compose.delta)把字母译成编号，再把编号译成颜色。
+[第十二课](textbook/lessons/12.delta)演示同一系统内的复合。[三个系统的例子](examples/translation/compose.delta)把字母译成编号，再把编号译成颜色。
 
 ```delta
 translation Stay: Start -> Start {
