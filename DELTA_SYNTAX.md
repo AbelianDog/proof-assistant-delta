@@ -4,6 +4,8 @@
 
 设计稿，基于 0.22.0。文中的新记法用于评审，尚不能执行。现有可运行的起点是 [Code](theories/classical/pa/encoding.delta)、[FormulaTotal](theories/classical/pa/totality.delta) 和[证明说明](theories/classical/pa/TOTALITY.md)。
 
+后续的[参数化翻译设计案](PARAMETRIC_TRANSLATION.md)进一步区分引用定义、编码开放公式和用目标理论中的参数构造译文。新语法评审以该案为准。
+
 ## 0.23 实施记录
 
 [第十六课](textbook/lessons/16.delta)实现 A、B 的首版读取与编码接口。[Folds 的三行证明](theories/classical/pa/derived-totality.delta)用已有的 map 和 proof schema 完成 C 的见证构造和分支核验。暂未实现下文的 research、study、by equation 语法、通用结构递归定理或 PA 内部的 Eval。
