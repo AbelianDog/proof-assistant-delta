@@ -26,7 +26,7 @@
 | [14](lessons/14.delta) | 把翻译程序存成一个字并核对 |
 | [15](lessons/15.delta) | 跟踪两次翻转的执行顺序 |
 | [16](lessons/16.delta) | 选取程序入口，读取分支并核对编码 |
-| [17](lessons/17.delta) | 在目标证明中直接写源语言表达式 |
+| [17](lessons/17.delta) | 用 Panel[[On]] 指明源系统和表达式 |
 
 读完第三课可以试试 [IPC 理论](../theories/ipc.delta) 和 [配套证明](../examples/ipc.delta)。按顺序一起加载两个文件。
 

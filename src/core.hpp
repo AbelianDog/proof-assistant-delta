@@ -85,7 +85,7 @@ struct Parser{
     }
     struct Op { string ctor,kind; int power; };
     map<string,Op> ops;
-    function<const map<string,Op>*(const string&)> sourceOps;
+    function<const map<string,Op>*(const string&,bool)> sourceOps;
     bool quoted()const{return peek()[0]=='"';}
     Op production(const string& left,vector<string>& args,string& symbol){
         require(quoted(),"expected quoted operator");
@@ -140,15 +140,21 @@ struct Parser{
         if(take("@"))return Tree("@"+name());
         if(sigils&&peek()=="$")return Tree(metaName());
         if(take("$"))return Tree("$"+name());
-        if(sourceOps&&pos+1<tokens.size()&&tokens[pos+1].first=="("){
-            if(auto table=sourceOps(peek())){
-                require(!ops.count(peek()),"translation conflicts with operator "+peek());
+        bool quote=pos+2<tokens.size()&&tokens[pos+1].first=="["&&tokens[pos+2].first=="[";
+        if(sourceOps&&(quote||(pos+1<tokens.size()&&tokens[pos+1].first=="("))){
+            if(auto table=sourceOps(peek(),quote)){
+                require(quote||!ops.count(peek()),"translation conflicts with operator "+peek());
                 auto head=name();
                 auto outer=move(ops);
                 ops=*table;
-                auto args=list([&]{return expr();});
+                vector<Tree> args;
+                if(quote){
+                    expect("[");expect("[");
+                    args.push_back(expr());
+                    expect("]");expect("]");
+                }else args=list([&]{return expr();});
                 ops=move(outer);
-                return {"#inline:"+head,move(args)};
+                return {(quote?"#source:":"#inline:")+head,move(args)};
             }
         }
         if(ops.count(peek())){

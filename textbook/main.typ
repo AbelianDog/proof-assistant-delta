@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.24.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.25.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十六课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.24.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.25.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.6pt)
   #set par(leading: 0.45em)
@@ -324,11 +324,11 @@ twice 调用了 once。我们想看这份程序中的 once 怎样处理 On 和 O
 运行 `./delta textbook/lessons/17.delta`。
 #lesson("17")
 #output("PASS Lamp.Check = Shows(Green)\nGreen")
-读证明标题时，从 Shows 往里看。它需要一种颜色。遇到 Signal，括号里就可以写开关的状态 On。读完右括号，回到灯的语言。翻译表第一行把 On 换成 Green，所以要证的是 Shows(Green)。证明的第 1 行用 Ready 给出了它。
+读证明标题时，从 Shows 往里看。它需要一种颜色。`Panel[[On]]` 指明 On 是 Panel 的式子。标题中的 `in Lamp` 给出了目标系统。Delta 找到从 Panel 到 Lamp 的翻译 Signal。翻译表第一行把 On 换成 Green，所以要证的是 Shows(Green)。证明的第 1 行用 Ready 给出了它。
 
-`Signal.color(On)` 点名使用 color。这里接收状态、返回颜色的入口只有一个，所以也能写 `Signal(On)`。若有两个都合适，就得写出名字。
+如果另有一份翻译也把开关状态译成灯的颜色，Delta 会列出两个入口。此时可像第 17 行那样写 `Signal.color(On)`，明确选用 Signal 的 color。
 
-练习　只把证明标题里的 On 改成 Off。目标现在是 Shows(Red)，末行仍是 Shows(Green)，会报 `final goal mismatch`。改回 On，再把 Signal 换成 Signal.color，结果与原来相同。
+练习　只把证明标题里的 On 改成 Off。目标现在是 Shows(Red)，末行仍是 Shows(Green)，会报 `final goal mismatch`。改回 On，再把 `Panel[[On]]` 换成 `Signal.color(On)`，结果与原来相同。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

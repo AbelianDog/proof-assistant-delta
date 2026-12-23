@@ -15,7 +15,7 @@ translation Signal: Panel -> Lamp {
     }
 }
 expr $lit : Color = Signal.color(On);
-proof Check in Lamp : Shows(Signal(On)) {
+proof Check in Lamp : Shows(Panel[[On]]) {
     1. Shows(Green) by Ready;
 }
 print $lit;

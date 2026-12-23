@@ -159,7 +159,7 @@ size_t premiseRef(Parser& p,Script& script,const vector<size_t>& written,const T
     script.lines.push_back(move(line));
     return script.lines.size()-1;
 }
-void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const Types& vars){
+void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const Types& vars,const string& s){
     if(p.take("with"))do{
         auto v=p.metaName();
         string wanted;
@@ -168,12 +168,12 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
         require(found&&!line.given.count(v)&&!line.contexts.count(v),"invalid explicit parameter "+v);
         if(sigils&&p.take("via")){
             p.expect("context");
-            auto xs=p.list([&]{return inlineObject(p,l,vars);});
+            auto xs=p.list([&]{return inlineObject(p,l,vars,{},s);});
             require(xs.size()==5,"context expects five arguments");
             line.contexts.emplace(v,move(xs));
         }else{
             p.expect(":");p.expect("=");
-            line.given.emplace(v,inlineObject(p,l,vars,wanted));
+            line.given.emplace(v,inlineObject(p,l,vars,wanted,s));
         }
     }while(p.take(","));
 }
@@ -189,7 +189,7 @@ void proofDef(Parser& p){
     script.system=s;
     auto vars=parameters(script.params,l);
     if(localOps.count(l))p.ops=localOps.at(l);
-    p.expect(":");script.goal=inlineObject(p,l,vars,domains[s]);validateDomain(s,script.goal,vars);
+    p.expect(":");script.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,script.goal,vars);
     p.expect("{");
     vector<size_t> written;
     while(!p.take("}")){
@@ -199,12 +199,12 @@ void proofDef(Parser& p){
         if(sigils&&schema&&p.peek()=="premise"&&!p.ops.count("premise")){
             ++p.pos;
             require(script.lines.size()==script.premises,"schema premises must come first");
-            line.goal=inlineObject(p,l,vars,domains[s]);validateDomain(s,line.goal,vars);
+            line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
             p.expect(";");written.push_back(script.lines.size());
             script.lines.push_back(move(line));++script.premises;
             continue;
         }
-        line.goal=inlineObject(p,l,vars,domains[s]);validateDomain(s,line.goal,vars);
+        line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
         p.expect("by");line.citation=p.take("proof");
         if(!line.citation)p.take("rule");
         line.reason=p.name();
@@ -217,7 +217,7 @@ void proofDef(Parser& p){
                 size_t index=0;
                 line.actual=p.list([&]{
                     require(index<src.params.args.size(),"proof arity");
-                    return inlineObject(p,l,vars,src.params.args[index++].args[0].tag);
+                    return inlineObject(p,l,vars,src.params.args[index++].args[0].tag,s);
                 });
             }
             if(explicitArgs||!src.premises)
@@ -227,7 +227,7 @@ void proofDef(Parser& p){
                     line.refs.push_back(premiseRef(p,script,written,vars));
                 }while(p.take(","));
                 require(line.refs.size()==src.premises,"wrong schema premise count");
-                if(!explicitArgs)lineBindings(p,line,src.params,l,vars);
+                if(!explicitArgs)lineBindings(p,line,src.params,l,vars,s);
             }
         }else{
             auto& r=ruleOf(s,line.reason).args;
@@ -235,7 +235,7 @@ void proofDef(Parser& p){
                 line.refs.push_back(premiseRef(p,script,written,vars));
             }while(p.take(","));
             require(line.refs.size()==r[2].args.size(),"wrong premise count");
-            lineBindings(p,line,r[1],l,vars);
+            lineBindings(p,line,r[1],l,vars,s);
         }
         p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
     }

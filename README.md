@@ -1,10 +1,10 @@
-# Delta 0.24.0
+# Delta 0.25.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 **[读教程 PDF](textbook/Delta.pdf)** · [十七个独立示例](textbook/lessons) · [DML 使用手册](DML.md) · [研究纲领](PHILOSOPHY.md) · [架构](ARCHITECTURE.md) · [路线图](ROADMAP.md)
 
-现在可以在目标证明中直接写源式。例如 `Ap(Compile($f),V(2))` 先把 λ 项翻译成 SKI 项，再写出它对 V(2) 的应用。见[第十七课](textbook/lessons/17.delta)和[四个实验](theories/samples/README.md)。
+现在可以在目标证明中直接写源式。例如 `Ap(Lambda[[$f]],V(2))` 先把 λ 项翻译成 SKI 项，再写出它对 V(2) 的应用。见[第十七课](textbook/lessons/17.delta)和[四个实验](theories/samples/README.md)。
 
 ## 从哪里开始
 

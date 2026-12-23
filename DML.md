@@ -1,4 +1,4 @@
-# DML 0.24.0 使用手册
+# DML 0.25.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons) · [0.5 语法对照](docs/history/DML-0.5.md)
 
@@ -206,13 +206,15 @@ proof Increment in Hoare : Triple(S(x) = S(Zero),x ← S(x),x = S(Zero)) {
 
 ```delta
 expr $lit : Color = Signal.color(On);
-proof Check in Lamp : Shows(Signal(On)) {
+proof Check in Lamp : Shows(Panel[[On]]) {
     1. Shows(Green) by Ready;
 }
 ```
 
+- `Panel[[On]]` 中的 Panel 是源系统名。双括号里写一个源表达式。在 `proof ... in Lamp` 中只查从 Panel 到 Lamp 的已声明翻译。即使另一系统也使用 Lights，也不会借用到它的翻译。嵌套时，内层的目标是紧邻的外层源系统。
+- 独立 expr 只给出了目标语言和类别。若筛选后仍有多个入口，请改用 `Signal.color(On)` 点名。不会自动沿多个系统搜索路径，也不会自动生成恒等翻译。
 - `Signal` 是 translation 名。显式写 `Signal.color(On)` 指定入口，也可给具名入口传多个源语言实参。省略入口名时只考虑公开的一元表达式映射。证明、程序快照和系统引用仍用原接口。
-- 括号内按源语言读，右括号后恢复外层语言。可以嵌套，例如 `Dual(Dual(P(0) ⊢ Top))`。内层结果必须属于外层所需的语言和类别。源式可以有对象变量，也能引用已保存的 expr。不能向翻译传入尚未实例化的证明形参。
+- 括号内按源语言读，右括号后恢复外层语言。可以嵌套，例如 `L[[L[[P(0) ⊢ Top]]]]`。内层结果必须属于外层所需的语言和类别。源式可以有对象变量，也能引用已保存的 expr。不能向翻译传入尚未实例化的证明形参。
 - 可用于 expr 右侧、证明目标、证明行、模板前提和证明实参。选择时考虑输入类别、类别包含关系以及外层构造、声明、形参或 derive 指定的结果类别。没有限制的结论位置可能需要手写入口名。原始规则和 abbr 定义里不可调用翻译。
 - `ambiguous inline translation` 会列出冲突入口，请指定其中一个。若翻译名与构造子重名也可写限定入口。出现 `no matching inline` 时核对输入和结果类别。选定后求值失败不会改试别的入口。超出预算报告 Incomplete。
 - 展开只生成目标对象。上例仍须用 Ready 证明目标。多次使用相同译文时可先用 expr 保存，避免重复求值。原有 translate 块仍可用于查看对照、保存输出与转换证明。

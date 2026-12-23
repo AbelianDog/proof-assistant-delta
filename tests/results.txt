@@ -638,6 +638,7 @@ ok lattice duality round trip
 ok reversing cut requires swapping premises
 ok preserving entailment direction is wrong
 ok dual requires swapping top and bottom
+ok source system brackets in proof
 ok inline lesson with a hand-written target
 ok inline translation supplies no theorem
 ok wrong inline output category
@@ -657,4 +658,15 @@ ok nested inline operator scopes restore associativity
 ok wrong intermediate language
 ok inner call fails without a fallback
 ok shared spelling in two source languages
-659 tests passed
+ok translation name is not a source system
+ok source quote needs a closing pair
+ok source quote needs a direct translation
+ok source quote rejects a wrong target proof
+ok same language different proof target
+ok standalone target ambiguity
+ok two translations to one system
+ok name the translation to resolve a tie
+ok exact source even with shared language
+ok nested system brackets
+ok no implicit path search
+671 tests passed

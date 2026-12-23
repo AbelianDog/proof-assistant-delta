@@ -9,14 +9,14 @@
 | 消去 λ 后，应用是否实现代入？ | [输入与输出](ski/check.delta) | 对具体输入自动构造并核验 SKI 归约证明 |
 | 交换合取与析取，推导怎样变？ | [对偶翻译](duality/dual.delta) | 核验反向推导和往返实例，所有源规则都经过实际转换 |
 
-## 0.24 的写法比较
+## 0.25 的写法比较
 
 | 实验 | 之前 | 现在 | 取舍 |
 |---|---|---|---|
-| PA | 在 translate 块中保存 word 的输出 | `expr $step : Term = Length($stride);` | 后面反复用步长，保留短名 |
-| 集合 | `Intersection($closed)` | `Intersection(Closure($stride))` | Intersection 要求 Family，排除了返回 Nat 的 number。证明中仍用 $closed |
-| SKI | 先保存两个编译结果 | `Ap(Compile($f),V(2))` | 直接看出编译了谁。重复调用会重新求值 |
-| 对偶 | 手写翻译后的目标 | `Dual.order(...)` 和 `Dual(Dual(...))` | 标题写变换，末行保留手写结果作独立对照 |
+| PA | 在 translate 块中保存 word 的输出 | `expr $step : Term = E[[$stride]];` | 后面反复用步长，保留短名 |
+| 集合 | `Intersection($closed)` | `Intersection(E[[$stride]])` | Intersection 要求 Family，排除了返回 Nat 的 number。证明中仍用 $closed |
+| SKI | 先保存两个编译结果 | `Ap(Lambda[[$f]],V(2))` | 直接看出编译了谁。重复调用会重新求值 |
+| 对偶 | 手写翻译后的目标 | `Dual.order(...)` 和 `L[[L[[...]]]]` | 标题写变换，末行保留手写结果作独立对照 |
 
 两份 E 实验仍用 Inspect 读取系统引用。SKI 和对偶仍用 proofmap 转换推导。行内调用只负责表达式。
 

@@ -1333,7 +1333,9 @@ study_run('preserving entailment direction is wrong',duality.replace('=> $b ⊢ 
 study_run('dual requires swapping top and bottom',duality.replace('Top => Bot','Top => Top'),
           'translated conclusion mismatch',True)
 
-lesson17=source('textbook/lessons/17.delta')
+quoted=source('textbook/lessons/17.delta')
+run('source system brackets in proof',quoted,0,'PASS Lamp.Check')
+lesson17=quoted.replace('Panel[[On]]','Signal(On)')
 run('inline lesson with a hand-written target',lesson17,0,'PASS Lamp.Check')
 run('inline translation supplies no theorem',lesson17.replace('Signal(On)','Signal(Off)'),1,'final goal mismatch')
 run('wrong inline output category',lesson17.replace('$lit : Color','$lit : Claim'),1,'no matching inline')
@@ -1389,5 +1391,25 @@ translation AC: One -> Three { map read($x:A.F)->C.F { C.X } }
 expr $both : C.F = AC(X) + BC(X + X + X);
 print $both;
 ''',0,'C.Pair(C.X, C.X)')
+run('translation name is not a source system',quoted.replace('Panel[[','Signal[['),1,'unknown source system')
+run('source quote needs a closing pair',quoted.replace('On]]','On]'),1,'expected ]')
+run('source quote needs a direct translation',quoted.split('translation Signal')[0]+
+    'expr $x : Color = Panel[[On]];',1,'no matching translation from Panel')
+run('source quote rejects a wrong target proof',quoted.replace('Panel[[On]]','Panel[[Off]]'),1,'final goal mismatch')
+other='''
+system Spare using Lights {}
+translation Backup: Panel -> Spare { map color($s:State)->Color { Red } }
+'''
+both=quoted.replace('proof Check',other+'proof Check')
+run('same language different proof target',both,0,'PASS Lamp.Check')
+run('standalone target ambiguity',both+'expr $x : Color = Panel[[On]];',1,'Backup.color or Signal.color')
+run('two translations to one system',both.replace('Panel -> Spare','Panel -> Lamp'),1,'Backup.color or Signal.color')
+run('name the translation to resolve a tie',both.replace('Panel -> Spare','Panel -> Lamp')
+    .replace('Panel[[On]]','Signal.color(On)'),0,'PASS Lamp.Check')
+run('exact source even with shared language',quoted.replace('proof Check','system Clone using Switch {} proof Check')
+    .replace('Panel[[On]]','Clone[[On]]'),1,'no matching translation from Clone')
+run('nested system brackets',scopes.replace('BC(AB(X + X + X) + X + X)','Two[[One[[X + X + X]] + X + X]]'),
+    0,'C.Pair(C.Pair(C.X, C.X), C.X)')
+run('no implicit path search',scopes+'expr $y : C.F = One[[X]];',1,'no matching translation from One')
 mode=[]
 print(count,'tests passed')

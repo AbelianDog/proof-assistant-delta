@@ -19,23 +19,30 @@ const Reading* selectReading(const Readings& xs,const string& wanted,string& amb
 string inlineGroup(const string& name)const{
     return endpoints.count(name)?name:name.substr(0,name.rfind('.'));
 }
-Readings readings(const Tree& t,const string& lang,const Types& vars,bool input=false){
+Readings readings(const Tree& t,const string& lang,const Types& vars,const string& target,bool input=false){
     Frame frame(depth);tick();
-    bool call=t.tag.compare(0,8,"#inline:")==0;
+    bool quote=t.tag.compare(0,8,"#source:")==0;
+    bool call=quote||t.tag.compare(0,8,"#inline:")==0;
     if(!call&&t.args.empty()){
         require(!input||!vars.count(t.tag),"inline translation needs concrete input "+t.tag);
         return {{sortOf(syntax(t,lang,vars),vars,lang,lang),t,{}}};
     }
     string name=call?t.tag.substr(8):t.tag,group=inlineGroup(name),src=lang;
     string ctor=localOps.count(lang)&&name.find('.')==string::npos?lang+"."+name:name;
-    if(call){
+    string innerTarget=target;
+    if(quote){
+        // A proof fixes the target system. A standalone expr only fixes its language.
+        innerTarget=name;
+        src=langOf(name);
+    }else if(call){
         require(!signature.count(ctor)&&!macros.count(name),"ambiguous translation and constructor "+name);
         auto& ends=endpoints.at(group).args;
         require(langOf(ends[1].tag)==lang,"translation target language mismatch "+group);
-        src=langOf(ends[0].tag);
+        innerTarget=ends[0].tag;
+        src=langOf(innerTarget);
     }
     vector<Readings> children;
-    for(auto& a:t.args)children.push_back(readings(a,src,vars,input||call));
+    for(auto& a:t.args)children.push_back(readings(a,src,vars,innerTarget,input||call));
     Readings out;
     auto candidate=[&](string head,string result,const vector<string>& params){
         if(params.size()!=children.size())return;
@@ -52,8 +59,8 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,bool input=
         for(auto& p:params.args)ts.push_back(p.args[0].tag);
         return ts;
     };
-    if(call){
-        bool automatic=name==group;
+    auto addMaps=[&](const string& group){
+        bool automatic=quote||name==group;
         string prefix=group+".";
         for(auto it=functions.lower_bound(prefix);it!=functions.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
             tick();
@@ -64,6 +71,18 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,bool input=
             if(all_of(ts.begin(),ts.end(),[&](auto& ty){return inLanguage(ty,src);}))
                 candidate("#inline:"+it->first,f[2].tag,ts);
         }
+    };
+    if(quote){
+        for(auto& entry:endpoints){
+            tick();
+            auto& ends=entry.second.args;
+            if(ends[0].tag!=name)continue;
+            if(target.empty()?langOf(ends[1].tag)!=lang:ends[1].tag!=target)continue;
+            addMaps(entry.first);
+        }
+        require(!out.empty(),"no matching translation from "+name+" to "+(target.empty()?lang:target));
+    }else if(call){
+        addMaps(group);
     }else if(macros.count(name)){
         auto& m=macros.at(name);
         candidate(name,m.result,types(m.params));
@@ -92,14 +111,17 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     require(accepts(sortOf(result,{},lang,lang),def[2].tag),"inline result mismatch");
     return result;
 }
-Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted=""){
-    if(!sigils||endpoints.empty())return object(p,lang,vars);
+Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="",string target=""){
+    if(!sigils)return object(p,lang,vars);
     bool used=false;
-    p.sourceOps=[&](const string& name)->const map<string,Parser::Op>*{
+    p.sourceOps=[&](const string& name,bool quote)->const map<string,Parser::Op>*{
         auto group=inlineGroup(name);
-        if(!endpoints.count(group))return nullptr;
-        auto& system=endpoints.at(group).args[0].tag;
-        if(!systems.count(system))return nullptr;
+        if(!quote&&!endpoints.count(group))return nullptr;
+        auto& system=quote?name:endpoints.at(group).args[0].tag;
+        if(!systems.count(system)){
+            require(!quote,"unknown source system "+name);
+            return nullptr;
+        }
         used=true;
         auto src=langOf(system);
         return localOps.count(src)?&localOps.at(src):&ops;
@@ -107,7 +129,7 @@ Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="
     auto t=p.expr();
     p.sourceOps={};
     if(used){
-        auto xs=readings(t,lang,vars);
+        auto xs=readings(t,lang,vars,target);
         string ambiguity;
         auto chosen=selectReading(xs,wanted,ambiguity);
         require(chosen,"no matching inline translation for "+wanted);

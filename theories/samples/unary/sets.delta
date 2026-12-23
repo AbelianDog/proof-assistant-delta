@@ -45,9 +45,9 @@ translation Closure: E -> Sets {
         Both(Contains(O),Stable(Closure.number($d)))
     }
 }
-expr $closed : Family = Closure($stride);
+expr $closed : Family = E[[$stride]];
 expr $evens : Set = Multiples(Succ(Succ(O)));
-expr $least : Set = Intersection(Closure($stride));
+expr $least : Set = Intersection(E[[$stride]]);
 
 proof Sound in Sets : Subset($least,$evens) {
     1. Member($evens,Contains(O)) by Zero;
