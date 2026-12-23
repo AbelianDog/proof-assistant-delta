@@ -1,0 +1,4 @@
+import "../ipc.delta";
+import "lemmas.delta";
+import "example.delta";
+import "automatic.delta";

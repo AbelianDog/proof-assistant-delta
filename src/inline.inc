@@ -97,6 +97,7 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
     if(quote){
         for(auto& entry:endpoints){
             tick();
+            if(!visible(entry.first))continue;
             auto& ends=entry.second.args;
             if(ends[0].tag!=name)continue;
             if(target.empty()?langOf(ends[1].tag)!=lang:ends[1].tag!=target)continue;

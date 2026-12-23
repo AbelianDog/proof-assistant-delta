@@ -126,16 +126,16 @@ struct Runtime {
     map<string,Family> families;
     #include "imports.inc"
     void language(Parser&p){
-        string l=p.name();require(!systems.count(l)&&!langs.count(l),"duplicate language");
+        string l=p.declaration();require(!systems.count(l)&&!langs.count(l),"duplicate language");
         bool extending=p.take("extends");
-        bool scoped=extending||p.take("scoped");
+        bool scoped=extending||p.take("scoped")||!p.module.empty();
         if(extending){
-            auto base=p.name();
+            auto base=p.reference();
             require(grammar.count(base),"expected scoped base language "+base);
             languageParent[l]=base;
         }
         if(scoped){
-            require(isupper((unsigned char)l[0])&&l.find('.')==string::npos,"invalid scoped language "+l);
+            require(isupper((unsigned char)l[0]),"invalid scoped language "+l);
             p.ops.clear();
         }
         auto qualify=[&](string n){
@@ -295,7 +295,7 @@ struct Runtime {
     void symbolDef(Parser& p){
         vector<string> ids;
         do{ids.push_back(p.name());}while(p.take(","));
-        p.expect(":");auto kind=p.name();
+        p.expect(":");auto kind=p.reference();
         bool variable=openNames.count(kind);
         require(variable||families.count(kind),"unknown or closed symbol class "+kind);
         auto family=variable?Family{"",kind}:families.at(kind);
@@ -343,14 +343,14 @@ struct Runtime {
     map<string,string> sorts;
     #include "proofs.inc"
     void systemDef(Parser&p){
-        string s=p.name(),base,l;
+        string s=p.declaration(),base,l;
         require(s!="Delta.Syntax","reserved syntax endpoint");
         if(p.take("extends")){
-            base=p.name();
+            base=p.reference();
             require(systems.count(base),"unknown base "+base);
             l=systems.at(base).args[1].args[0].tag;
         }else{
-            p.expect("using");l=p.name();
+            p.expect("using");l=p.reference();
         }
         require(langs.count(l)&&!systems.count(s)&&!langs.count(s),"invalid system "+s);
         if(localOps.count(l))p.ops=localOps.at(l);
@@ -369,7 +369,7 @@ struct Runtime {
         }
         if(p.take("derive")){
             require(base.empty(),"cannot change inherited derive");
-            auto ty=p.name();p.expect(";");
+            auto ty=p.reference();p.expect(";");
             require(inLanguage(ty,l),"unknown derive sort "+ty);
             domains[s]=ty;
             def.args.push_back(Tree("Derive",{Tree(ty)}));
@@ -508,7 +508,7 @@ struct Runtime {
                     name!="infer"&&category(name).empty()&&
                     links.emplace(name,id).second,"invalid or duplicate private map helper "+name);
             auto pars=p.params();
-            p.expect("->");auto type=p.name();
+            p.expect("->");auto type=p.reference();
             auto valid=[&](const string& ty){return ty=="Bool"||ty=="nat"||ty=="Ast"||sorts.count(ty);};
             require(valid(type),"invalid map helper result");
             for(auto& v:pars.args)require(valid(v.args[0].tag),"invalid map helper parameter");
@@ -537,7 +537,7 @@ struct Runtime {
         require(!macros.count(n)&&!functions.count(n)&&n!="infer"&&n!="eq"&&n!="split"&&n!="reify"&&n!="system_code"&&n!="endpoints","duplicate function "+n);
         auto pars=p.params();
         require(!pars.args.empty()||category(n).empty(),"ambiguous nullary function "+n);
-        p.expect("->");string ty=p.name();p.expect("{");
+        p.expect("->");string ty=p.reference();p.expect("{");
         Tree def("Function",{Tree(n),pars,Tree(ty)});
         mapBody(p,def);
         functions[n]=def;
@@ -637,9 +637,18 @@ struct Runtime {
         require(isupper((unsigned char)h[0])||h=="true"||h=="false","unknown function or variable "+h);
         return {h,move(a)};
     }
+    #include "modules.inc"
     void load(Parser&p){
         p.ops=ops;
         while(p.peek()!="<end>"){
+            require(p.peek()!="module"&&p.peek()!="import","module and imports must precede declarations");
+            p.restricted=p.take("private");
+            if(p.restricted){
+                require(!p.module.empty(),"private declaration requires module");
+                auto kind=p.peek();
+                require(kind=="language"||kind=="system"||kind=="proof"||kind=="translation"||
+                        kind=="abbr"||kind=="representation","invalid private declaration "+kind);
+            }
             if(p.take("language"))language(p);
             else if(p.take("representation"))representationDef(p);
             else if(p.peek()=="internalize"||p.peek()=="verify"){
@@ -652,10 +661,10 @@ struct Runtime {
             else if(p.take("system"))systemDef(p);
             else if(p.take("expr"))expressionDef(p);
             else if(p.take("proof"))proofDef(p);
-            else if(p.take("implement"))implement(p,p.name());
+            else if(p.take("implement"))implement(p,p.reference());
             else if(p.take("translate"))translateBlock(p);
             else if(p.take("translation")){
-                string n=p.name();p.expect(":");string s=p.name();p.expect("->");string d=p.name();
+                string n=p.declaration();p.expect(":");string s=p.reference();p.expect("->");string d=p.reference();
                 require((systems.count(s)||s=="Delta.Syntax")&&systems.count(d),"unknown endpoint");
                 require(!endpoints.count(n),"duplicate translation");
                 endpoints[n]=Tree("Endpoints",{Tree(s),Tree(d)});
@@ -682,15 +691,16 @@ int main(int argc,char**argv){
     Runtime r;
     r.sorts.emplace("nat","");
     if(argc<2){cerr<<"delta [--brief] [--fuel=N] file.delta ...\n";return 1;}
-    for(int i=1;i<argc;i++){
-        string file=argv[i];
-        try{
+    try{
+        for(int i=1;i<argc;i++){
+            string file=argv[i];
             if(file=="--brief"){r.brief=true;continue;}
             if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}
             require(file.rfind("--",0)!=0,"unknown option "+file);
-            Parser p(file);
-            try{r.load(p);}catch(const runtime_error&e){throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());}
-        }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
-        catch(const exception&e){cerr<<"Failed: "<<e.what()<<"\n";return 1;}
-    }
+            r.discover(file);
+        }
+        require(!r.orderedFiles.empty(),"expected an input file");
+        r.loadModules();
+    }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
+    catch(const exception&e){cerr<<"Failed: "<<e.what()<<"\n";return 1;}
 }

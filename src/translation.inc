@@ -18,14 +18,14 @@ void route(Parser& p,const string& group,const string& s,const string& d,bool id
     Tree body("$value");
     if(identity){
         require(s==d,"identity requires the same system");
-        p.expect(":");input=output=p.name();p.expect(";");
+        p.expect(":");input=output=p.reference();p.expect(";");
         if(input=="Proof"){
             plans.emplace(key,Plan{s,d,"",{},{},{},{}});
             return;
         }
         require(inLanguage(input,langOf(s)),"foreign identity sort "+input);
     }else{
-        p.expect("=");auto first=p.name();p.expect("then");auto second=p.name();p.expect(";");
+        p.expect("=");auto first=p.reference();p.expect("then");auto second=p.reference();p.expect(";");
         auto ends=[&](const string& name)->const vector<Tree>&{
             auto dot=name.rfind('.');
             auto owner=name.substr(0,dot);
@@ -69,7 +69,7 @@ void proofMap(Parser& p,const string& group,const string& s,const string& d){
         string rule;
         if(shared)p.expect("axioms");
         else{rule=p.name();ruleOf(s,rule);}
-        p.expect("=>");auto name=p.name();
+        p.expect("=>");auto name=p.reference();
         require(scripts.count(name)&&scripts.at(name).system==d,"expected target proof "+name);
         if(!shared&&p.take("with")){
             auto& params=ruleOf(s,rule).args[1].args;
@@ -175,10 +175,10 @@ void translatedProof(Parser& p,const string& group){
     auto name=p.name();p.expect("=");auto key=group+"."+p.name();
     require(plans.count(key),"unknown proof map "+key);
     auto& plan=plans.at(key);
-    p.expect("(");auto input=p.name();p.expect(")");p.expect(";");
+    p.expect("(");auto input=p.reference();p.expect(")");p.expect(";");
     require(scripts.count(input)&&scripts.at(input).system==plan.source&&
             scripts.at(input).params.args.empty(),"expected concrete source proof "+input);
-    auto dest=plan.target+"."+name;
+    auto dest=p.proofKey(plan.target,name);
     require(name.find('.')==string::npos&&!scripts.count(dest),"duplicate or invalid proof "+dest);
     auto image=runPlan(key,scripts.at(input).record);
     Script result;
@@ -269,7 +269,7 @@ void foldMap(Parser& p,const string& group,const string& source,const string& ta
         outer=p.params();
         require(!outer.args.empty(),"empty fold parameters");
     }
-    p.expect(":");auto input=p.name();p.expect("->");auto result=p.name();
+    p.expect(":");auto input=p.reference();p.expect("->");auto result=p.reference();
     require(systems.count(source),"fold requires a source system");
     auto src=langOf(source),dst=langOf(target);
     require(sorts.count(input)&&sorts.at(input)==src&&inLanguage(result,dst),"invalid fold endpoint sort");

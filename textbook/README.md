@@ -2,11 +2,11 @@
 
 [阅读 PDF](Delta.pdf) · [Typst 源稿](main.typ) · [语言手册](../DML.md)
 
-第一次写证明先读第 2–3 页。第 4–5 页对照对象名 x 和元变量 `$x`，第 6–7 页逐步推演证明模板。第 12 页对照源式和译文。第 13 页介绍开放符号。第 14 页介绍有前提的模板。第 15 页结合 PA 演示改写。第 16 页介绍标识符类别。第 17 页用 Hoare 逻辑演示赋值。第 18 页介绍证明翻译。第 19 页介绍恒等与复合。第 20 页介绍反射。第 21 页把程序本身编成对象表达式。第 22 页读取一次执行。第 23 页在程序包里选取入口。第 24 页介绍行内翻译。第 25 页介绍带参数的翻译。三道练习的答案在第 26 页，语法和报错速查在第 27 页。
+第一次写证明先读第 2–3 页。第 4–5 页对照对象名 x 和元变量 `$x`，第 6–7 页逐步推演证明模板。第 12 页对照源式和译文。第 13 页介绍开放符号。第 14 页介绍有前提的模板。第 15 页结合 PA 演示改写。第 16 页介绍标识符类别。第 17 页用 Hoare 逻辑演示赋值。第 18 页介绍证明翻译。第 19 页介绍恒等与复合。第 20 页介绍反射。第 21 页把程序本身编成对象表达式。第 22 页读取一次执行。第 23 页在程序包里选取入口。第 24 页介绍行内翻译。第 25 页介绍带参数的翻译。第 26 页介绍文件导入和同名系统。三道练习的答案在第 27 页，语法和报错速查在第 28 页。
 
 第七课之后可以读[命题逻辑到一阶逻辑的完整案例](../theories/classical/README.md)，看怎样把译文放入证明。
 
-每一课都是完整文件。请在项目根目录单独运行，每次只传一课。Windows 用 `./delta.exe textbook/lessons/01.delta`，Linux 用 `./delta textbook/lessons/01.delta`。
+每一课都有一个入口文件。请在项目根目录单独运行，每次只传一课。Windows 用 `./delta.exe textbook/lessons/01.delta`，Linux 用 `./delta textbook/lessons/01.delta`。
 
 | 文件 | 练习 |
 |---|---|
@@ -28,12 +28,13 @@
 | [16](lessons/16.delta) | 选取程序入口，读取分支并核对编码 |
 | [17](lessons/17.delta) | 用 Panel[[On]] 指明源系统和表达式 |
 | [18](lessons/18.delta) | 给同一个命题公式传入不同赋值 |
+| [19](lessons/19.delta) | 导入 [Left](lessons/modules/left.delta) 和 [Right](lessons/modules/right.delta)，区分同名系统 |
 
 读完第三课可以试试 [IPC 理论](../theories/ipc.delta) 和 [配套证明](../examples/proofs/ipc-identity.delta)。按顺序一起加载两个文件。
 
 ## 维护
 
-正文直接读取十八个文件。改代码后核对行号和答案，重新编译 PDF，运行回归。需要 Typst、Fira Code、模板目录内的楷体和 zh-format 0.1.0。首次编译可能需获取该包。
+正文直接读取十九课的源码。第十九课还需要 lessons/modules 下的两个文件。改代码后核对行号和答案，重新编译 PDF，运行回归。需要 Typst、Fira Code、模板目录内的楷体和 zh-format 0.1.0。首次编译可能需获取该包。
 
 ```sh
 typst compile --font-path textbook/typst-template textbook/main.typ textbook/Delta.pdf

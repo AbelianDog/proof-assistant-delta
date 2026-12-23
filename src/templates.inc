@@ -21,12 +21,12 @@ void inspectTemplate(const Tree& t,set<string> bound,bool& binds){
 }
 
 void abbreviation(Parser& p){
-    auto n=p.name();
+    auto n=p.declaration(true);
     require(category(n).empty()&&isupper((unsigned char)n[0])&&!macros.count(n)&&!functions.count(n)&&
             !signature.count(n),"invalid abbreviation "+n);
     auto params=p.params();
     require(!params.args.empty(),"abbreviation needs a parameter");
-    p.expect(":");auto result=p.name();p.expect("=");
+    p.expect(":");auto result=p.reference();p.expect("=");
     require(sorts.count(result),"unknown abbreviation sort");
     string lang=sorts.at(result);
     map<string,string> vars;

@@ -1,0 +1,12 @@
+import "modules/left.delta";
+import "modules/right.delta";
+
+translation Exchange: Left.S -> Right.S {
+    fold flip: Left.L.F -> Right.L.F {
+        P => Q;
+        Q => P;
+    }
+}
+proof Check in Right.S : Left.S[[P]] {
+    1. Q by proof Right.S.Result;
+}

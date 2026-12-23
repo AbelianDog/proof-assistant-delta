@@ -1,0 +1,8 @@
+module Right;
+language L { F ::= P | Q; }
+system S using L {
+    axiom Start: Q;
+}
+proof Result in S : Q {
+    1. Q by Start;
+}

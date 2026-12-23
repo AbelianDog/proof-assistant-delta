@@ -184,7 +184,7 @@ void proofDef(Parser& p){
         script.params=p.params();
         require(!script.params.args.empty(),"empty proof schema");
     }
-    p.expect("in");auto s=p.name(),l=langOf(s),key=s+"."+name;
+    p.expect("in");auto s=p.reference(),l=langOf(s),key=p.proofKey(s,name);
     require(name.find('.')==string::npos&&!scripts.count(key),"duplicate or invalid proof "+key);
     script.system=s;
     auto vars=parameters(script.params,l);
@@ -207,7 +207,7 @@ void proofDef(Parser& p){
         line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
         p.expect("by");line.citation=p.take("proof");
         if(!line.citation)p.take("rule");
-        line.reason=p.name();
+        line.reason=line.citation?p.reference():p.name();
         if(line.citation){
             require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
             auto& src=scripts.at(line.reason);
@@ -313,7 +313,7 @@ string surface(const Tree& t,bool nested=false)const{
 }
 #include "translation.inc"
 void translateBlock(Parser& p){
-    auto group=p.name();
+    auto group=p.reference();
     require(endpoints.count(group),"unknown translation "+group);
     auto& ends=endpoints.at(group).args;
     auto lang=langOf(ends[1].tag);

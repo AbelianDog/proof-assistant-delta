@@ -9,6 +9,8 @@
 | 消去 λ 后，应用是否实现代入？ | [输入与输出](ski/check.delta) | 对具体输入自动构造并核验 SKI 归约证明 |
 | 交换合取与析取，推导怎样变？ | [对偶翻译](duality/dual.delta) | 核验反向推导和往返实例，所有源规则都经过实际转换 |
 
+SKI 可直接运行 `./delta --brief --fuel=5000000 theories/samples/ski/main.delta`，入口文件声明三个依赖。
+
 ## 0.25 的写法比较
 
 | 实验 | 之前 | 现在 | 取舍 |

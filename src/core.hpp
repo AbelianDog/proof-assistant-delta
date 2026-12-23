@@ -3,6 +3,7 @@
 #include <functional>
 #include <iostream>
 #include <fstream>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -74,6 +75,43 @@ struct Parser{
         string s=peek();require(isalpha((unsigned char)s[0])||s[0]=='_',"expected identifier");
         ++pos;return s;
     }
+    // Local labels (e.g. rule names) use name(), global references use reference().
+    string module;
+    set<string> locals,abbreviations,hidden,direct;
+    function<bool(const string&)> accessible,namespaceRoot;
+    bool restricted=false;
+    string declaration(bool abbr=false){
+        auto n=name();
+        require(n.find('.')==string::npos,"expected unqualified declaration "+n);
+        if(module.empty()){
+            require(!namespaceRoot(n),"declaration conflicts with module "+n);
+            return n;
+        }
+        require(!direct.count(n),"declaration shadows imported module "+n);
+        require(n!=module&&locals.insert(n).second,"duplicate module member "+n);
+        if(abbr)abbreviations.insert(n);
+        auto full=module+"."+n;
+        if(restricted)hidden.insert(full);
+        return full;
+    }
+    string qualify(const string& n)const{
+        return locals.count(n.substr(0,n.find('.')))?module+"."+n:n;
+    }
+    string checked(string n)const{
+        require(accessible(n),"private or unimported name "+n);
+        return n;
+    }
+    string reference(){return checked(qualify(name()));}
+    string termName(){
+        auto n=name();
+        return n.find('.')!=string::npos||abbreviations.count(n)?checked(qualify(n)):n;
+    }
+    string proofKey(const string& sys,const string& n){
+        auto key=sys+"."+n;
+        if(!module.empty()&&sys.rfind(module+".",0)!=0)key=module+"."+key;
+        if(restricted)hidden.insert(key);
+        return key;
+    }
     template<class F> auto list(F f){
         vector<decltype(f())> v;expect("(");
         if(!take(")")){
@@ -130,7 +168,7 @@ struct Parser{
             return Tree(digits);
         }
         if(take("(")){auto t=expr();expect(")");return t;}
-        if(take("@"))return Tree("@"+name());
+        if(take("@"))return Tree("@"+termName());
         if(peek()=="$"){
             auto n=metaName();
             if(sourceOps&&peek()=="("){
@@ -142,9 +180,9 @@ struct Parser{
         }
         bool quote=pos+2<tokens.size()&&tokens[pos+1].first=="["&&tokens[pos+2].first=="[";
         if(sourceOps&&(quote||(pos+1<tokens.size()&&tokens[pos+1].first=="("))){
-            if(auto table=sourceOps(peek(),quote)){
+            if(auto table=sourceOps(qualify(peek()),quote)){
                 require(quote||!ops.count(peek()),"translation conflicts with operator "+peek());
-                auto head=name();
+                auto head=reference();
                 auto outer=move(ops);
                 ops=*table;
                 vector<Tree> args;
@@ -172,7 +210,7 @@ struct Parser{
                 require(ids.size()<128,"too many binders");
                 if(peek()=="$"){ids.emplace_back(metaName());continue;}
                 bool explicitName=take("@");
-                ids.emplace_back((explicitName?"@":"")+name());
+                ids.emplace_back((explicitName?"@":"")+termName());
             }while(!take(","));
             auto body=expr();
             for(auto i=ids.rbegin();i!=ids.rend();++i){
@@ -181,8 +219,15 @@ struct Parser{
             }
             return body;
         }
-        string h=name();
-        if(peek()=="(")return {h,list([&]{return expr();})};
+        string h=termName();
+        if(peek()=="("){
+            auto args=list([&]{return expr();});
+            // These builtins take a declaration name in their first position.
+            // A bare name elsewhere may be a same-spelled object constructor.
+            if((h=="system_code"||h=="endpoints"||h=="infer")&&!args.empty()&&args[0].args.empty())
+                args[0].tag=checked(qualify(args[0].tag));
+            return {h,move(args)};
+        }
         return Tree(h);
     }
     void checkHeight(const Tree& t,int level=0)const{
@@ -211,7 +256,7 @@ struct Parser{
         set<string> seen;
         return {"Params",list([&]{
             string x=metaName();require(seen.insert(x).second,"duplicate parameter "+x);
-            expect(":");return Tree(x,{Tree(name())});
+            expect(":");return Tree(x,{Tree(reference())});
         })};
     }
 };

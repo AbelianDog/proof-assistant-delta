@@ -47,7 +47,7 @@ void expressionDef(Parser& p){
         params=p.params();
         require(!params.args.empty(),"empty template parameters");
     }
-    p.expect(":");auto ty=p.name();p.expect("=");
+    p.expect(":");auto ty=p.reference();p.expect("=");
     require(name.find('.')==string::npos&&!expressions.count(name)&&!exprTemplates.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
@@ -63,7 +63,7 @@ void expressionDef(Parser& p){
         return;
     }
     Tree t;
-    if(p.peek()=="translate"&&functions.count(p.tokens.at(p.pos+1).first)){
+    if(p.peek()=="translate"&&functions.count(p.qualify(p.tokens.at(p.pos+1).first))){
         ++p.pos;
         auto call=p.expr();
         auto group=call.tag.substr(0,call.tag.rfind('.'));
@@ -153,7 +153,7 @@ void implement(Parser& p,string name){
         auto h=p.name(),key=id+"."+h;
         require(h.find('.')==string::npos&&h!="eq"&&links.emplace(h,key).second,"duplicate private helper");
         auto pars=p.params();parameters(pars,l,true);
-        p.expect("->");auto ty=p.name();
+        p.expect("->");auto ty=p.reference();
         require(ty=="Bool"||inLanguage(ty,l),"invalid helper result");
         Tree f("Function",{Tree(key),pars,Tree(ty)});
         p.expect("{");functionBody(p,f,l);bodies.push_back(move(f));

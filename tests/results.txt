@@ -483,4 +483,37 @@ ok two ordered target arguments
 ok template ambiguity before expansion
 ok avoid binder capture in target
 ok target grammar restored before template application
-485 tests passed
+ok same names in two systems
+ok wrong module proof
+ok private proof
+ok qualified public proof
+ok qualified class with foreign object
+ok no implicit open
+ok public parent proof
+ok module cannot re-export by accident
+ok same file by two paths
+ok diamond and relative path
+ok self import
+ok mutual import
+ok missing dependency
+ok duplicate module
+ok module diagnostic location
+ok implicit translation skips private group
+ok no private translation call
+ok no private system quotation
+ok module expr stays local
+ok program retains qualified names
+ok qualified translation call
+ok cross-module rule import
+ok proof in anonymous client
+ok deferred calls cannot access a later private translation
+ok late import
+ok library-local translation remains usable
+ok named client owns its new proof
+ok namespace cannot be shadowed
+ok local reflection qualifies the system
+ok local reflection qualifies the translation
+ok private language cannot be referenced
+ok operator tables are module-local
+ok named theory imports private condition implementation
+518 tests passed

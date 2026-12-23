@@ -1,6 +1,6 @@
 # Glivenko 双重否定翻译
 
-从仓库根目录运行。Windows 下将 ./delta 换成 ./delta.exe。
+从仓库根目录运行。直接执行 `./delta --brief --fuel=30000000 theories/glivenko/main.delta` 可同时检查例子和自动翻译。以下命令只检查基础例子。Windows 下将 ./delta 换成 ./delta.exe。
 
 ```sh
 ./delta --brief theories/ipc.delta theories/glivenko/lemmas.delta theories/glivenko/example.delta

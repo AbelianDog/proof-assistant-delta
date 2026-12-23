@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.27.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.28.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -17,12 +17,12 @@
 #let output(s) = code(s,"运行结果")
 #let chapter(title) = {pagebreak(); heading(level: 1,title)}
 #center-title[用 DML 写一份证明]
-已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十七课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
+已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.27.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.28.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
-  #set text(size: 9.6pt)
-  #set par(leading: 0.45em)
+  #set text(size: 9.2pt)
+  #set par(leading: 0.34em)
   #outline(title: [目录],depth: 1)
 ]
 == 第一次运行
@@ -337,6 +337,18 @@ P 在赋值 V 下成立，写成 AtP(V)。换成 W 就写 AtP(W)。怎样只写�
 `CPL[[P → Q]]($v)` 分两段读。双括号里写 CPL 公式。外面的 `$v` 是 Study 里的赋值。sat 先把 P 和 Q 分别写成 AtP 和 AtQ，两处都填入同一个赋值，再用 If 连接。把这段写法存成 `$under` 后，填 W 就得到输出第一行。
 
 证明用的是 P → P。翻译给出目标，Refl 提供证明。练习　把 `$under(W)` 改成 `$under(V)`。第一行的两个 W 都变成 V，证明不变。
+
+#chapter[第十九课　两个系统都叫 S，怎样一起用？]
+打开 `lessons/modules/left.delta`。第一行给文件里的定义加上共同的名字 Left。
+#lesson("modules/left")
+另一个文件 `modules/right.delta` 的模块叫 Right。它也有一个系统 S，但它的 Start 给出 Q。试着运行 `./delta textbook/lessons/19.delta`。
+#lesson("19")
+#output("PASS Right.S.Check = Right.L.Q")
+这里只列最后一行。前两条 import 从第十九课所在目录找文件，先检查两份文件里的证明。同一个依赖只运行一次。
+
+在 `Right.S` 中写 `Left.S[[P]]`，Delta 找到 Exchange，把左边的 P 翻成右边的 Q。第 1 行用右边已经证明的 Result 交出证据。翻译本身只给出了目标。
+
+练习　在文件末尾追加 `print Left.S.Result;`，会看到 `Left.L.P`。再把 Result 换成 First。Left 在内部能用 First，但 private 让外面的文件不能按名引用它。
 
 #chapter[练习答案　把修改放回原文件运行]
 == 一　交换公理的使用顺序

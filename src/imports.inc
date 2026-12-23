@@ -10,7 +10,7 @@ Tree changeLanguage(Tree t,const string& from,const string& to){
 }
 
 Tree importRule(Parser& p,const string& lang,const string& scope){
-    auto source=p.name(),label=p.name();
+    auto source=p.reference(),label=p.name();
     require(systems.count(source),"unknown source system "+source);
     const auto& sys=systems.at(source);
     auto from=sys.args[1].args[0].tag;

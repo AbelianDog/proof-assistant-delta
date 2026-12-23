@@ -1084,4 +1084,6 @@ expr $x : Dst.T = A[[P + P + P]](V + V + V);
 print $x;
 ''',0,'Dst.Sum(Dst.Sum(Dst.Sum(Dst.V, Dst.Sum(Dst.V, Dst.V)), Dst.Sum(Dst.V, Dst.Sum(Dst.V, Dst.V))), Dst.Sum(Dst.V, Dst.Sum(Dst.V, Dst.V)))')
 mode=[]
+import modules
+count+=modules.suite(exe,root)
 print(count,'tests passed')

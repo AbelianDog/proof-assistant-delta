@@ -1,0 +1,11 @@
+module Left;
+language L { F ::= P | Q; }
+system S using L {
+    axiom Start: P;
+}
+private proof First in S : P {
+    1. P by Start;
+}
+proof Result in S : P {
+    1. P by proof S.First;
+}

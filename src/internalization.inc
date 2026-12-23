@@ -275,7 +275,7 @@ void structuralPatterns(Parser& p,Representation& r,const string& lang){
         string label=p.peek().substr(1,p.peek().size()-2);++p.pos;
         bool list=p.take("(");
         if(list){p.expect("*");p.expect(")");}
-        p.expect("=");auto ctor=p.name();p.expect(";");
+        p.expect("=");auto ctor=p.reference();p.expect(";");
         if(localOps.count(lang)&&ctor.find('.')==string::npos)ctor=lang+"."+ctor;
         require(signature.count(ctor)&&owner.at(ctor)==lang&&!binders.count(ctor),
                 "expected local nonbinding constructor "+ctor);
@@ -294,7 +294,7 @@ void structuralPatterns(Parser& p,Representation& r,const string& lang){
 
 set<string> syntaxEncodings;
 void representationDef(Parser& p,string group="",string target=""){
-    auto name=p.name();
+    auto name=group.empty()?p.declaration():p.name();
     if(!group.empty()){
         require(name.find('.')==string::npos,"expected local encoding name");
         name=group+"."+name;
@@ -304,10 +304,10 @@ void representationDef(Parser& p,string group="",string target=""){
     }
     require(!representations.count(name),"duplicate representation "+name);
     Representation r;
-    if(group.empty()){p.expect("in");r.system=p.name();}
+    if(group.empty()){p.expect("in");r.system=p.reference();}
     else r.system=target;
     auto lang=langOf(r.system);
-    p.expect(":");r.type=p.name();
+    p.expect(":");r.type=p.reference();
     require(sorts.count(r.type)&&sorts.at(r.type)==lang,"foreign representation sort");
     p.expect("{");
     if(localOps.count(lang))p.ops=localOps.at(lang);
@@ -520,10 +520,10 @@ Tree encodeChecked(const Representation& r,const Tree& code){
     return move(packed.term);
 }
 void internalize(Parser& p,const string& name,bool verify){
-    auto format=p.name();
+    auto format=p.reference();
     require(representations.count(format),"unknown representation "+format);
     const auto& r=representations.at(format);
-    p.expect("(");auto entry=p.name();
+    p.expect("(");auto entry=p.reference();
     bool run=p.peek()=="(";
     Tree query(entry);
     if(run)query.args=p.list([&]{return p.expr();});
