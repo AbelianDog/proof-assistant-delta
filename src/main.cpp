@@ -43,7 +43,7 @@ struct Runtime {
         }
         require(!functions.count(t.tag),"program or splice in abbreviation");
         if(t.args.empty()&&!vars.count(t.tag)&&!category(t.tag).empty())t.tag="@"+t.tag;
-        for(auto& a:t.args)a=resolveAbbreviation(move(a),vars);
+        for(auto& a:t.args.edit())a=resolveAbbreviation(move(a),vars);
         if(!t.args.empty()&&macros.count(t.tag))return expand(t.tag,t.args,vars,true);
         return t;
     }
@@ -364,7 +364,7 @@ struct Runtime {
     void refreshLanguage(const string& lang){
         // Later quotations include the same signature that checks later proofs.
         for(auto& sys:systems)if(sys.second.args[1].args[0].tag==lang)
-            sys.second.args[1]=langs.at(lang);
+            sys.second.args.edit()[1]=langs.at(lang);
     }
     map<string,string> sorts;
     #include "proofs.inc"
@@ -383,7 +383,7 @@ struct Runtime {
         Tree def("System",{Tree(s),langs.at(l)});set<string> rules;
         if(!base.empty()){
             def=systems.at(base);
-            def.args[0]=Tree(s);
+            def.args.edit()[0]=Tree(s);
             for(auto& item:def.args){
                 if(item.tag=="Rule"&&!item.args.empty())rules.insert(item.args[0].tag);
             }
@@ -431,7 +431,7 @@ struct Runtime {
             def.args.emplace_back("Rule",vector<Tree>{Tree(h),pars,pre,cond,end});
         }
         p.ops=ops;
-        def.args[1]=langs.at(l);
+        def.args.edit()[1]=langs.at(l);
         systems[s]=def;
     }
     Tree check(const string& s,const Tree&t){
@@ -481,8 +481,8 @@ struct Runtime {
     }
     // Called only on an already checked derivation.
     void retag(Tree& proof,const Tree& dest){
-        proof.args[0]=dest;
-        for(auto& premise:proof.args[3].args)retag(premise,dest);
+        proof.args.edit()[0]=dest;
+        for(auto& premise:proof.args.edit()[3].args.edit())retag(premise,dest);
     }
     #include "internalization.inc"
     Tree inspectSystem(const string& op,const vector<Tree>& a){
@@ -514,7 +514,7 @@ struct Runtime {
     void linkMapExpr(Tree& t,const Types& links){
         Frame guard(depth);
         if(links.count(t.tag)&&(!t.args.empty()||category(t.tag).empty()))t.tag=links.at(t.tag);
-        for(auto& child:t.args)linkMapExpr(child,links);
+        for(auto& child:t.args.edit())linkMapExpr(child,links);
     }
     void mapBody(Parser& p,Tree& def){
         Types links{{"lastDigit","#lastDigit"},{"dropDigit","#dropDigit"},
@@ -545,8 +545,8 @@ struct Runtime {
         functionBody(p,def);
         // Link calls in executable positions only. Patterns are object syntax.
         auto link=[&](Tree& f){
-            linkMapExpr(f.args[3],links);
-            for(size_t i=4;i<f.args.size();++i)linkMapExpr(f.args[i].args[1],links);
+            linkMapExpr(f.args.edit()[3],links);
+            for(size_t i=4;i<f.args.size();++i)linkMapExpr(f.args.edit()[i].args.edit()[1],links);
         };
         link(def);
         for(auto& f:helpers){
@@ -576,7 +576,7 @@ struct Runtime {
         if(localOps.count(lang)&&t.tag.find('.')==string::npos)t.tag=lang+"."+t.tag;
         if(t.args.empty()&&!category(t.tag).empty())t.tag="@"+t.tag;
         else require(!islower((unsigned char)t.tag[0]),"unknown object in pattern; use $ for variables: "+t.tag);
-        for(auto& a:t.args)patternNames(a,lang);
+        for(auto& a:t.args.edit())patternNames(a,lang);
     }
     void functionBody(Parser&p,Tree& def,string lang=""){
         if(p.take("match")){

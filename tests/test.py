@@ -1146,4 +1146,21 @@ import automation
 count+=automation.suite(exe,root)
 import modules
 count+=modules.suite(exe,root)
+mode=['--brief']
+def godel(entry):
+    parts=[]
+    for line in source('theories/godel/'+entry+'.delta').splitlines():
+        if line.startswith('import '):
+            path=line.split('"')[1]
+            parts.append(godel('logic') if path=='logic.delta' else source('theories/godel/'+path))
+        else:
+            parts.append(line)
+    return '\n'.join(parts)
+q=godel('q')
+run('Q without induction',q,0,'PASS Q.HasPredecessor',5000000)
+run('Q cannot invoke PA induction',q.replace('by Predecessor;', 'by Induction;'),1,'Induction',5000000)
+diagonal=godel('diagonal')
+run('ZFC diagonal argument',diagonal,0,'PASS ZFC.Diagonal\n',500000000,240)
+run('separation needs the domain restriction',
+    diagonal.replace('j ∈ o ∧ Edge(n,j,j)','Edge(n,j,j)'),1,'Separation',5000000,30)
 print(count,'tests passed')

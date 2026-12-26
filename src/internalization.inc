@@ -227,7 +227,7 @@ Tree targetPattern(Parser& p,const Representation& r,const string& label,size_t 
         if(localOps.count(lang)&&t.tag.find('.')==string::npos&&!numeral(t))t.tag=lang+"."+t.tag;
         require(numeral(t)||(signature.count(t.tag)&&!binders.count(t.tag)),
                 "expected binder-free constructor in representation "+label);
-        for(auto& child:t.args)pending.push_back(&child);
+        for(auto& child:t.args.edit())pending.push_back(&child);
     }
     require(accepts(sortOf(body,types,lang,lang),r.type),"wrong representation sort "+label);
     pending.push_back(&body);
@@ -237,7 +237,7 @@ Tree targetPattern(Parser& p,const Representation& r,const string& label,size_t 
             require(holes.count(t.tag),"repeated representation parameter "+t.tag);
             auto name=t.tag;t.tag=holes.at(name);holes.erase(name);
         }
-        for(auto& child:t.args)pending.push_back(&child);
+        for(auto& child:t.args.edit())pending.push_back(&child);
     }
     require(holes.empty(),"unused representation parameter in "+label);
     return body;
@@ -504,7 +504,7 @@ Tree execution(const Tree& call){
     Tree trace;
     observe(call,nullptr,&trace);
     require(trace.args.size()==1,"expected one root call");
-    result.args.push_back(move(trace.args.front()));
+    result.args.push_back(trace.args.front());
     return result;
 }
 Tree encodeChecked(const Representation& r,const Tree& code){

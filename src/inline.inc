@@ -143,11 +143,11 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     auto src=langOf(endpoints.at(inlineGroup(call.tag)).args[0].tag);
     if(templateFolds.count(call.tag)){
         auto& form=templateFolds.at(call.tag);
-        auto source=syntax(move(t.args[0]),src,vars);
+        auto source=syntax(t.args[0],src,vars);
         require(sortOf(source,{},src,src)==form.input,"template source mismatch");
         vector<Tree> actual;
         for(size_t i=1;i<t.args.size();++i){
-            auto arg=syntax(move(t.args[i]),lang,vars);
+            auto arg=syntax(t.args[i],lang,vars);
             require(accepts(sortOf(arg,vars,lang,lang),form.params.args[i-1].args[0].tag),"template argument mismatch");
             actual.push_back(move(arg));
         }
@@ -158,7 +158,7 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     auto& def=functions.at(call.tag).args;
     Env env;
     for(size_t i=0;i<t.args.size();++i){
-        auto arg=syntax(move(t.args[i]),src,vars);
+        auto arg=syntax(t.args[i],src,vars);
         auto actual=sortOf(arg,{},src,src);
         require(accepts(actual,def[1].args[i].args[0].tag),"inline argument mismatch");
         auto key="#arg"+to_string(i);

@@ -686,4 +686,8 @@ ok local reflection qualifies the translation
 ok private language cannot be referenced
 ok operator tables are module-local
 ok named theory imports private condition implementation
-688 tests passed
+ok Q without induction
+ok Q cannot invoke PA induction
+ok ZFC diagonal argument
+ok separation needs the domain restriction
+692 tests passed

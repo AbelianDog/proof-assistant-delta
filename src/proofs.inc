@@ -19,7 +19,7 @@ Tree syntax(Tree t,const string& l,const Types& vars){
     }
     if(exprTemplates.count(t.tag)){
         require(!vars.count(t.tag),"shadowed template "+t.tag);
-        for(auto& arg:t.args)arg=syntax(move(arg),l,vars);
+        for(auto& arg:t.args.edit())arg=syntax(move(arg),l,vars);
         return fillTemplate(exprTemplates.at(t.tag),t.tag,t.args,vars,false);
     }
     if(t.tag[0]=='$')throw runtime_error("unknown metavariable "+t.tag);
@@ -27,7 +27,7 @@ Tree syntax(Tree t,const string& l,const Types& vars){
         auto name=localOps.count(l)&&t.tag.find('.')==string::npos?l+"."+t.tag:t.tag;
         if(!category(name).empty()||implicitName(l,t.tag))return Tree("@"+name);
     }
-    for(auto& a:t.args)a=syntax(move(a),l,vars);
+    for(auto& a:t.args.edit())a=syntax(move(a),l,vars);
     if(macros.count(t.tag))return expand(t.tag,t.args,vars,false);
     if(localOps.count(l)&&t.tag.find('.')==string::npos)t.tag=l+"."+t.tag;
     require(signature.count(t.tag),"unknown object or metavariable "+t.tag);
@@ -138,7 +138,7 @@ void linkBody(Tree& t,const Types& links,const Types& vars,const string& l){
         sortOf(t,{},l,l);
     }else require(t.tag=="eq"||t.tag=="true"||t.tag=="false"||
         (owner.count(t.tag)&&owner.at(t.tag)==l),"invalid condition expression "+t.tag);
-    for(auto& child:t.args)linkBody(child,links,vars,l);
+    for(auto& child:t.args.edit())linkBody(child,links,vars,l);
 }
 void implement(Parser& p,string name){
     auto id="#"+name;
@@ -161,7 +161,7 @@ void implement(Parser& p,string name){
     bodies.push_back(declarations.at(id));
     functionBody(p,bodies.back(),l);
     for(auto& f:bodies){
-        auto& a=f.args;auto vars=parameters(a[1],l,true);
+        auto& a=f.args.edit();auto vars=parameters(a[1],l,true);
         if(a[3].tag!="Unit"||!a[3].args.empty())linkBody(a[3],links,vars,l);
         for(size_t i=4;i<a.size();++i){
             Types local=vars;
@@ -171,7 +171,7 @@ void implement(Parser& p,string name){
                 if(pat.args.empty()&&pat.tag[0]=='$')local[pat.tag]="Ast";
                 for(auto& child:pat.args)todo.push_back(&child);
             }
-            linkBody(a[i].args[1],links,local,l);
+            linkBody(a[i].args.edit()[1],links,local,l);
         }
         auto key=a[0].tag;functions[key]=move(f);
     }

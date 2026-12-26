@@ -1,0 +1,24 @@
+import "../classical/pa/logic.delta";
+import "../classical/pa/substitution.delta";
+
+symbol x, y : Var;
+system Q extends FOL {
+    axiom Nonzero($a:Term): Not(S($a) = Zero);
+    axiom Injective($a:Term,$b:Term): S($a) = S($b) ⇒ $a = $b;
+    axiom Predecessor: ∀x, Not(x = Zero) ⇒ Not(∀y, Not(x = S(y)));
+    axiom AddZero($a:Term): $a + Zero = $a;
+    axiom AddSucc($a:Term,$b:Term): $a + S($b) = S($a + $b);
+    axiom MulZero($a:Term): $a × Zero = Zero;
+    axiom MulSucc($a:Term,$b:Term): $a × S($b) = ($a × $b) + $a;
+}
+
+expr $two : Term = S(S(Zero));
+proof TwoSquared in Q : $two × $two = S(S($two)) :=
+    simp via proof FOL.Backward using (MulSucc, MulZero, AddSucc, AddZero) close Refl;
+
+proof HasPredecessor in Q : Not(∀y, Not($two = S(y))) {
+    1. ∀x, Not(x = Zero) ⇒ Not(∀y, Not(x = S(y))) by Predecessor;
+    2. (∀x, Not(x = Zero) ⇒ Not(∀y, Not(x = S(y)))) ⇒
+       (Not($two = Zero) ⇒ Not(∀y, Not($two = S(y)))) by Universal with $t := $two;
+    3. Not(∀y, Not($two = S(y))) by (MP (MP 2 1) Nonzero);
+}

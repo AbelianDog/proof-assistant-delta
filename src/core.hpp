@@ -1,5 +1,5 @@
 #pragma once
-#include <sstream>
+#include <memory>
 #include <cstdio>
 #include <algorithm>
 #include <functional>
@@ -15,12 +15,55 @@
 #include <cctype>
 using namespace std;
 
+// Tree copies share their children. Reading always yields const references.
+struct Tree;
+class Children {
+    using List=vector<Tree>;
+    shared_ptr<List> data;
+    const List& read()const;
+public:
+    Children()=default;
+    Children(List items);
+    operator const List&()const{return read();}
+    size_t size()const{return read().size();}
+    bool empty()const{return !data||read().empty();}
+    auto begin()const{return read().begin();}
+    auto end()const{return read().end();}
+    auto rbegin()const{return read().rbegin();}
+    auto rend()const{return read().rend();}
+    const Tree& front()const{return read().front();}
+    const Tree& back()const{return read().back();}
+    const Tree& operator[](size_t i)const{return read()[i];}
+    const Tree& at(size_t i)const{return read().at(i);}
+    bool operator==(const Children& other)const;
+    List& edit();
+    void push_back(Tree item);
+    template<class... Args> void emplace_back(Args&&... args){
+        edit().emplace_back(std::forward<Args>(args)...);
+    }
+};
 struct Tree {
     string tag;
-    vector<Tree> args;
+    Children args;
     Tree(string n="",vector<Tree> a={}):tag(move(n)),args(move(a)){}
     bool operator==(const Tree& b) const {return tag==b.tag && args==b.args;}
 };
+inline Children::Children(List items){
+    if(!items.empty())data=make_shared<List>(move(items));
+}
+inline const vector<Tree>& Children::read()const{
+    static const List none;
+    return data?*data:none;
+}
+inline vector<Tree>& Children::edit(){
+    if(!data)data=make_shared<List>();
+    else if(!data.unique())data=make_shared<List>(*data);
+    return *data;
+}
+inline void Children::push_back(Tree item){edit().push_back(move(item));}
+inline bool Children::operator==(const Children& other)const{
+    return data==other.data||read()==other.read();
+}
 ostream& operator<<(ostream& o,const Tree& t){
     o<<t.tag;
     if(!t.args.empty()){
@@ -300,8 +343,9 @@ struct Parser{
     }
 };
 Tree replace_vars(Tree t,const Env&e){
-    if(t.args.empty()&&e.count(t.tag))return e.at(t.tag);
-    for(auto&x:t.args)x=replace_vars(move(x),e);
+    if(e.empty())return t;
+    if(t.args.empty())return e.count(t.tag)?e.at(t.tag):t;
+    for(auto&x:t.args.edit())x=replace_vars(move(x),e);
     return t;
 }
 bool match(const Tree&p,const Tree&v,Env&e){

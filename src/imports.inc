@@ -5,7 +5,7 @@ Tree changeLanguage(Tree t,const string& from,const string& to){
     size_t offset=t.tag[0]=='@'?1:0;
     if(t.tag.compare(offset,from.size()+1,from+".")==0)
         t.tag.replace(offset,from.size(),to);
-    for(auto& child:t.args)child=changeLanguage(move(child),from,to);
+    for(auto& child:t.args.edit())child=changeLanguage(move(child),from,to);
     return t;
 }
 
@@ -23,14 +23,14 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
         if(item.tag=="Rule"&&item.args.size()>=5&&item.args[0].tag==label)rule=item;
     require(!rule.args.empty(),"unknown source rule "+label);
     require(rule.args.size()==5,"import the original rule directly");
-    p.expect("as");rule.args[0]=Tree(p.name());
-    auto& fields=rule.args;
+    p.expect("as");rule.args.edit()[0]=Tree(p.name());
+    auto& fields=rule.args.edit();
     map<string,string> vars;
-    for(auto& v:fields[1].args){
-        v.args[0]=changeLanguage(v.args[0],from,lang);
+    for(auto& v:fields[1].args.edit()){
+        v.args.edit()[0]=changeLanguage(v.args[0],from,lang);
         vars[v.tag]=v.args[0].tag;
     }
-    for(auto& j:fields[2].args)j=changeLanguage(move(j),from,lang);
+    for(auto& j:fields[2].args.edit())j=changeLanguage(move(j),from,lang);
     fields[4]=changeLanguage(move(fields[4]),from,lang);
     bool wide=p.take("reinstantiate");
     if(wide&&!fields[3].args.empty()){
@@ -38,10 +38,10 @@ Tree importRule(Parser& p,const string& lang,const string& scope){
         auto replacements=p.list([&]{return p.name();});
         require(replacements.size()==fields[3].args.size(),"condition count mismatch");
         size_t i=0;
-        for(auto& c:fields[3].args){
+        for(auto& c:fields[3].args.edit()){
             c.tag=replacements[i++];
             c.tag=conditionName(scope,c.tag);
-            for(auto& arg:c.args)arg=changeLanguage(move(arg),from,lang);
+            for(auto& arg:c.args.edit())arg=changeLanguage(move(arg),from,lang);
             validateCall(c,vars);
         }
     }

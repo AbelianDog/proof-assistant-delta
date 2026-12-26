@@ -1,6 +1,8 @@
-# DML 0.35.0 使用手册
+# DML 0.35.1 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
+
+[Q 不完备性示例](theories/godel/README.md)演示如何用 simp 核验具体算术等式，用 proof schema 和前缀证明项组合 ZFC 推导。核验带前件的定理只保证整条蕴涵成立。
 
 ## 文件和执行
 

@@ -55,12 +55,13 @@ bool simplifyGoal(Parser& p,Script& script,size_t written,const Tree& goal,const
     if(start&&script.params.args.empty())extendChecked(checked,script,{},{},{});
     struct Rewrite { Tree before; size_t fact; };
     vector<Rewrite> chain;
-    Tree current=goal;
+    // Save the old root before taking any mutable child references.
+    Tree current=goal, before;
     ostringstream row;
     row<<branch<<key<<" "<<written+1<<" "<<goal<<" := simp "<<steps[0].token;
     std::function<bool(Tree&)> rewrite=[&](Tree& t){
         Frame guard(depth);tick();
-        for(auto& child:t.args)if(rewrite(child))return true;
+        for(auto& child:t.args.edit())if(rewrite(child))return true;
         for(size_t i=2;i<steps.size();++i){
             tick();
             auto& pattern=conclusionOf(script.system,steps[i]);
@@ -94,14 +95,16 @@ bool simplifyGoal(Parser& p,Script& script,size_t written,const Tree& goal,const
                 continue;
             }
             charge(current,{});
-            chain.push_back({current,script.lines.size()-1});
-            t=move(fact.args[1]);
+            chain.push_back({before,script.lines.size()-1});
+            t=fact.args[1];
             row<<" "<<steps[i].token;
             return true;
         }
         return false;
     };
-    while(rewrite(current)){
+    for(;;){
+        before=current;
+        if(!rewrite(current))break;
         if(chain.size()>64)throw Limit{};
         p.checkHeight(current);
         for(auto& step:chain)if(current==step.before)throw Limit{};

@@ -224,7 +224,7 @@ Tree quotePlan(const string& key){
         auto inputs=plan.inputs.find(c.first);
         if(inputs!=plan.inputs.end())
             for(auto& field:inputs->second)
-                code.args.back().args.emplace_back("Bind",vector<Tree>{Tree(field.first),field.second});
+                code.args.edit().back().args.emplace_back("Bind",vector<Tree>{Tree(field.first),field.second});
         pending.insert(c.second);
     }
     while(!pending.empty()){
@@ -253,7 +253,7 @@ Tree quotePlan(const string& key){
     }
     for(auto& name:used){
         auto& m=macros.at(name);
-        result.args[1].args.emplace_back("Abbreviation",vector<Tree>{Tree(name),m.params,m.body});
+        result.args.edit()[1].args.emplace_back("Abbreviation",vector<Tree>{Tree(name),m.params,m.body});
     }
     return result;
 }
