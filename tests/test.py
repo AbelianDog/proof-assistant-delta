@@ -1152,7 +1152,7 @@ def godel(entry):
     for line in source('theories/godel/'+entry+'.delta').splitlines():
         if line.startswith('import '):
             path=line.split('"')[1]
-            parts.append(godel('logic') if path=='logic.delta' else source('theories/godel/'+path))
+            parts.append(godel(path[:-6]) if '/' not in path else source('theories/godel/'+path))
         else:
             parts.append(line)
     return '\n'.join(parts)
@@ -1168,4 +1168,12 @@ run('ZFC Rosser proof comparison',rosser,0,'PASS ZFC.Rosser',50000000,60)
 run('Rosser cannot reuse the positive case for both directions',
     rosser.replace('$second → ($no → $yes)', '$first → ($no → $yes)'),1,'Opposite',50000000,60)
 run('Q cannot exclude an equal bound',q.replace('Not(x + S(S(S(y))) = $two)','Not(x + S(S(y)) = $two)'),1,'Above',5000000)
+least=godel('least')
+run('ZFC minimal successful bound',least,0,'PASS ZFC.LeastSuccess',5000000,30)
+run('ZFC separation excludes a fresh set as parameter',least.replace('x ∈ s','x ∈ b'),1,'condition rejected #FOL.fresh',5000000,30)
+transfer=godel('pa')
+run('Rosser branches replay in PA',transfer,0,'PASS PA.NegativeImage from Q.NegativeAtZero',5000000,30)
+run('strict bound cannot include the endpoint',transfer.replace('∀x, (∀z, Not(z + S(Zero) = x)) ⇒ x = Zero','∀x, (∀z, Not(z + S(S(Zero)) = x)) ⇒ x = Zero'),1,'StrictNext',5000000)
+run('incorrect diagonal value fails substitution',transfer.replace('$r := Zero, $p := x = Zero','$r := S(Zero), $p := x = Zero'),1,'condition rejected #FOL.instance',5000000)
+run('predecessor must be derived in PA',transfer.replace('Predecessor => PA.Predecessor;', ''),1,'missing proof case Predecessor',5000000)
 print(count,'tests passed')

@@ -1,0 +1,45 @@
+import "q.delta";
+
+// B(b) = forall w (D(b,w) -> theta(w)).  The code r = d(b)
+// is supplied together with the two numeralwise graph derivations.
+proof schema Unfold($w:Var,$r:Term,$d:Formula,$theta:Formula,$at:Formula,$out:Formula)
+in Q : (∀$w, $d ⇒ $theta) ⇒ $out {
+    1. premise $at;
+    2. (∀$w, $d ⇒ $theta) ⇒ ($at ⇒ $out) by Universal with $t := $r;
+    3. (∀$w, $d ⇒ $theta) ⇒ $out by proof FOL.ApplyUnder from 2,1;
+}
+
+proof schema Fold($w:Var,$r:Term,$d:Formula,$theta:Formula,$out:Formula)
+in Q : ∀$w, $d ⇒ $theta {
+    1. premise $d ⇒ $r = $w;
+    2. premise $out;
+    3. $r = $w ⇒ ($out ⇒ $theta) by Replace with $x := $w, $p := $theta;
+    4. $r = $w ⇒ $theta by proof FOL.ApplyUnder from 3,2;
+    5. $d ⇒ $theta by proof FOL.Chain from 1,4;
+    6. ∀$w, $d ⇒ $theta by Gen from 5;
+}
+
+// If the proof numbered i exists and no negative proof is small enough,
+// specialize the comparison sentence and derive its negation.
+proof schema Refute($x:Var,$i:Term,$p:Formula,$e:Formula,$pi:Formula,$ei:Formula,$sentence:Formula)
+in Q : Not($sentence) {
+    1. premise $sentence ⇒ (∀$x, $p ⇒ $e);
+    2. premise $pi;
+    3. premise Not($ei);
+    4. (∀$x, $p ⇒ $e) ⇒ ($pi ⇒ $ei) by Universal with $t := $i;
+    5. (∀$x, $p ⇒ $e) ⇒ $ei by proof FOL.ApplyUnder from 4,2;
+    6. $sentence ⇒ $ei by proof FOL.Chain from 1,5;
+    7. Not($sentence) by proof FOL.Chain from 6,3;
+}
+
+// Given a negative proof i, L(x) means i <= x.
+// For x below i the positive proof check fails. Otherwise i suffices.
+proof schema Compare($x:Var,$l:Formula,$p:Formula,$e:Formula)
+in Q : ∀$x, $p ⇒ $e {
+    1. premise Not($l) ⇒ Not($p);
+    2. premise $l ⇒ $e;
+    3. (Not($l) ⇒ Not($p)) ⇒ ($p ⇒ $l) by Classical;
+    4. $p ⇒ $l by MP from 3,1;
+    5. $p ⇒ $e by proof FOL.Chain from 4,2;
+    6. ∀$x, $p ⇒ $e by Gen from 5;
+}

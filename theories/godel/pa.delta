@@ -1,0 +1,63 @@
+import "instances.delta";
+import "../classical/pa/pa.delta";
+
+// PA and Q use the same arithmetic language and the same FOL.
+// Of the seven Q axioms only Predecessor needs a derivation.
+abbr Pred($t:Term):Formula = Not($t = Zero) ⇒ Not(∀y, Not($t = S(y)));
+
+proof Predecessor in PA : ∀x, Pred(x) {
+    1. Zero = Zero by Refl;
+    2. Not(Zero = Zero) ⇒ (Zero = Zero ⇒ Absurd) by (MP (MP Compose K) K);
+    3. Not(Zero = Zero) ⇒ Absurd by proof FOL.ApplyUnder from 2,1;
+    4. Absurd ⇒ Not(∀y, Not(Zero = S(y))) by Explosion;
+    5. Pred(Zero) by proof FOL.Chain from 3,4;
+
+    6. (∀y, Not(S(x) = S(y))) ⇒ Not(S(x) = S(x)) by Universal with $t := x;
+    7. S(x) = S(x) by Refl;
+    8. Not(∀y, Not(S(x) = S(y))) by proof FOL.ApplyUnder from 6,7;
+    9. Pred(S(x)) by (MP K 8);
+    10. Pred(x) ⇒ Pred(S(x)) by (MP K 9);
+    11. ∀x, Pred(x) by proof PA.Induct from 5,10;
+}
+
+proof schema Keep($p:Formula) in PA : $p { 1. premise $p; }
+proof schema Apply($p:Formula,$q:Formula) in PA : $q {
+    1. premise $p ⇒ $q;
+    2. premise $p;
+    3. $q by MP from 1,2;
+}
+proof schema Generalize($x:Var,$p:Formula) in PA : ∀$x, $p {
+    1. premise $p;
+    2. ∀$x, $p by Gen from 1;
+}
+proof schema Instantiate($x:Var,$t:Term,$p:Formula,$q:Formula) in PA :
+    (∀$x, $p) ⇒ $q {
+    1. (∀$x, $p) ⇒ $q by Universal with $t := $t;
+}
+proof schema DistributeAll($x:Var,$p:Formula,$q:Formula) in PA :
+    (∀$x, $p ⇒ $q) ⇒ ($p ⇒ (∀$x, $q)) := Distribute;
+proof schema Substitute($x:Var,$a:Term,$b:Term,$p:Formula,$u:Formula,$v:Formula) in PA :
+    $a = $b ⇒ ($u ⇒ $v) {
+    1. $a = $b ⇒ ($u ⇒ $v) by Replace with $x := $x, $p := $p;
+}
+
+translation IncludeQ: Q -> PA {
+    map formula($p:Formula)->Formula { $p }
+    proofmap embed via formula {
+        shared axioms => PA.Keep;
+        Predecessor => PA.Predecessor;
+        MP => PA.Apply;
+        Gen => PA.Generalize;
+        Universal => PA.Instantiate with $t := $t;
+        Distribute => PA.DistributeAll;
+        Replace => PA.Substitute with $x := $x, $p := $p;
+    }
+}
+
+translate IncludeQ {
+    proof PredTwo = embed(Q.HasPredecessor);
+    proof ClosedBound = embed(Q.BoundOne);
+    proof PositiveImage = embed(Q.PositiveAtZero);
+    proof NegativeImage = embed(Q.NegativeAtZero);
+    proof OpenBound = embed(Q.StrictOne);
+}

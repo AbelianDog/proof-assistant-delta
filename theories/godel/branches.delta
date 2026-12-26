@@ -1,0 +1,66 @@
+import "cases.delta";
+
+// A concrete check of a proof candidate is denoted by P(x) or N(y).
+// E(x) abbreviates not forall y,z (z+y=x -> not N(y)).
+// This witness form avoids any extra arithmetic predicate.
+proof schema NoEarlier($i:Term,$n:Formula) in Q :
+    Not(Not(∀y z, z + y = $i ⇒ Not($n))) {
+    1. premise ∀y, z + y = $i ⇒ Not($n);
+    2. z + y = $i ⇒ Not($n) by proof FOL.Specialize from 1 with $t := y;
+    3. ∀y z, z + y = $i ⇒ Not($n) by (Gen Gen 2);
+    4. Not(Not(∀y z, z + y = $i ⇒ Not($n))) by proof Q.DoubleNeg from 3;
+}
+
+proof schema Deny($a:Formula,$b:Formula) in Q : ($a ⇒ $b) ⇒ Not($a) {
+    1. premise Not($b);
+    2. $a ⇒ Not($b) by (MP K 1);
+    3. ($a ⇒ $b) ⇒ Not($a) by (MP Compose 2);
+}
+
+proof schema Earlier($i:Term,$n:Formula,$ni:Formula) in Q :
+    Not(∀z, Not(z + $i = x)) ⇒ Not(∀y z, z + y = x ⇒ Not($n)) {
+    1. premise $ni;
+    2. (∀y z, z + y = x ⇒ Not($n)) ⇒ (∀z, z + $i = x ⇒ Not($ni))
+        by Universal with $t := $i;
+    3. (∀z, z + $i = x ⇒ Not($ni)) ⇒ (z + $i = x ⇒ Not($ni))
+        by Universal with $t := z;
+    4. (∀y z, z + y = x ⇒ Not($n)) ⇒ (z + $i = x ⇒ Not($ni)) by proof FOL.Chain from 2,3;
+    5. Not(Not($ni)) by proof Q.DoubleNeg from 1;
+    6. (z + $i = x ⇒ Not($ni)) ⇒ Not(z + $i = x)
+        by proof Q.Deny from 5;
+    7. ∀z, (∀y z, z + y = x ⇒ Not($n)) ⇒ Not(z + $i = x)
+        by (Gen (proof FOL.Chain 4 6));
+    8. (∀y z, z + y = x ⇒ Not($n)) ⇒ (∀z, Not(z + $i = x)) by (MP Distribute 7);
+    9. Not(∀z, Not(z + $i = x)) ⇒ Not(∀y z, z + y = x ⇒ Not($n))
+        by proof FOL.Contra from 8;
+}
+
+// The two proof transformations, parameterized by the actual check formulas.
+// A proof of graph uniqueness is needed only for the second transformation.
+symbol w : Var;
+proof schema PositiveCase($i:Term,$r:Term,$d:Formula,$dr:Formula,$theta:Formula,
+                          $p:Formula,$pi:Formula,$n:Formula)
+in Q : Not(∀w, $d ⇒ $theta) {
+    1. premise $dr;
+    2. premise $pi;
+    3. premise ∀y, z + y = $i ⇒ Not($n);
+    4. (∀w, $d ⇒ $theta) ⇒ (∀x, $p ⇒ Not(∀y z, z + y = x ⇒ Not($n)))
+        by proof Q.Unfold from 1 with $r := $r;
+    5. Not(Not(∀y z, z + y = $i ⇒ Not($n))) by proof Q.NoEarlier from 3;
+    6. Not(∀w, $d ⇒ $theta) by proof Q.Refute from 4,2,5 with $i := $i;
+}
+
+proof schema NegativeCase($i:Term,$r:Term,$d:Formula,$theta:Formula,
+                          $p:Formula,$n:Formula,$ni:Formula)
+in Q : ∀w, $d ⇒ $theta {
+    1. premise $d ⇒ $r = w;
+    2. premise $ni;
+    3. premise ∀x, (∀z, Not(z + $i = x)) ⇒ Not($p);
+    4. (∀z, Not(z + $i = x)) ⇒ Not($p) by proof FOL.Specialize from 3 with $t := x;
+    5. Not(Not(∀z, Not(z + $i = x))) ⇒ (∀z, Not(z + $i = x)) by (proof Q.EliminateDouble);
+    6. Not(Not(∀z, Not(z + $i = x))) ⇒ Not($p) by proof FOL.Chain from 5,4;
+    7. Not(∀z, Not(z + $i = x)) ⇒ Not(∀y z, z + y = x ⇒ Not($n))
+        by proof Q.Earlier from 2;
+    8. ∀x, $p ⇒ Not(∀y z, z + y = x ⇒ Not($n)) by proof Q.Compare from 6,7;
+    9. ∀w, $d ⇒ $theta by proof Q.Fold from 1,8;
+}

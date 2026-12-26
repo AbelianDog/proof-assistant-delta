@@ -5,6 +5,8 @@
 ## 0.35.1　Q 不完备性
 
 - [x] 定义 Q，核验编号比较的递推步骤，在 ZFC 中核验 [Rosser 条件推导](theories/godel/rosser.delta)。
+- [x] 在 Q 中核验[两个有限检查分支](theories/godel/branches.delta)的参数化推导，在 ZFC 中从非空的成功界集合中取极小元。
+- [x] 用 [IncludeQ.embed](theories/godel/pa.delta) 在 PA 中重放五份 Q 证明，覆盖前驱公理及两个分支实例。
 - [ ] 在 ZFC 中编码 Q 证明和代入，形式化逐数码可表示性。
 - [ ] 构造 Rosser 不动点并核验其在 Q 中的等价式。
 - [ ] 用有限检查构造两份相反方向的推导，解除 Rosser 定理的两个构造前件，只保留 Q 一致的假设。

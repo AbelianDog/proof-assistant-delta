@@ -657,7 +657,7 @@ translate Glivenko {
 }
 ```
 
-输入必须是源系统的具体证明。输出登记为 IPC.AutoEM，可用 by proof IPC.AutoEM 引用。执行时检查每步的目标证明与指定译文，失败时不会登记该证明。用 print reify(Glivenko.lift) 查看翻译表及相关定义。运行命令和预算见 [Glivenko 实验](theories/glivenko/README.md)。[第十一课](textbook/lessons/11.delta) 可独立运行。
+输入必须是源系统的具体证明。输出登记为 IPC.AutoEM，可用 by proof IPC.AutoEM 引用。执行时检查每步的目标证明与指定译文，失败时不会登记该证明。用 print reify(Glivenko.lift) 查看翻译表及相关定义。在 [Q 到 PA 的翻译](theories/godel/pa.delta)中，公式保持原样，前驱公理改用 PA 的归纳证明，Universal 和 Replace 显式转交代入参数。运行命令和预算见 [Glivenko 实验](theories/glivenko/README.md)。[第十一课](textbook/lessons/11.delta) 可独立运行。
 
 ### 把源规则的参数传给证明模板
 

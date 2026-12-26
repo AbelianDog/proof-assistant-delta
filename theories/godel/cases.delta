@@ -1,0 +1,125 @@
+import "fix.delta";
+
+proof schema Self($a:Formula) in Q : $a ⇒ $a {
+    1. $a ⇒ (($a ⇒ $a) ⇒ $a) by K;
+    2. $a ⇒ ($a ⇒ $a) by K;
+    3. $a ⇒ $a by (MP (MP Compose 1) 2);
+}
+
+proof schema DoubleNeg($p:Formula) in Q : Not(Not($p)) {
+    1. premise $p;
+    2. Not($p) ⇒ Not($p) by (proof Q.Self);
+    3. Not(Not($p)) by proof FOL.ApplyUnder from 2,1;
+}
+
+proof schema Restore($a:Term,$b:Term,$p:Formula,$q:Formula) in Q : $a = $b ⇒ $p {
+    1. premise $q;
+    2. $a = $a by Refl;
+    3. $a = $b ⇒ $b = $a by proof FOL.IfEqual from 2;
+    4. $b = $a ⇒ $p by proof FOL.IfEqual from 1;
+    5. $a = $b ⇒ $p by proof FOL.Chain from 3,4;
+}
+
+proof schema EliminateDouble($a:Formula) in Q : Not(Not($a)) ⇒ $a {
+    1. Not($a) ⇒ (Not(Not($a)) ⇒ Not($a)) by K;
+    2. Not(Not($a)) ⇒ Not(Not($a)) by (proof Q.Self);
+    3. (Not(Not($a)) ⇒ Not($a)) ⇒ Not(Not(Not($a))) by (MP Compose 2);
+    4. Not($a) ⇒ Not(Not(Not($a))) by proof FOL.Chain from 1,3;
+    5. Not(Not($a)) ⇒ $a by (MP Classical 4);
+}
+
+// All instances are checked by Replace. The two branches need no induction.
+proof schema Cases($p:Formula,$base:Formula,$next:Formula) in Q : $p {
+    1. premise $base;
+    2. premise $next;
+    3. x = Zero ⇒ $p by proof Q.Restore from 1;
+    4. x = S(y) ⇒ $p by proof Q.Restore from 2;
+    5. Not($p) ⇒ Not(x = Zero) by proof FOL.Contra from 3;
+    6. Not($p) ⇒ Not(x = S(y)) by proof FOL.Contra from 4;
+    7. ∀y, Not($p) ⇒ Not(x = S(y)) by Gen from 6;
+    8. (∀y, Not($p) ⇒ Not(x = S(y))) ⇒ (Not($p) ⇒ (∀y, Not(x = S(y)))) by Distribute;
+    9. Not($p) ⇒ (∀y, Not(x = S(y))) by MP from 8,7;
+    10. Not(x = Zero) ⇒ Not(∀y, Not(x = S(y))) by proof FOL.Specialize from Predecessor() with $t := x;
+    11. Not($p) ⇒ Not(∀y, Not(x = S(y))) by proof FOL.Chain from 5,10;
+    12. Not(Not($p)) by (MP (MP Compose 11) 9);
+    13. $p by (MP proof Q.EliminateDouble 12);
+}
+
+symbol z : Var;
+proof BoundZero in Q : ∀x, z + x = Zero ⇒ x = Zero {
+    1. z + Zero = Zero ⇒ Zero = Zero by (MP K Refl);
+    2. Not(z + S(y) = Zero) by (proof Q.AboveZero);
+    3. z + S(y) = Zero ⇒ S(y) = Zero by (proof FOL.Chain 2 Explosion);
+    4. z + x = Zero ⇒ x = Zero by proof Q.Cases from 1,3;
+    5. ∀x, z + x = Zero ⇒ x = Zero by Gen from 4;
+}
+
+proof schema BoundBase($zero:Formula,$p:Formula) in Q : ∀x, z + x = Zero ⇒ $p {
+    1. premise $zero;
+    2. ∀x, z + x = Zero ⇒ x = Zero by proof Q.BoundZero;
+    3. z + x = Zero ⇒ x = Zero by proof FOL.Specialize from 2 with $t := x;
+    4. x = Zero ⇒ $p by proof Q.Restore from 1;
+    5. ∀x, z + x = Zero ⇒ $p by (Gen (proof FOL.Chain 3 4));
+}
+
+// From the checks at zero and at the remaining m+1 candidates, obtain
+// the check through m+1. z is the arbitrary witness for x <= S(m).
+proof schema BoundNext($m:Term,$zero:Formula,$p:Formula,$sx:Formula,$sy:Formula)
+in Q : ∀x, z + x = S($m) ⇒ $p {
+    1. premise $zero;
+    2. premise ∀x, z + x = $m ⇒ $sx;
+    3. z + y = $m ⇒ $sy by proof FOL.Specialize from 2 with $t := y;
+    4. S(z + y) = S($m) ⇒ z + y = $m by Injective;
+    5. S(z + y) = S($m) ⇒ $sy by proof FOL.Chain from 4,3;
+    6. z + S(y) = S(z + y) by AddSucc;
+    7. z + S(y) = S($m) ⇒ $sy by proof FOL.Backward from 6,5;
+    8. z + Zero = S($m) ⇒ $zero by (MP K 1);
+    9. z + x = S($m) ⇒ $p by proof Q.Cases from 8,7;
+    10. ∀x, z + x = S($m) ⇒ $p by Gen from 9;
+}
+
+proof BoundOne in Q : ∀x, z + x = S(Zero) ⇒ Not(x = $two) {
+    1. Zero = Zero by Refl;
+    2. Zero = $two ⇒ $two = Zero by proof FOL.IfEqual from 1;
+    3. Not(Zero = $two) by (proof FOL.Chain 2 Nonzero);
+    4. Zero = S(Zero) ⇒ S(Zero) = Zero by proof FOL.IfEqual from 1;
+    5. Not(Zero = S(Zero)) by (proof FOL.Chain 4 Nonzero);
+    6. Not(S(Zero) = $two) by (proof FOL.Chain Injective 5);
+    7. ∀x, z + x = Zero ⇒ Not(S(x) = $two) by proof Q.BoundBase from 6;
+    8. ∀x, z + x = S(Zero) ⇒ Not(x = $two) by proof Q.BoundNext from 3,7
+        with $sy := Not(S(y) = $two);
+}
+
+// Below(m,x) is the denial of m <= x. This branch checks only x < m.
+
+proof schema StrictZero($p:Formula) in Q : ∀x, (∀z, Not(z + Zero = x)) ⇒ $p {
+    1. (∀z, Not(z + Zero = x)) ⇒ Not(x + Zero = x) by Universal with $t := x;
+    2. x + Zero = x by AddZero;
+    3. Not((∀z, Not(z + Zero = x))) by proof FOL.ApplyUnder from 1,2;
+    4. ∀x, (∀z, Not(z + Zero = x)) ⇒ $p by (Gen (proof FOL.Chain 3 Explosion));
+}
+
+proof schema StrictNext($m:Term,$zero:Formula,$p:Formula,$sx:Formula,$sy:Formula)
+in Q : ∀x, (∀z, Not(z + S($m) = x)) ⇒ $p {
+    1. premise $zero;
+    2. premise ∀x, (∀z, Not(z + $m = x)) ⇒ $sx;
+    3. (∀z, Not(z + $m = y)) ⇒ $sy by proof FOL.Specialize from 2 with $t := y;
+    4. S(y) = S(y) by Refl;
+    5. z + $m = y ⇒ S(z + $m) = S(y) by proof Q.Restore from 4;
+    6. z + S($m) = S(z + $m) by AddSucc;
+    7. z + $m = y ⇒ z + S($m) = S(y) by proof FOL.Backward from 6,5;
+    8. Not(z + S($m) = S(y)) ⇒ Not(z + $m = y) by proof FOL.Contra from 7;
+    9. (∀z, Not(z + S($m) = S(y))) ⇒ Not(z + S($m) = S(y)) by Universal with $t := z;
+    10. ∀z, (∀z, Not(z + S($m) = S(y))) ⇒ Not(z + $m = y) by (Gen (proof FOL.Chain 9 8));
+    11. (∀z, Not(z + S($m) = S(y))) ⇒ (∀z, Not(z + $m = y)) by (MP Distribute 10);
+    12. (∀z, Not(z + S($m) = S(y))) ⇒ $sy by proof FOL.Chain from 11,3;
+    13. (∀z, Not(z + S($m) = Zero)) ⇒ $zero by (MP K 1);
+    14. (∀z, Not(z + S($m) = x)) ⇒ $p by proof Q.Cases from 13,12;
+    15. ∀x, (∀z, Not(z + S($m) = x)) ⇒ $p by Gen from 14;
+}
+
+proof StrictOne in Q : ∀x, (∀z, Not(z + S(Zero) = x)) ⇒ x = Zero {
+    1. Zero = Zero by Refl;
+    2. ∀x, (∀z, Not(z + Zero = x)) ⇒ S(x) = Zero by (proof Q.StrictZero);
+    3. ∀x, (∀z, Not(z + S(Zero) = x)) ⇒ x = Zero by proof Q.StrictNext from 1,2 with $sy := S(y) = Zero;
+}

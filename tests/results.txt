@@ -693,4 +693,10 @@ ok separation needs the domain restriction
 ok ZFC Rosser proof comparison
 ok Rosser cannot reuse the positive case for both directions
 ok Q cannot exclude an equal bound
-695 tests passed
+ok ZFC minimal successful bound
+ok ZFC separation excludes a fresh set as parameter
+ok Rosser branches replay in PA
+ok strict bound cannot include the endpoint
+ok incorrect diagonal value fails substitution
+ok predecessor must be derived in PA
+701 tests passed

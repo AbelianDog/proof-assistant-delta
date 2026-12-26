@@ -1,0 +1,46 @@
+import "logic.delta";
+
+// Restrict the successful computation bounds to a set a. If some bound
+// succeeds, Foundation selects one with no smaller successful member.
+// For von Neumann naturals this is the least successful bound.
+expr $minimal : Fm = x ∈ b ∧ (∀y, y ∈ x → ¬(y ∈ b));
+proof Minimum in ZFC : (∃x, x ∈ b) → (∃x, $minimal) {
+    1. ∀a, (∃x, x ∈ a) → (∃x, x ∈ a ∧ ∀y, y ∈ x → ¬(y ∈ a)) by Foundation;
+    2. (∀a, (∃x, x ∈ a) → (∃x, x ∈ a ∧ ∀y, y ∈ x → ¬(y ∈ a))) →
+        ((∃x, x ∈ b) → (∃x, $minimal)) by Inst with $t := b;
+    3. (∃x, x ∈ b) → (∃x, $minimal) by MP from 2,1;
+}
+
+proof schema CutNonempty($p:Fm) in ZFC :
+    (∀x, x ∈ b ↔ x ∈ a ∧ $p) → ((∃x, x ∈ a ∧ $p) → (∃x, x ∈ b)) {
+    1. (∀x, x ∈ b ↔ x ∈ a ∧ $p) → (x ∈ b ↔ x ∈ a ∧ $p) by Inst with $t := x;
+    2. (∀x, x ∈ b ↔ x ∈ a ∧ $p) → (x ∈ a ∧ $p → x ∈ b) by (proof ZFC.Chain 1 proof ZFC.Reverse);
+    3. x ∈ a ∧ $p → ((∀x, x ∈ b ↔ x ∈ a ∧ $p) → x ∈ b) by (MP proof ZFC.Swap 2);
+    4. x ∈ a ∧ $p → ((∀x, x ∈ b ↔ x ∈ a ∧ $p) → (∃x, x ∈ b))
+        by (proof ZFC.Chain 3 (MP proof ZFC.Compose proof ZFC.Witness));
+    5. (∃x, x ∈ a ∧ $p) → ((∀x, x ∈ b ↔ x ∈ a ∧ $p) → (∃x, x ∈ b))
+        by proof ZFC.Eliminate from 4;
+    6. (∀x, x ∈ b ↔ x ∈ a ∧ $p) → ((∃x, x ∈ a ∧ $p) → (∃x, x ∈ b)) by (MP proof ZFC.Swap 5);
+}
+
+proof schema LeastBound($p:Fm) in ZFC :
+    ∀a, (∃x, x ∈ a ∧ $p) → (∃b, (∀x, x ∈ b ↔ x ∈ a ∧ $p) ∧ (∃x, $minimal)) {
+    1. ∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ $p by Separation;
+    2. (∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ $p) → (∃b, ∀x, x ∈ b ↔ x ∈ a ∧ $p) by Inst with $t := a;
+    3. ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ $p by MP from 2,1;
+    4. (∀x, x ∈ b ↔ x ∈ a ∧ $p) → ((∃x, x ∈ a ∧ $p) → (∃x, $minimal))
+        by (proof ZFC.Chain proof ZFC.CutNonempty (MP proof ZFC.Compose proof ZFC.Minimum));
+    5. (∀x, x ∈ b ↔ x ∈ a ∧ $p) → ((∃x, x ∈ a ∧ $p) → ((∀x, x ∈ b ↔ x ∈ a ∧ $p) ∧ (∃x, $minimal)))
+        by (proof ZFC.Combine 4 proof ZFC.PairIntro (MP proof ZFC.Swap proof ZFC.Compose));
+    6. (∀x, x ∈ b ↔ x ∈ a ∧ $p) → ((∃x, x ∈ a ∧ $p) → (∃b, (∀x, x ∈ b ↔ x ∈ a ∧ $p) ∧ (∃x, $minimal)))
+        by (proof ZFC.Chain 5 (MP proof ZFC.Compose proof ZFC.Witness));
+    7. (∃b, ∀x, x ∈ b ↔ x ∈ a ∧ $p) → ((∃x, x ∈ a ∧ $p) → (∃b, (∀x, x ∈ b ↔ x ∈ a ∧ $p) ∧ (∃x, $minimal)))
+        by proof ZFC.Eliminate from 6;
+    8. ∀a, (∃x, x ∈ a ∧ $p) → (∃b, (∀x, x ∈ b ↔ x ∈ a ∧ $p) ∧ (∃x, $minimal))
+        by (Gen (MP 7 3));
+}
+
+symbol s : Name;
+proof LeastSuccess in ZFC :
+    ∀a, (∃x, x ∈ a ∧ x ∈ s) → (∃b, (∀x, x ∈ b ↔ x ∈ a ∧ x ∈ s) ∧ (∃x, $minimal))
+    := proof ZFC.LeastBound;
