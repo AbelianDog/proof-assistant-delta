@@ -1,0 +1,116 @@
+import "numbers.delta";
+
+// Regex fragments denote relations between two input positions. Equality
+// of child relations should survive choice, concatenation and iteration.
+proof schema Arrows($h:Fm,$a:Fm,$b:Fm,$c:Fm,$d:Fm) in ZFC :
+    $h → (($b → $c) → ($a → $d)) {
+    1. premise $h → ($a → $b);
+    2. premise $h → ($c → $d);
+    3. $h → (($b → $c) → ($a → $c)) by (proof ZFC.Chain 1 (MP proof ZFC.Swap proof ZFC.Compose));
+    4. $h → (($a → $c) → ($a → $d)) by (proof ZFC.Chain 2 proof ZFC.Compose);
+    5. $h → (($b → $c) → ($a → $d)) by (proof ZFC.Combine 4 3 proof ZFC.Compose);
+}
+proof schema AllAt($h:Fm,$a:Fm,$b:Fm,$v:Name) in ZFC :
+    $h → ((∀$v, $a) → (∀$v, $b)) {
+    1. premise $h → ($a → $b);
+    2. (∀$v, $a) → $a by Inst with $t := $v;
+    3. $h ∧ (∀$v, $a) → $b by (proof ZFC.Under (proof ZFC.Chain proof ZFC.Left 1) (proof ZFC.Chain proof ZFC.Right 2));
+    4. $h → ((∀$v, $a) → (∀$v, $b)) by (proof ZFC.Curry (proof ZFC.Generalize 3));
+}
+proof schema SomeAt($h:Fm,$a:Fm,$b:Fm,$v:Name) in ZFC :
+    $h → ((∃$v, $a) → (∃$v, $b)) {
+    1. premise $h → ($a → $b);
+    2. $a → ($h → (∃$v, $b)) by (proof ZFC.Chain (MP proof ZFC.Swap 1) (MP proof ZFC.Compose proof ZFC.Witness));
+    3. $h → ((∃$v, $a) → (∃$v, $b)) by (MP proof ZFC.Swap (proof ZFC.Eliminate 2));
+}
+proof schema Joint($h:Fm,$a:Fm,$b:Fm,$c:Fm,$d:Fm) in ZFC :
+    $h → ($a ∧ $c → $b ∧ $d) {
+    1. premise $h → ($a → $b);
+    2. premise $h → ($c → $d);
+    3. $h ∧ ($a ∧ $c) → ($a ∧ $c) by (proof ZFC.Right);
+    4. $h ∧ ($a ∧ $c) → $b by (proof ZFC.Under (proof ZFC.Chain proof ZFC.Left 1) (proof ZFC.Chain 3 proof ZFC.Left));
+    5. $h ∧ ($a ∧ $c) → $d by (proof ZFC.Under (proof ZFC.Chain proof ZFC.Left 2) (proof ZFC.Chain 3 proof ZFC.Right));
+    6. $h → ($a ∧ $c → $b ∧ $d) by (proof ZFC.Curry (proof ZFC.Both 4 5));
+}
+proof schema EitherSide($h:Fm,$a:Fm,$b:Fm,$c:Fm,$d:Fm) in ZFC :
+    $h → ($a ∨ $c → $b ∨ $d) {
+    1. premise $h → ($a → $b);
+    2. premise $h → ($c → $d);
+    3. $h → ((¬$a → $c) → (¬$b → $d)) by (proof ZFC.Arrows (proof ZFC.Chain 1 proof ZFC.Contra) 2);
+    4. $h → ($a ∨ $c → (¬$b → $d)) by (proof ZFC.Chain 3 (MP (MP proof ZFC.Swap proof ZFC.Compose) OrOut));
+    5. $h → ($a ∨ $c → $b ∨ $d) by (proof ZFC.Chain 4 (MP proof ZFC.Compose OrIn));
+}
+
+// A repetition is the reflexive transitive closure of the child relation.
+// Every closed set containing the first position must contain the last.
+symbol h, s, t, c : Name;
+abbr Iter($r:Name,$i:Name,$j:Name):Fm =
+    ∀h, (∀x y, x ∈ h ∧ Edge($r,x,y) → y ∈ h) → ($i ∈ h → $j ∈ h);
+abbr EqualRows($r:Name,$s:Name):Fm = ∀x y, Edge($r,x,y) ↔ Edge($s,x,y);
+
+proof schema Iterate($p:Fm,$q:Fm) in ZFC :
+    (∀x y, $p ↔ $q) → ((∀h, (∀x y, x ∈ h ∧ $p → y ∈ h) → (i ∈ h → j ∈ h)) → (∀h, (∀x y, x ∈ h ∧ $q → y ∈ h) → (i ∈ h → j ∈ h))) {
+    1. (∀x y, $p ↔ $q) → (∀y, $p ↔ $q) by Inst with $t := x;
+    2. (∀y, $p ↔ $q) → ($p ↔ $q) by Inst with $t := y;
+    3. (∀x y, $p ↔ $q) → ($p → $q) by (proof ZFC.Chain 1 (proof ZFC.Chain 2 proof ZFC.Forward));
+    4. (∀x y, $p ↔ $q) → (x ∈ h ∧ $p → x ∈ h ∧ $q)
+        by (proof ZFC.Joint (MP K proof ZFC.Id) 3);
+    5. (∀x y, $p ↔ $q) → ((∀x y, x ∈ h ∧ $q → y ∈ h) → (∀x y, x ∈ h ∧ $p → y ∈ h))
+        by (proof ZFC.AllAt (proof ZFC.AllAt (proof ZFC.Arrows 4 (MP K proof ZFC.Id))));
+    6. (∀x y, $p ↔ $q) → ((∀h, (∀x y, x ∈ h ∧ $p → y ∈ h) → (i ∈ h → j ∈ h)) → (∀h, (∀x y, x ∈ h ∧ $q → y ∈ h) → (i ∈ h → j ∈ h)))
+        by (proof ZFC.AllAt (proof ZFC.Arrows 5 (MP K proof ZFC.Id)));
+}
+proof StarPreserved in ZFC : ∀r s i j, EqualRows(r,s) → (Iter(r,i,j) ↔ Iter(s,i,j)) {
+    1. EqualRows(r,s) → (∀y, Edge(r,x,y) ↔ Edge(s,x,y)) by Inst with $t := x;
+    2. (∀y, Edge(r,x,y) ↔ Edge(s,x,y)) → (Edge(r,x,y) ↔ Edge(s,x,y)) by Inst with $t := y;
+    3. EqualRows(r,s) → (Edge(r,x,y) ↔ Edge(s,x,y)) by proof ZFC.Chain from 1,2;
+    4. EqualRows(r,s) → (Edge(s,x,y) ↔ Edge(r,x,y))
+        by (proof ZFC.Equiv (proof ZFC.Chain 3 proof ZFC.Reverse) (proof ZFC.Chain 3 proof ZFC.Forward));
+    5. EqualRows(r,s) → EqualRows(s,r) by (proof ZFC.Generalize (proof ZFC.Generalize 4));
+    6. EqualRows(r,s) → (Iter(r,i,j) → Iter(s,i,j)) by (proof ZFC.Iterate);
+    7. EqualRows(r,s) → (Iter(s,i,j) → Iter(r,i,j)) by (proof ZFC.Chain 5 proof ZFC.Iterate);
+    8. ∀r s i j, EqualRows(r,s) → (Iter(r,i,j) ↔ Iter(s,i,j))
+        by (Gen Gen Gen Gen (proof ZFC.Equiv 6 7));
+}
+
+// Binary alternatives have the same endpoints. Concatenation existentially
+// quantifies the intermediate position k, which may be an endpoint.
+expr $parts : Fm = EqualRows(r,s) ∧ EqualRows(t,c);
+proof schema AtPair($h:Fm,$x:Name,$y:Name,$i:Name,$j:Name,$p:Fm,$q:Fm,$out:Fm) in ZFC :
+    $h → $out {
+    1. premise $h → (∀$x $y, $p);
+    2. (∀$x $y, $p) → (∀$y, $q) by Inst with $t := $i;
+    3. (∀$y, $q) → $out by Inst with $t := $j;
+    4. $h → $out by (proof ZFC.Chain 1 (proof ZFC.Chain 2 3));
+}
+
+proof ChoicePreserved in ZFC :
+    ∀r s t c i j, $parts → (Edge(r,i,j) ∨ Edge(t,i,j) ↔ Edge(s,i,j) ∨ Edge(c,i,j)) {
+    1. $parts → EqualRows(r,s) by (proof ZFC.Left);
+    2. $parts → EqualRows(t,c) by (proof ZFC.Right);
+    3. $parts → (Edge(r,i,j) ↔ Edge(s,i,j)) by proof ZFC.AtPair from 1
+        with $i := i, $j := j, $q := Edge(r,i,y) ↔ Edge(s,i,y);
+    4. $parts → (Edge(t,i,j) ↔ Edge(c,i,j)) by proof ZFC.AtPair from 2
+        with $i := i, $j := j, $q := Edge(t,i,y) ↔ Edge(c,i,y);
+    5. $parts → (Edge(r,i,j) ∨ Edge(t,i,j) → Edge(s,i,j) ∨ Edge(c,i,j))
+        by (proof ZFC.EitherSide (proof ZFC.Chain 3 proof ZFC.Forward) (proof ZFC.Chain 4 proof ZFC.Forward));
+    6. $parts → (Edge(s,i,j) ∨ Edge(c,i,j) → Edge(r,i,j) ∨ Edge(t,i,j))
+        by (proof ZFC.EitherSide (proof ZFC.Chain 3 proof ZFC.Reverse) (proof ZFC.Chain 4 proof ZFC.Reverse));
+    7. ∀r s t c i j, $parts → (Edge(r,i,j) ∨ Edge(t,i,j) ↔ Edge(s,i,j) ∨ Edge(c,i,j))
+        by (Gen Gen Gen Gen Gen Gen (proof ZFC.Equiv 5 6));
+}
+
+abbr Via($r:Name,$t:Name,$i:Name,$j:Name):Fm = ∃k, Edge($r,$i,k) ∧ Edge($t,k,$j);
+proof CatPreserved in ZFC : ∀r s t c i j, $parts → (Via(r,t,i,j) ↔ Via(s,c,i,j)) {
+    1. $parts → EqualRows(r,s) by (proof ZFC.Left);
+    2. $parts → EqualRows(t,c) by (proof ZFC.Right);
+    3. $parts → (Edge(r,i,k) ↔ Edge(s,i,k)) by proof ZFC.AtPair from 1
+        with $i := i, $j := k, $q := Edge(r,i,y) ↔ Edge(s,i,y);
+    4. $parts → (Edge(t,k,j) ↔ Edge(c,k,j)) by proof ZFC.AtPair from 2
+        with $i := k, $j := j, $q := Edge(t,k,y) ↔ Edge(c,k,y);
+    5. $parts → (Via(r,t,i,j) → Via(s,c,i,j))
+        by (proof ZFC.SomeAt (proof ZFC.Joint (proof ZFC.Chain 3 proof ZFC.Forward) (proof ZFC.Chain 4 proof ZFC.Forward)));
+    6. $parts → (Via(s,c,i,j) → Via(r,t,i,j))
+        by (proof ZFC.SomeAt (proof ZFC.Joint (proof ZFC.Chain 3 proof ZFC.Reverse) (proof ZFC.Chain 4 proof ZFC.Reverse)));
+    7. ∀r s t c i j, $parts → (Via(r,t,i,j) ↔ Via(s,c,i,j)) by (Gen Gen Gen Gen Gen Gen (proof ZFC.Equiv 5 6));
+}

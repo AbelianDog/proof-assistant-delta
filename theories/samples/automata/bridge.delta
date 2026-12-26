@@ -1,0 +1,56 @@
+import "checks.delta";
+import "words.delta";
+
+// Use three rotating names for adjacent intervals. Balanced splitting
+// keeps formula depth logarithmic in the number of bits.
+translation Positions: Codes -> ZFC {
+    map formula($word:Word)->Fm {
+        private bit($b:Bit,$pos:Name)->Fm {
+            match $b { A => Not(In($pos,i)), B => In($pos,i) }
+        }
+        private next($x:Name,$y:Name)->Fm {
+            Forall(z,Iff(In(z,$y),Or(In(z,$x),Eq(z,$x))))
+        }
+        private take($s:Word,$fast:Word)->Word {
+            match $fast {
+                Read(_,Read(_,$tail)) => prefix($s,$tail),
+                _ => Empty
+            }
+        }
+        private prefix($s:Word,$tail:Word)->Word {
+            match $s { Read($b,$rest) => Read($b,take($rest,$tail)) }
+        }
+        private drop($s:Word,$fast:Word)->Word {
+            match $fast {
+                Read(_,Read(_,$tail)) => skip($s,$tail),
+                _ => $s
+            }
+        }
+        private skip($s:Word,$tail:Word)->Word {
+            match $s { Read(_,$rest) => drop($rest,$tail) }
+        }
+        private segment($s:Word,$x:Name,$y:Name,$k:Name)->Fm {
+            match $s {
+                Empty => Eq($x,$y),
+                Read($b,Empty) => And(next($x,$y),bit($b,$x)),
+                _ => Exists($k,And(segment(take($s,$s),$x,$k,$y),segment(drop($s,$s),$k,$y,$x)))
+            }
+        }
+        Exists(n,Exists(m,And(Forall(z,Not(In(z,n))),
+            And(segment($word,n,m,l),And(In(m,i),Forall(l,Imp(In(l,i),Or(In(l,m),Eq(l,m)))))))))
+    }
+}
+expr $codeR : Fm = translate Positions.formula($rc);
+expr $codeN : Fm = translate Positions.formula($nc);
+expr $codeD : Fm = translate Positions.formula($dc);
+
+// Restrict a set of candidate words to the exact source description.
+// This uses the actual words decoded above, not a declared code relation.
+symbol d : Name;
+proof schema SelectCode($p:Fm) in ZFC :
+    ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $p {
+    1. ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $p by Separation;
+}
+proof CodeR in ZFC : ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $codeR := proof ZFC.SelectCode;
+proof CodeN in ZFC : ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $codeN := proof ZFC.SelectCode;
+proof CodeD in ZFC : ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $codeD := proof ZFC.SelectCode;

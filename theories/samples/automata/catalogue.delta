@@ -1,0 +1,69 @@
+import "bridge.delta";
+
+// A DFA row key is a list of states. Its finite prefix code identifies
+// one vertex. Bind the local i of Positions before returning to the input i.
+translation Extract: DFA -> ZFC {
+    map key($s:States)->Fm {
+        Exists(i,And(Eq(i,p),Positions.formula(Binary.states($s,Empty))))
+    }
+    map dest($s:States)->Fm {
+        Exists(i,And(Eq(i,q),Positions.formula(Binary.states($s,Empty))))
+    }
+    map start($m:Table)->Fm {
+        match $m { Det($s,_) => Extract.key($s) }
+    }
+    map final($m:Table)->Fm {
+        private finals($rs:Rows)->Fm {
+            match $rs {
+                Done => Not(Eq(p,p)),
+                Row(_,No,_,_,$tail) => finals($tail),
+                Row($s,Yes,_,_,$tail) => Or(Extract.key($s),finals($tail))
+            }
+        }
+        match $m { Det(_,$rows) => finals($rows) }
+    }
+    map delta($m:Table)->Fm {
+        private edges($rs:Rows)->Fm {
+            match $rs {
+                Done => Not(Eq(p,p)),
+                Row($s,_,$a,$b,$tail) =>
+                    Or(And(Extract.key($s),Or(And(Not(In(j,i)),Extract.dest($a)),
+                        And(In(j,i),Extract.dest($b)))),edges($tail))
+            }
+        }
+        match $m { Det(_,$rows) => edges($rows) }
+    }
+}
+
+// Keep the three source codes. Use DFA tables only to evaluate them.
+expr $oneTable : Table = translate Compile.table($one);
+expr $oneWord : Word = translate PatternCode.code($one);
+expr $oneCode : Fm = translate Positions.formula($oneWord);
+expr $allWord : Word = translate Binary.code($all);
+expr $allCode : Fm = translate Positions.formula($allWord);
+expr $initial : Fm = translate Extract.start($compiled);
+expr $moves : Fm = translate Extract.delta($compiled);
+expr $final : Fm = translate Extract.final($compiled);
+expr $allStart : Fm = translate Extract.start($all);
+expr $allMoves : Fm = translate Extract.delta($all);
+expr $allFinal : Fm = translate Extract.final($all);
+expr $oneStart : Fm = translate Extract.start($oneTable);
+expr $oneMoves : Fm = translate Extract.delta($oneTable);
+expr $oneFinal : Fm = translate Extract.final($oneTable);
+
+// The three tags A, BA, BB make the cases disjoint. Keep the guard
+// on every component: row names can coincide across different tables.
+expr $known : Fm = $allCode ∨ $codeN ∨ $oneCode;
+expr $init : Fm = ($allCode ∧ $allStart) ∨ ($codeN ∧ $initial) ∨ ($oneCode ∧ $oneStart);
+expr $transition : Fm = ($allCode ∧ $allMoves) ∨ ($codeN ∧ $moves) ∨ ($oneCode ∧ $oneMoves);
+expr $accept : Fm = ($allCode ∧ $allFinal) ∨ ($codeN ∧ $final) ∨ ($oneCode ∧ $oneFinal);
+
+expr $begins : Fm = ∀j p, ZeroAt(j) ∧ $init → Edge(h,j,p);
+expr $closed : Fm = ∀j l p q, j ∈ n ∧ NextAt(j,l) ∧ Edge(h,j,p) ∧ $transition → Edge(h,l,q);
+expr $hits : Fm = ∃p, Edge(h,n,p) ∧ $accept;
+expr $recognizes : Fm = ∃n, EndsAt(i,n) ∧ (∀h, $begins ∧ $closed → $hits);
+
+// Separate exactly the self-rejecting descriptions from a word space.
+// All machine data above are generated from the actual three inputs.
+proof Catalogue in ZFC : ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ ($known ∧ ¬$recognizes)
+    := Separation;

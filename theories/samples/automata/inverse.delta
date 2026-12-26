@@ -1,0 +1,33 @@
+import "../../godel/logic.delta";
+
+// c relates descriptions to codes, r relates words to parsed values.
+// The two local obligations allow a partial parser: nothing requires
+// that every binary word be a code.
+symbol c : Name;
+abbr Back($c:Name,$r:Name):Fm =
+    ∀x z, Edge($c,x,z) → Edge($r,z,x);
+abbr FunctionalRead($r:Name):Fm =
+    ∀z x y, Edge($r,z,x) → (Edge($r,z,y) → x = y);
+expr $spec : Fm = Back(c,r) ∧ FunctionalRead(r);
+expr $collision : Fm = Edge(c,x,z) ∧ Edge(c,y,z);
+
+proof AtCode in ZFC : $spec → ($collision → x = y) {
+    1. Back(c,r) → (∀z, Edge(c,x,z) → Edge(r,z,x)) by Inst with $t := x;
+    2. Back(c,r) → (∀z, Edge(c,y,z) → Edge(r,z,y)) by Inst with $t := y;
+    3. (∀z, Edge(c,x,z) → Edge(r,z,x)) → (Edge(c,x,z) → Edge(r,z,x)) by Inst with $t := z;
+    4. (∀z, Edge(c,y,z) → Edge(r,z,y)) → (Edge(c,y,z) → Edge(r,z,y)) by Inst with $t := z;
+    5. FunctionalRead(r) → (∀x y, Edge(r,z,x) → (Edge(r,z,y) → x = y)) by Inst with $t := z;
+    6. (∀x y, Edge(r,z,x) → (Edge(r,z,y) → x = y)) → (∀y, Edge(r,z,x) → (Edge(r,z,y) → x = y)) by Inst with $t := x;
+    7. (∀y, Edge(r,z,x) → (Edge(r,z,y) → x = y)) → (Edge(r,z,x) → (Edge(r,z,y) → x = y)) by Inst with $t := y;
+    8. $spec ∧ $collision → Back(c,r) by (proof ZFC.Chain proof ZFC.Left proof ZFC.Left);
+    9. $spec ∧ $collision → $collision by (proof ZFC.Right);
+    10. $spec ∧ $collision → Edge(r,z,x)
+        by (proof ZFC.Under (proof ZFC.Chain 8 (proof ZFC.Chain 1 3)) (proof ZFC.Chain 9 proof ZFC.Left));
+    11. $spec ∧ $collision → Edge(r,z,y)
+        by (proof ZFC.Under (proof ZFC.Chain 8 (proof ZFC.Chain 2 4)) (proof ZFC.Chain 9 proof ZFC.Right));
+    12. $spec ∧ $collision → (Edge(r,z,x) → (Edge(r,z,y) → x = y))
+        by (proof ZFC.Chain (proof ZFC.Chain proof ZFC.Left proof ZFC.Right) (proof ZFC.Chain 5 (proof ZFC.Chain 6 7)));
+    13. $spec → ($collision → x = y) by (proof ZFC.Curry (proof ZFC.Under (proof ZFC.Under 12 10) 11));
+}
+proof Injective in ZFC : ∀c r, $spec → (∀x y z, $collision → x = y)
+    := Gen Gen (proof ZFC.Generalize (proof ZFC.Generalize (proof ZFC.Generalize proof ZFC.AtCode)));

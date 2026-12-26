@@ -1,0 +1,156 @@
+import "run.delta";
+
+// Certificates about finite graphs. These rules belong to the sample,
+// not to the ZFC used by runs.delta. They inspect the supplied output;
+// no condition calls either compiler.
+system Audit using Automata {
+    derive Certificate;
+    condition covers($g:Graph,$d:Table);
+    condition layout($r:Rx,$g:Graph);
+    rule CheckTable($g:Graph,$d:Table) {
+        where covers($g,$d);
+        conclude Frame($g,$d);
+    }
+    rule CheckEdges($r:Rx,$g:Graph) {
+        where layout($r,$g);
+        conclude Wiring($r,$g);
+    }
+    rule Compose($r:Rx,$g:Graph,$d:Table) {
+        premise Wiring($r,$g);
+        premise Frame($g,$d);
+        conclude Compiled($r,$d);
+    }
+}
+
+implement Audit.covers {
+    private both($a:Bool,$b:Bool)->Bool {
+        match $a { true => $b, false => false }
+    }
+    private has($q:State,$s:States)->Bool {
+        match $s {
+            Nil => false,
+            Cons($x,$rest) => found(eq($q,$x),$q,$rest)
+        }
+    }
+    private found($hit:Bool,$q:State,$rest:States)->Bool {
+        match $hit { true => true, false => has($q,$rest) }
+    }
+    private included($s:States,$t:States)->Bool {
+        match $s {
+            Nil => true,
+            Cons($x,$rest) => both(has($x,$t),included($rest,$t))
+        }
+    }
+    private same($s:States,$t:States)->Bool {
+        both(included($s,$t),included($t,$s))
+    }
+    private accepting($s:States,$f:States)->Flag {
+        match $s {
+            Nil => No,
+            Cons($q,$rest) => any(has($q,$f),$rest,$f)
+        }
+    }
+    private any($hit:Bool,$rest:States,$f:States)->Flag {
+        match $hit { true => Yes, false => accepting($rest,$f) }
+    }
+
+    // Follow one labelled edge out of q. No test of paths of bounded length.
+    private arcs($q:State,$l:Label,$es:Edges,$tail:States)->States {
+        match $es {
+            End => $tail,
+            Arc($p,$k,$b,$rest) =>
+                push(both(eq($q,$p),eq($l,$k)),$b,arcs($q,$l,$rest,$tail))
+        }
+    }
+    private push($ok:Bool,$q:State,$tail:States)->States {
+        match $ok { true => Cons($q,$tail), false => $tail }
+    }
+    // DFS from the frontier, independent of the compiler's repeated scans.
+    private reach($todo:States,$seen:States,$es:Edges)->States {
+        match $todo {
+            Nil => $seen,
+            Cons($q,$tail) => expand(has($q,$seen),$q,$tail,$seen,$es)
+        }
+    }
+    private expand($old:Bool,$q:State,$tail:States,$seen:States,$es:Edges)->States {
+        match $old {
+            true => reach($tail,$seen,$es),
+            false => reach(arcs($q,Skip,$es,$tail),Cons($q,$seen),$es)
+        }
+    }
+    private next($xs:States,$bit:Bit,$es:Edges)->States {
+        match $xs {
+            Nil => Nil,
+            Cons($q,$rest) => arcs($q,On($bit),$es,next($rest,$bit,$es))
+        }
+    }
+    private present($s:States,$rows:Rows)->Bool {
+        match $rows {
+            Done => false,
+            Row($x,_,_,_,$tail) => locate(eq($x,$s),$s,$tail)
+        }
+    }
+    private locate($hit:Bool,$s:States,$tail:Rows)->Bool {
+        match $hit { true => true, false => present($s,$tail) }
+    }
+    private step($x:States,$bit:Bit,$y:States,$es:Edges,$all:Rows)->Bool {
+        both(present($y,$all),same($y,reach(next($x,$bit,$es),Nil,$es)))
+    }
+    private rows($rs:Rows,$all:Rows,$es:Edges,$f:States)->Bool {
+        match $rs {
+            Done => true,
+            Row($x,$answer,$a,$b,$tail) =>
+                both(eq(present($x,$tail),false),
+                both(eq(accepting($x,$f),$answer),
+                both(step($x,A,$a,$es,$all),
+                both(step($x,B,$b,$es,$all),rows($tail,$all,$es,$f)))))
+        }
+    }
+    private verify($m:Table,$q:State,$f:States,$es:Edges)->Bool {
+        match $m {
+            Det($start,$all) =>
+                both(present($start,$all),
+                both(same($start,reach(Cons($q,Nil),Nil,$es)),rows($all,$all,$es,$f)))
+        }
+    }
+    match $g { Nondet($q,$f,$es) => verify($d,$q,$f,$es) }
+}
+
+// Consume a fragment in preorder. Repeated path variables enforce that
+// both exits, loops and connector edges touch exactly the right ports.
+implement Audit.layout {
+    private consume($part:Fragment)->Edges {
+        match $part {
+            Piece(Void,_,$es) => $es,
+            Piece(Eps,$p,Arc(Entry($p),Skip,Out($p),$es)) => $es,
+            Piece(Lit($b),$p,Arc(Entry($p),On($b),Out($p),$es)) => $es,
+            Piece(Alt($x,$y),$p,
+                Arc(Entry($p),Skip,Entry(L($p)),
+                Arc(Entry($p),Skip,Entry(R($p)),
+                Arc(Out(L($p)),Skip,Out($p),
+                Arc(Out(R($p)),Skip,Out($p),$es))))) =>
+                    consume(Piece($y,R($p),consume(Piece($x,L($p),$es)))),
+            Piece(Cat($x,$y),$p,
+                Arc(Entry($p),Skip,Entry(L($p)),
+                Arc(Out(L($p)),Skip,Entry(R($p)),
+                Arc(Out(R($p)),Skip,Out($p),$es)))) =>
+                    consume(Piece($y,R($p),consume(Piece($x,L($p),$es)))),
+            Piece(Star($x),$p,
+                Arc(Entry($p),Skip,Out($p),
+                Arc(Entry($p),Skip,Entry(L($p)),
+                Arc(Out(L($p)),Skip,Entry(L($p)),
+                Arc(Out(L($p)),Skip,Out($p),$es))))) =>
+                    consume(Piece($x,L($p),$es))
+        }
+    }
+    match $g {
+        Nondet(Entry(Root),Cons(Out(Root),Nil),$es) => eq(consume(Piece($r,Root,$es)),End),
+        _ => false
+    }
+}
+
+proof schema Verify($r:Rx,$g:Graph,$d:Table) in Audit : Compiled($r,$d) {
+    1. Wiring($r,$g) by CheckEdges;
+    2. Frame($g,$d) by CheckTable;
+    3. Compiled($r,$d) by Compose from 1,2;
+}

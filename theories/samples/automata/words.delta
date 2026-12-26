@@ -1,0 +1,66 @@
+import "numbers.delta";
+
+// A word is the set of its B positions, with one extra marker at its
+// length n. The first input symbol has position 0. Empty is {0}.
+symbol m, n, l, c, e, f, g, h, p, q, s, v : Name;
+abbr ZeroAt($n:Name):Fm = ∀z, ¬(z ∈ $n);
+abbr NextAt($m:Name,$n:Name):Fm = ∀z, z ∈ $n ↔ z ∈ $m ∨ z = $m;
+abbr EndsAt($s:Name,$n:Name):Fm =
+    $n ∈ $s ∧ (∀l, l ∈ $s → l ∈ $n ∨ l = $n);
+abbr Marked($s:Name,$w:Name):Fm =
+    ∃n, n ∈ $w ∧ EndsAt($s,n);
+abbr SubsetOf($s:Name,$w:Name):Fm =
+    ∀y, y ∈ $s → y ∈ $w;
+abbr BinaryWords($w:Name,$v:Name):Fm =
+    ∀i, i ∈ $v ↔ SubsetOf(i,$w) ∧ Marked(i,$w);
+
+// Power gives a bound on all finite bit strings. Separation removes
+// subsets with no last marker, including infinite unbounded subsets.
+expr $power : Fm = ∀i, i ∈ p ↔ SubsetOf(i,w);
+expr $marked : Fm = ∀i, i ∈ v ↔ i ∈ p ∧ Marked(i,w);
+expr $bounds : Fm = $marked ∧ $power;
+
+proof schema Intersect($a:Fm,$b:Fm,$p:Fm) in ZFC :
+    ($a → $b) → ($a ∧ $p → $b ∧ $p) {
+    1. ($a → $b) ∧ ($a ∧ $p) → $a ∧ $p by (proof ZFC.Right);
+    2. ($a → $b) ∧ ($a ∧ $p) → $b by (proof ZFC.Under proof ZFC.Left (proof ZFC.Chain 1 proof ZFC.Left));
+    3. ($a → $b) → ($a ∧ $p → $b ∧ $p)
+        by (proof ZFC.Curry (proof ZFC.Both 2 (proof ZFC.Chain 1 proof ZFC.Right)));
+}
+proof schema Restricted($h:Fm,$a:Fm,$b:Fm,$c:Fm,$p:Fm) in ZFC :
+    $h → ($a ↔ $c ∧ $p) {
+    1. premise $h → ($a ↔ $b ∧ $p);
+    2. premise $h → ($b ↔ $c);
+    3. $h → ($b ∧ $p → $c ∧ $p) by (proof ZFC.Chain 2 (proof ZFC.Chain proof ZFC.Forward proof ZFC.Intersect));
+    4. $h → ($c ∧ $p → $b ∧ $p) by (proof ZFC.Chain 2 (proof ZFC.Chain proof ZFC.Reverse proof ZFC.Intersect));
+    5. $h → ($a → $c ∧ $p) by (proof ZFC.Combine 3 (proof ZFC.Chain 1 proof ZFC.Forward) proof ZFC.Compose);
+    6. $h → ($c ∧ $p → $a) by (proof ZFC.Combine (proof ZFC.Chain 1 proof ZFC.Reverse) 4 proof ZFC.Compose);
+    7. $h → ($a ↔ $c ∧ $p) by proof ZFC.Equiv from 5,6;
+}
+proof schema Introduce($x:Name,$t:Term,$p:Fm,$q:Fm) in ZFC : $q → (∃$x, $p) {
+    1. (∀$x, ¬$p) → ¬$q by Inst with $t := $t;
+    2. $q → (∃$x, $p) by (proof ZFC.Chain (MP proof ZFC.FlipNeg 1) ExistsIn);
+}
+
+proof WordSpace in ZFC : ∀w, ∃v, BinaryWords(w,v) {
+    1. ∀a, ∃b, ∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ a by Power;
+    2. (∀a, ∃b, ∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ a) →
+        (∃b, ∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ w) by Inst with $t := w;
+    3. ∃b, ∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ w by MP from 2,1;
+    4. (∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ w) → (i ∈ b ↔ SubsetOf(i,w)) by Inst with $t := i;
+    5. (∀x, x ∈ b ↔ ∀y, y ∈ x → y ∈ w) → (∀i, i ∈ b ↔ SubsetOf(i,w)) by proof ZFC.Generalize from 4;
+    6. (∀i, i ∈ b ↔ SubsetOf(i,w)) → (∃p, $power) by proof ZFC.Introduce(p,b,$power,∀i, i ∈ b ↔ SubsetOf(i,w));
+    7. ∃p, $power by (MP (proof ZFC.Eliminate (proof ZFC.Chain 5 6)) 3);
+
+    8. ∀p, ∃v, $marked by Separation;
+    9. (∀p, ∃v, $marked) → (∃v, $marked) by Inst with $t := p;
+    10. $marked → (i ∈ v ↔ i ∈ p ∧ Marked(i,w)) by Inst with $t := i;
+    11. $power → (i ∈ p ↔ SubsetOf(i,w)) by Inst with $t := i;
+    12. $bounds → (i ∈ v ↔ SubsetOf(i,w) ∧ Marked(i,w))
+        by (proof ZFC.Restricted (proof ZFC.Chain proof ZFC.Left 10) (proof ZFC.Chain proof ZFC.Right 11));
+    13. $bounds → BinaryWords(w,v) by proof ZFC.Generalize from 12;
+    14. $marked → ($power → (∃v, BinaryWords(w,v)))
+        by (proof ZFC.Curry (proof ZFC.Chain 13 proof ZFC.Witness));
+    15. $power → (∃v, BinaryWords(w,v)) by (MP (proof ZFC.Eliminate 14) (MP 9 8));
+    16. ∀w, ∃v, BinaryWords(w,v) by (Gen (MP (proof ZFC.Eliminate 15) 7));
+}

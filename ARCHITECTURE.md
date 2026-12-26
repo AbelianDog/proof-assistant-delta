@@ -1,4 +1,8 @@
-# Delta 0.35.1 实现地图
+# Delta 0.35.2 实现地图
+
+## 自动机实验的核验范围
+
+[Automata](theories/samples/automata/main.delta) 使用既有的 ZFC 分离、无穷、幂集等规则。[Audit](theories/samples/automata/certify.delta) 在独立对象系统中用侧条件核对给定图和转移表。两者间没有自动导入定理的入口。[Catalogue](theories/samples/automata/catalogue.delta) 翻译出 ZFC 公式后仍由 ZFC 的规则证明分离实例。编译器、解码器和验表程序均在样例里定义。
 
 ## 句法树共享
 

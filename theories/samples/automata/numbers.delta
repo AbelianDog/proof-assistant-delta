@@ -1,0 +1,61 @@
+import "../../godel/logic.delta";
+
+// The body of Infinity, with the names used in zf.delta.
+abbr InductiveSet($s:Name):Fm =
+    (∃x, x ∈ $s ∧ ∀z, ¬(z ∈ x)) ∧
+    (∀x, x ∈ $s → ∃y, y ∈ $s ∧ ∀z, z ∈ y ↔ z ∈ x ∨ z = x);
+abbr Natural($m:Name):Fm = ∀b, InductiveSet(b) → $m ∈ b;
+abbr Omega($s:Name):Fm = ∀i, i ∈ $s ↔ Natural(i);
+
+proof schema Equiv($h:Fm,$p:Fm,$q:Fm) in ZFC : $h → ($p ↔ $q) {
+    1. premise $h → ($p → $q);
+    2. premise $h → ($q → $p);
+    3. $h → ($p ↔ $q) by (proof ZFC.Chain (proof ZFC.Both 1 2) IffIn);
+}
+
+proof schema DropBound($p:Fm,$q:Fm,$r:Fm) in ZFC :
+    ($r ↔ $p ∧ $q) → (($q → $p) → ($r ↔ $q)) {
+    1. ($r ↔ $p ∧ $q) ∧ ($q → $p) → ($r ↔ $p ∧ $q) by (proof ZFC.Left);
+    2. ($r ↔ $p ∧ $q) ∧ ($q → $p) → ($q → $p) by (proof ZFC.Right);
+    3. ($r ↔ $p ∧ $q) ∧ ($q → $p) → ($r → $q)
+        by (proof ZFC.Chain 1 (proof ZFC.Chain proof ZFC.Forward (MP proof ZFC.Compose proof ZFC.Right)));
+    4. ($r ↔ $p ∧ $q) ∧ ($q → $p) → ($q → $p ∧ $q)
+        by (proof ZFC.Chain 2 (proof ZFC.Chain (MP proof ZFC.Compose proof ZFC.PairIntro) proof ZFC.Contract));
+    5. ($r ↔ $p ∧ $q) ∧ ($q → $p) → ($q → $r)
+        by (proof ZFC.Combine (proof ZFC.Chain 1 proof ZFC.Reverse) 4 proof ZFC.Compose);
+    6. ($r ↔ $p ∧ $q) → (($q → $p) → ($r ↔ $q)) by (proof ZFC.Curry (proof ZFC.Equiv 3 5));
+}
+
+expr $cut : Fm = ∀i, i ∈ w ↔ i ∈ a ∧ Natural(i);
+expr $given : Fm = $cut ∧ InductiveSet(a);
+
+// Separate the common members of every inductive set inside one
+// inductive set. Membership in the result no longer depends on a.
+proof Naturals in ZFC : ∃w, Omega(w) {
+    1. ∃a, InductiveSet(a) by Infinity;
+    2. ∀a, ∃w, $cut by Separation;
+    3. (∀a, ∃w, $cut) → (∃w, $cut) by Inst with $t := a;
+    4. Natural(i) → (InductiveSet(a) → i ∈ a) by Inst with $t := a;
+    5. $cut → (i ∈ w ↔ i ∈ a ∧ Natural(i)) by Inst with $t := i;
+    6. $given → (Natural(i) → i ∈ a) by (proof ZFC.Chain proof ZFC.Right (MP proof ZFC.Swap 4));
+    7. $given → (i ∈ w ↔ Natural(i))
+        by (proof ZFC.Combine (proof ZFC.Chain proof ZFC.Left 5) 6 proof ZFC.DropBound);
+    8. $given → Omega(w) by proof ZFC.Generalize from 7;
+    9. $cut → (InductiveSet(a) → (∃w, Omega(w)))
+        by (proof ZFC.Curry (proof ZFC.Chain 8 proof ZFC.Witness));
+    10. (∃w, $cut) → (InductiveSet(a) → (∃w, Omega(w))) by proof ZFC.Eliminate from 9;
+    11. InductiveSet(a) → (∃w, Omega(w)) by (MP 10 (MP 3 2));
+    12. ∃w, Omega(w) by (MP (proof ZFC.Eliminate 11) 1);
+}
+
+proof NumberInduction in ZFC : ∀w a, Omega(w) → (InductiveSet(a) → (∀i, i ∈ w → i ∈ a)) {
+    1. Omega(w) → (i ∈ w ↔ Natural(i)) by Inst with $t := i;
+    2. Natural(i) → (InductiveSet(a) → i ∈ a) by Inst with $t := a;
+    3. Omega(w) ∧ InductiveSet(a) → (i ∈ w → Natural(i))
+        by (proof ZFC.Chain proof ZFC.Left (proof ZFC.Chain 1 proof ZFC.Forward));
+    4. Omega(w) ∧ InductiveSet(a) → (Natural(i) → i ∈ a)
+        by (proof ZFC.Chain proof ZFC.Right (MP proof ZFC.Swap 2));
+    5. Omega(w) ∧ InductiveSet(a) → (i ∈ w → i ∈ a) by (proof ZFC.Combine 4 3 proof ZFC.Compose);
+    6. Omega(w) ∧ InductiveSet(a) → (∀i, i ∈ w → i ∈ a) by proof ZFC.Generalize from 5;
+    7. ∀w a, Omega(w) → (InductiveSet(a) → (∀i, i ∈ w → i ∈ a)) by (Gen Gen (proof ZFC.Curry 6));
+}

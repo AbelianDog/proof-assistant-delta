@@ -1,6 +1,8 @@
-# Delta 0.35.1
+# Delta 0.35.2
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.35.2 的[自动机实验](theories/samples/automata/README.md)用 ZFC 核验基于转移图的对角定理，另用 Delta 检查具体编译表、解码和自输入。可先运行 `./delta --brief --fuel=3000000000 theories/samples/automata/catalogue.delta`。
 
 0.35.1 共享重复的句法子树，降低长证明的内存占用。[Q 不完备性项目](theories/godel/README.md)采用 Gödel–Rosser 论证，只假设 Q 一致。已核验 Q 的有限检查推导模式和 ZFC 的条件定理。[Q 到 PA 的翻译](theories/godel/pa.delta)重放五份证明。证明编码、逐数码可表示性和实际不动点仍待形式化。
 

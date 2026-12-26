@@ -14,7 +14,7 @@ translation Binary: DFA -> DFA {
         match $q {
             Q => Read(A,Read(A,$w)),
             Next($s) => Read(A,Read(B,Binary.state($s,$w))),
-            In($p) => Read(B,Read(A,Binary.path($p,$w))),
+            Entry($p) => Read(B,Read(A,Binary.path($p,$w))),
             Out($p) => Read(B,Read(B,Binary.path($p,$w)))
         }
     }

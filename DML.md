@@ -1,4 +1,4 @@
-# DML 0.35.1 使用手册
+# DML 0.35.2 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -527,6 +527,8 @@ print $image;
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 
 [自动机实验](theories/samples/automata/run.delta)用 `compose table = Thompson.machine then Subset.table;` 将正则表达式直接编译成 DFA。[自输入示例](theories/samples/automata/binary.delta)分别编码原表达式和目标机器，说明为什么要保留源对象。
+
+如需进一步在 ZFC 中谈论编译结果，见[位置编码](theories/samples/automata/bridge.delta)与[转移表翻译](theories/samples/automata/catalogue.delta)。在这个例子中，`expr $moves : Fm = translate Extract.delta($compiled);` 把已有表变成含自由名字的公式。源码用 i 表示输入字，j 表示读到的位置，p 和 q 表示前后状态。引用时由外层量词绑定这些名字。为和集合论的 In 共存，本例中的入口状态从 In(p) 改名为 Entry(p)，其比特编码保持不变。
 
 ### 把系统定义传给翻译
 

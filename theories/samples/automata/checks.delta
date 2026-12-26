@@ -1,0 +1,38 @@
+import "decode.delta";
+import "examples.delta";
+import "certify.delta";
+
+proof Fork in Audit : Frame($fork,$forkD) := CheckTable;
+proof Prefix in Audit : Frame($n,$compiled) := CheckTable;
+
+expr $endsGraph : Graph = translate Thompson.machine($endsA);
+proof Ends in Audit : Compiled($endsA,$dfa) {
+    1. Compiled($endsA,$dfa) by proof Audit.Verify($endsA,$endsGraph,$dfa);
+}
+
+expr $cycleGraph : Graph = translate Thompson.machine($loop);
+proof Cycle in Audit : Compiled($loop,$loopD) {
+    1. Compiled($loop,$loopD) by proof Audit.Verify($loop,$cycleGraph,$loopD);
+}
+
+expr $none : Rx = Void;
+expr $noneGraph : Graph = translate Thompson.machine($none);
+expr $noneD : Table = translate Compile.table($none);
+proof Nothing in Audit : Compiled($none,$noneD) {
+    1. Compiled($none,$noneD) by proof Audit.Verify($none,$noneGraph,$noneD);
+}
+
+expr $dc : Word = translate Binary.code($compiled);
+expr $nc : Word = translate GraphCode.code($n);
+expr $rc : Word = translate PatternCode.code($endsA);
+expr $dd : Description = translate Decode.read($dc);
+expr $nd : Description = translate Decode.read($nc);
+expr $rd : Description = translate Decode.read($rc);
+
+proof TableRecovered in Codes : Restores(Program($compiled),$dd) := Exact;
+proof GraphRecovered in Codes : Restores(Machine($n),$nd) := Exact;
+proof PatternRecovered in Codes : Restores(Pattern($endsA),$rd) := Exact;
+
+expr $cycleCode : Word = translate GraphCode.code($cycleGraph);
+expr $cycleRead : Description = translate Decode.read($cycleCode);
+proof PortsRecovered in Codes : Restores(Machine($cycleGraph),$cycleRead) := Exact;

@@ -1,0 +1,54 @@
+import "numbers.delta";
+
+// Two sets given by the same membership specification are equal.
+// The set argument of the specification must be fresh for Separation.
+proof schema UniqueExtension($p:Fm) in ZFC :
+    (∀z, z ∈ x ↔ $p) → ((∀z, z ∈ y ↔ $p) → x = y) {
+    1. (∀z, z ∈ x ↔ $p) → (z ∈ x ↔ $p) by Inst with $t := z;
+    2. (∀z, z ∈ y ↔ $p) → (z ∈ y ↔ $p) by Inst with $t := z;
+    3. (∀z, z ∈ x ↔ $p) ∧ (∀z, z ∈ y ↔ $p) → (z ∈ x ↔ $p)
+        by (proof ZFC.Chain proof ZFC.Left 1);
+    4. (∀z, z ∈ x ↔ $p) ∧ (∀z, z ∈ y ↔ $p) → (z ∈ y ↔ $p)
+        by (proof ZFC.Chain proof ZFC.Right 2);
+    5. (∀z, z ∈ x ↔ $p) ∧ (∀z, z ∈ y ↔ $p) → (z ∈ x → z ∈ y)
+        by (proof ZFC.Combine (proof ZFC.Chain 4 proof ZFC.Reverse) (proof ZFC.Chain 3 proof ZFC.Forward) proof ZFC.Compose);
+    6. (∀z, z ∈ x ↔ $p) ∧ (∀z, z ∈ y ↔ $p) → (z ∈ y → z ∈ x)
+        by (proof ZFC.Combine (proof ZFC.Chain 3 proof ZFC.Reverse) (proof ZFC.Chain 4 proof ZFC.Forward) proof ZFC.Compose);
+    7. (∀z, z ∈ x ↔ $p) ∧ (∀z, z ∈ y ↔ $p) → (∀z, z ∈ x ↔ z ∈ y)
+        by (proof ZFC.Generalize (proof ZFC.Equiv 5 6));
+    8. (∀x y, (∀z, z ∈ x ↔ z ∈ y) → x = y) → (∀y, (∀z, z ∈ x ↔ z ∈ y) → x = y)
+        by Inst with $t := x;
+    9. (∀y, (∀z, z ∈ x ↔ z ∈ y) → x = y) → ((∀z, z ∈ x ↔ z ∈ y) → x = y)
+        by Inst with $t := y;
+    10. (∀z, z ∈ x ↔ $p) → ((∀z, z ∈ y ↔ $p) → x = y)
+        by (proof ZFC.Curry (proof ZFC.Chain 7 (MP 9 (MP 8 Ext))));
+}
+
+proof schema UniqueSubset($p:Fm) in ZFC :
+    ∀a, ∃x, (∀z, z ∈ x ↔ z ∈ a ∧ $p) ∧ (∀y, (∀z, z ∈ y ↔ z ∈ a ∧ $p) → x = y) {
+    1. ∀a, ∃x, ∀z, z ∈ x ↔ z ∈ a ∧ $p by Separation;
+    2. (∀a, ∃x, ∀z, z ∈ x ↔ z ∈ a ∧ $p) → (∃x, ∀z, z ∈ x ↔ z ∈ a ∧ $p) by Inst with $t := a;
+    3. (∀z, z ∈ x ↔ z ∈ a ∧ $p) → (∀y, (∀z, z ∈ y ↔ z ∈ a ∧ $p) → x = y)
+        by (proof ZFC.Generalize proof ZFC.UniqueExtension);
+    4. (∀z, z ∈ x ↔ z ∈ a ∧ $p) →
+        (∃x, (∀z, z ∈ x ↔ z ∈ a ∧ $p) ∧ (∀y, (∀z, z ∈ y ↔ z ∈ a ∧ $p) → x = y))
+        by (proof ZFC.Chain (proof ZFC.Both proof ZFC.Id 3) proof ZFC.Witness);
+    5. ∀a, ∃x, (∀z, z ∈ x ↔ z ∈ a ∧ $p) ∧ (∀y, (∀z, z ∈ y ↔ z ∈ a ∧ $p) → x = y)
+        by (Gen (MP (proof ZFC.Eliminate 4) (MP 2 1)));
+}
+
+// a is the state universe, s the current subset, r a letter relation,
+// e the epsilon relation. Closure is the intersection of all closed
+// supersets; for an automaton all edges have endpoints in a.
+symbol s, e, p, q, h, f : Name;
+abbr ClosedUnder($h:Name,$e:Name):Fm =
+    ∀p q, p ∈ $h ∧ Edge($e,p,q) → q ∈ $h;
+expr $start : Fm = ∀h, (i ∈ h ∧ ClosedUnder(h,e)) → z ∈ h;
+expr $step : Fm = ∀h, ((∀p q, p ∈ s ∧ Edge(r,p,q) → q ∈ h) ∧ ClosedUnder(h,e)) → z ∈ h;
+
+proof StartUnique in ZFC :
+    ∀i e a, ∃x, (∀z, z ∈ x ↔ z ∈ a ∧ $start) ∧ (∀y, (∀z, z ∈ y ↔ z ∈ a ∧ $start) → x = y)
+    := Gen Gen proof ZFC.UniqueSubset;
+proof StepUnique in ZFC :
+    ∀s r e a, ∃x, (∀z, z ∈ x ↔ z ∈ a ∧ $step) ∧ (∀y, (∀z, z ∈ y ↔ z ∈ a ∧ $step) → x = y)
+    := Gen Gen Gen proof ZFC.UniqueSubset;

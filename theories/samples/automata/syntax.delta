@@ -4,7 +4,7 @@ language Automata {
     Word ::= Empty | Read(Bit,Word);
     Rx ::= Void | Eps | Lit(Bit) | Alt(Rx,Rx) | Cat(Rx,Rx) | Star(Rx);
     Path ::= Root | L(Path) | R(Path);
-    State ::= Q | Next(State) | In(Path) | Out(Path);
+    State ::= Q | Next(State) | Entry(Path) | Out(Path);
     States ::= Nil | Cons(State,States);
     Label ::= Skip | On(Bit);
     Edges ::= End | Arc(State,Label,State,Edges);
@@ -13,6 +13,12 @@ language Automata {
     Rows ::= Done | Row(States,Flag,States,States,Rows);
     Table ::= Det(States,Rows);
     Cursor ::= Triple(States,Word,Rows);
+    Fragment ::= Piece(Rx,Path,Edges);
+    Certificate ::= Frame(Graph,Table) | Wiring(Rx,Graph) | Compiled(Rx,Table);
+    Description ::= Pattern(Rx) | Machine(Graph) | Program(Table);
+    Parsed ::= PathAt(Path,Word) | StateAt(State,Word) | ListAt(States,Word)
+             | ArcsAt(Edges,Word) | RowsAt(Rows,Word) | TreeAt(Rx,Word);
+    Recovery ::= Restores(Description,Description);
     Result ::= Reads(Table,Word,Flag) | Opposite(Table,Word,Flag);
 }
 system Regex using Automata { derive Rx; }

@@ -1,0 +1,27 @@
+import "runs.delta";
+
+// c indexes initial states by source codes. a,b are letter transitions,
+// e is the silent relation and f the accepting states. o is the set of
+// descriptions being diagonalized. All are ordinary sets.
+expr $diagonal : Fm = ∀c a b e f o, ∃d,
+    (∀i, i ∈ d ↔ i ∈ o ∧ ¬$self) ∧ (∀i, i ∈ o → ¬($self ↔ i ∈ d));
+
+proof Automata in ZFC : ∃w v, Omega(w) ∧ (BinaryWords(w,v) ∧ $diagonal) {
+    1. ∃w, Omega(w) by proof ZFC.Naturals;
+    2. ∀w, ∃v, BinaryWords(w,v) by proof ZFC.WordSpace;
+    3. (∀w, ∃v, BinaryWords(w,v)) → (∃v, BinaryWords(w,v)) by Inst with $t := w;
+    4. ∀w, $diagonal by proof ZFC.MachineDiagonal;
+    5. (∀w, $diagonal) → $diagonal by Inst with $t := w;
+    6. BinaryWords(w,v) → (BinaryWords(w,v) ∧ $diagonal)
+        by (proof ZFC.Both proof ZFC.Id (MP K (MP 5 4)));
+    7. BinaryWords(w,v) → (Omega(w) → (Omega(w) ∧ (BinaryWords(w,v) ∧ $diagonal)))
+        by (proof ZFC.Chain 6 (MP proof ZFC.Swap proof ZFC.PairIntro));
+    8. BinaryWords(w,v) → (Omega(w) → (∃v, Omega(w) ∧ (BinaryWords(w,v) ∧ $diagonal)))
+        by (proof ZFC.Chain 7 (MP proof ZFC.Compose proof ZFC.Witness));
+    9. Omega(w) → (∃v, Omega(w) ∧ (BinaryWords(w,v) ∧ $diagonal))
+        by (MP (proof ZFC.Eliminate 8) (MP 3 2));
+    10. Omega(w) → (∃w v, Omega(w) ∧ (BinaryWords(w,v) ∧ $diagonal))
+        by (proof ZFC.Chain 9 proof ZFC.Witness);
+    11. ∃w v, Omega(w) ∧ (BinaryWords(w,v) ∧ $diagonal)
+        by (MP (proof ZFC.Eliminate 10) 1);
+}

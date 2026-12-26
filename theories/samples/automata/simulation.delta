@@ -1,0 +1,114 @@
+import "numbers.delta";
+
+// a is a set of prefix lengths. b records failures of a simulation.
+// Foundation rules out a failure if each failure has a strictly earlier one.
+expr $early : Fm = ∃y, y ∈ x ∧ y ∈ b;
+expr $desc : Fm = ∀x, x ∈ b → $early;
+expr $min : Fm = x ∈ b ∧ (∀y, y ∈ x → ¬(y ∈ b));
+
+proof Descent in ZFC : $desc → ¬(∃x, x ∈ b) {
+    1. (∀y, y ∈ x → ¬(y ∈ b)) → (y ∈ x → ¬(y ∈ b)) by Inst with $t := y;
+    2. y ∈ x ∧ y ∈ b → ¬(y ∈ x → ¬(y ∈ b)) by AndOut;
+    3. y ∈ x ∧ y ∈ b → ¬(∀y, y ∈ x → ¬(y ∈ b)) by (proof ZFC.Chain 2 (MP proof ZFC.Contra 1));
+    4. $early → ¬(∀y, y ∈ x → ¬(y ∈ b)) by proof ZFC.Eliminate from 3;
+    5. $desc → (x ∈ b → $early) by Inst with $t := x;
+    6. $desc → (x ∈ b → ¬(∀y, y ∈ x → ¬(y ∈ b))) by (proof ZFC.Chain 5 (MP proof ZFC.Compose 4));
+    7. $desc → ¬$min by (proof ZFC.Chain 6 (proof ZFC.Chain proof ZFC.DNI (MP proof ZFC.Contra AndOut)));
+    8. $min → ¬$desc by (MP proof ZFC.FlipNeg 7);
+    9. (∃x, $min) → ¬$desc by proof ZFC.Eliminate from 8;
+    10. (∀a, (∃x, x ∈ a) → ∃x, x ∈ a ∧ ∀y, y ∈ x → ¬(y ∈ a)) →
+        ((∃x, x ∈ b) → (∃x, $min)) by Inst with $t := b;
+    11. (∃x, x ∈ b) → ¬$desc by (proof ZFC.Chain (MP 10 Foundation) 9);
+    12. $desc → ¬(∃x, x ∈ b) by (MP proof ZFC.FlipNeg 11);
+}
+
+// $px and $py must be the same property at x and y. Inst checks
+// this when a schema is replayed, including absence of capture.
+proof schema EarlierFailure($px:Fm,$py:Fm) in ZFC :
+    (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → ((∃y, y ∈ x ∧ (y ∈ a ∧ ¬$py)) → $early) {
+    1. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → (y ∈ b ↔ y ∈ a ∧ ¬$py) by Inst with $t := y;
+    2. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → (y ∈ a ∧ ¬$py → y ∈ b) by (proof ZFC.Chain 1 proof ZFC.Reverse);
+    3. y ∈ x ∧ (y ∈ a ∧ ¬$py) → ((∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → y ∈ b)
+        by (proof ZFC.Chain proof ZFC.Right (MP proof ZFC.Swap 2));
+    4. y ∈ x ∧ (y ∈ a ∧ ¬$py) → ((∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → y ∈ x ∧ y ∈ b)
+        by (proof ZFC.Combine (proof ZFC.Chain proof ZFC.Left proof ZFC.PairIntro) 3 proof ZFC.Compose);
+    5. y ∈ x ∧ (y ∈ a ∧ ¬$py) → ((∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → $early)
+        by (proof ZFC.Chain 4 (MP proof ZFC.Compose proof ZFC.Witness));
+    6. (∃y, y ∈ x ∧ (y ∈ a ∧ ¬$py)) → ((∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → $early)
+        by proof ZFC.Eliminate from 5;
+    7. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → ((∃y, y ∈ x ∧ (y ∈ a ∧ ¬$py)) → $early)
+        by (MP proof ZFC.Swap 6);
+}
+
+// a local obligation may depend on x, but its universal closure h
+// must be independent of the set b chosen by Separation.
+proof schema NoFailure($px:Fm,$py:Fm,$h:Fm) in ZFC :
+    $h → (∀x, x ∈ a → $px) {
+    1. premise $h → (x ∈ a ∧ ¬$px → (∃y, y ∈ x ∧ (y ∈ a ∧ ¬$py)));
+    2. ∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ ¬$px by Separation;
+    3. (∀a, ∃b, ∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → (∃b, ∀x, x ∈ b ↔ x ∈ a ∧ ¬$px)
+        by Inst with $t := a;
+    4. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → (x ∈ b ↔ x ∈ a ∧ ¬$px) by Inst with $t := x;
+    5. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → (x ∈ b ↔ x ∈ a ∧ ¬$px) by (proof ZFC.Chain proof ZFC.Left 4);
+    6. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → (x ∈ b → (∃y, y ∈ x ∧ (y ∈ a ∧ ¬$py)))
+        by (proof ZFC.Combine (proof ZFC.Chain proof ZFC.Right 1) (proof ZFC.Chain 5 proof ZFC.Forward) proof ZFC.Compose);
+    7. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → (x ∈ b → $early)
+        by (proof ZFC.Combine (proof ZFC.Chain proof ZFC.Left proof ZFC.EarlierFailure) 6 proof ZFC.Compose);
+    8. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → ¬(∃x, x ∈ b)
+        by (proof ZFC.Chain (proof ZFC.Generalize 7) proof ZFC.Descent);
+    9. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → ¬(x ∈ b)
+        by (proof ZFC.Chain 8 (MP proof ZFC.Contra proof ZFC.Witness));
+    10. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → ¬(x ∈ a ∧ ¬$px)
+        by (proof ZFC.Under (proof ZFC.Chain 5 (proof ZFC.Chain proof ZFC.Reverse proof ZFC.Contra)) 9);
+    11. ¬(x ∈ a ∧ ¬$px) → (x ∈ a → ¬¬$px) by (proof ZFC.Chain (MP proof ZFC.Contra AndIn) proof ZFC.DNE);
+    12. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) ∧ $h → (x ∈ a → $px)
+        by (proof ZFC.Chain 10 (proof ZFC.Chain 11 (MP proof ZFC.Compose proof ZFC.DNE)));
+    13. (∀x, x ∈ b ↔ x ∈ a ∧ ¬$px) → ($h → (∀x, x ∈ a → $px))
+        by (proof ZFC.Curry (proof ZFC.Generalize 12));
+    14. $h → (∀x, x ∈ a → $px) by (MP (proof ZFC.Eliminate 13) (MP 3 2));
+}
+
+symbol g, l : Name;
+expr $agreeX : Fm = ∀z, Edge(g,x,z) ↔ Edge(l,x,z);
+expr $agreeY : Fm = ∀z, Edge(g,y,z) ↔ Edge(l,y,z);
+expr $local : Fm = ∀x, x ∈ a ∧ ¬$agreeX → (∃y, y ∈ x ∧ (y ∈ a ∧ ¬$agreeY));
+proof Prefixes in ZFC : ∀a g l, $local → (∀x, x ∈ a → $agreeX) {
+    1. $local → (x ∈ a ∧ ¬$agreeX → (∃y, y ∈ x ∧ (y ∈ a ∧ ¬$agreeY))) by Inst with $t := x;
+    2. $local → (∀x, x ∈ a → $agreeX) by proof ZFC.NoFailure from 1;
+    3. ∀a g l, $local → (∀x, x ∈ a → $agreeX) by (Gen Gen Gen 2);
+}
+
+// A determinized run l is read by flattening its state (a subset).
+// At the last position, acceptance means intersection with f is nonempty.
+symbol f : Name;
+abbr Hits($g:Name,$x:Name,$f:Name):Fm = ∃z, Edge($g,$x,z) ∧ z ∈ $f;
+
+proof schema Hit($p:Fm,$q:Fm,$s:Fm) in ZFC :
+    (∀z, $p → $q) → ((∃z, $p ∧ $s) → (∃z, $q ∧ $s)) {
+    1. (∀z, $p → $q) → ($p → $q) by Inst with $t := z;
+    2. $p ∧ $s → ((∀z, $p → $q) → $q) by (proof ZFC.Chain proof ZFC.Left (MP proof ZFC.Swap 1));
+    3. $p ∧ $s → ((∀z, $p → $q) → $s) by (proof ZFC.Chain proof ZFC.Right K);
+    4. $p ∧ $s → ((∀z, $p → $q) → $q ∧ $s)
+        by (proof ZFC.Combine (proof ZFC.Chain 2 (MP proof ZFC.Compose proof ZFC.PairIntro)) 3 S);
+    5. $p ∧ $s → ((∀z, $p → $q) → (∃z, $q ∧ $s)) by (proof ZFC.Chain 4 (MP proof ZFC.Compose proof ZFC.Witness));
+    6. (∃z, $p ∧ $s) → ((∀z, $p → $q) → (∃z, $q ∧ $s)) by proof ZFC.Eliminate from 5;
+    7. (∀z, $p → $q) → ((∃z, $p ∧ $s) → (∃z, $q ∧ $s)) by (MP proof ZFC.Swap 6);
+}
+
+proof FinalStates in ZFC : $agreeX → (Hits(g,x,f) ↔ Hits(l,x,f)) {
+    1. $agreeX → (Edge(g,x,z) ↔ Edge(l,x,z)) by Inst with $t := z;
+    2. $agreeX → (∀z, Edge(g,x,z) → Edge(l,x,z)) by (proof ZFC.Generalize (proof ZFC.Chain 1 proof ZFC.Forward));
+    3. $agreeX → (∀z, Edge(l,x,z) → Edge(g,x,z)) by (proof ZFC.Generalize (proof ZFC.Chain 1 proof ZFC.Reverse));
+    4. $agreeX → (Hits(g,x,f) ↔ Hits(l,x,f))
+        by (proof ZFC.Equiv (proof ZFC.Chain 2 proof ZFC.Hit) (proof ZFC.Chain 3 proof ZFC.Hit));
+}
+
+proof Simulation in ZFC : ∀a g l f, $local → (∀x, x ∈ a → (Hits(g,x,f) ↔ Hits(l,x,f))) {
+    1. $local → (x ∈ a ∧ ¬$agreeX → (∃y, y ∈ x ∧ (y ∈ a ∧ ¬$agreeY))) by Inst with $t := x;
+    2. $local → (∀x, x ∈ a → $agreeX) by proof ZFC.NoFailure from 1;
+    3. (∀x, x ∈ a → $agreeX) → (x ∈ a → $agreeX) by Inst with $t := x;
+    4. $local → (x ∈ a → (Hits(g,x,f) ↔ Hits(l,x,f)))
+        by (proof ZFC.Chain (proof ZFC.Chain 2 3) (MP proof ZFC.Compose proof ZFC.FinalStates));
+    5. ∀a g l f, $local → (∀x, x ∈ a → (Hits(g,x,f) ↔ Hits(l,x,f)))
+        by (Gen Gen Gen Gen (proof ZFC.Generalize 4));
+}

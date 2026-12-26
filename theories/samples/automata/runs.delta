@@ -1,0 +1,30 @@
+import "scheme.delta";
+import "words.delta";
+
+// Tag each state with its machine so that graphs for a whole family can
+// share the same alphabet. c links a source code to the initial state.
+// a and b consume A and B. e consumes nothing. f contains final states.
+// h is a candidate set of reachable (position,state) pairs.
+abbr Starts($c:Name,$code:Name,$history:Name):Fm =
+    ∀m p, (ZeroAt(m) ∧ Edge($c,$code,p)) → Edge($history,m,p);
+abbr Silent($e:Name,$history:Name):Fm =
+    ∀m p q, (Edge($history,m,p) ∧ Edge($e,p,q)) → Edge($history,m,q);
+abbr Advance($a:Name,$b:Name,$word:Name,$length:Name,$history:Name):Fm =
+    ∀m l p q, (m ∈ $length ∧ NextAt(m,l) ∧ Edge($history,m,p) ∧
+        ((¬(m ∈ $word) ∧ Edge($a,p,q)) ∨ (m ∈ $word ∧ Edge($b,p,q)))) → Edge($history,l,q);
+abbr Finish($f:Name,$length:Name,$history:Name):Fm =
+    ∃p, Edge($history,$length,p) ∧ p ∈ $f;
+
+// Every closed relation contains the least one. Quantification over h
+// lets us avoid choosing a particular numbering of paths or epsilon moves.
+abbr Accepts($w:Name,$c:Name,$a:Name,$b:Name,$e:Name,$f:Name,$code:Name,$word:Name):Fm =
+    ∃n, (n ∈ $w ∧ EndsAt($word,n)) ∧
+        (∀h, (Starts($c,$code,h) ∧ Silent($e,h) ∧ Advance($a,$b,$word,n,h)) → Finish($f,n,h));
+
+// This formula no longer has an arbitrary acceptance predicate r.
+// The six parameters are the number domain and the five graph components.
+expr $self : Fm = Accepts(w,c,a,b,e,f,i,i);
+proof MachineDiagonal in ZFC :
+    ∀w c a b e f o, ∃d,
+        (∀i, i ∈ d ↔ i ∈ o ∧ ¬$self) ∧ (∀i, i ∈ o → ¬($self ↔ i ∈ d))
+    := Gen Gen Gen Gen Gen Gen proof ZFC.DiagonalLanguage;
