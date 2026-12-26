@@ -64,10 +64,56 @@ Choice readChoice(Parser& p,const string& system,size_t earlier){
     auto name=p.name();
     return {name,name,ruleOf(system,name).args[2].args.size()};
 }
-vector<Choice> choices(Parser& p,const string& system,size_t earlier){
-    if(p.take("using")){
-        return p.list([&]{return readChoice(p,system,earlier);});
+// A named list is expanded at the use site, never installed in the system.
+struct RuleSet { string system; vector<Choice> entries; };
+map<string,RuleSet> ruleSets;
+vector<Choice> choiceList(Parser& p,const string& system,size_t earlier){
+    vector<Choice> result;
+    auto includeSet=[&](){
+        auto name=p.reference();
+        auto it=ruleSets.find(name);
+        require(it!=ruleSets.end(),"unknown ruleset "+name);
+        require(it->second.system==system,"wrong ruleset system "+name);
+        for(auto& entry:it->second.entries){
+            tick();
+            result.push_back(entry);
+        }
+    };
+    if(!p.take("(")){
+        includeSet();
+        return result;
     }
+    if(!p.take(")")){
+        do{
+            // A rule literally named ruleset remains usable on its own.
+            if(p.peek()=="ruleset"&&p.tokens.at(p.pos+1).first!=","&&
+               p.tokens.at(p.pos+1).first!=")"){
+                ++p.pos;
+                includeSet();
+            }else result.push_back(readChoice(p,system,earlier));
+        }while(p.take(","));
+        p.expect(")");
+    }
+    return result;
+}
+void ruleSetDef(Parser& p){
+    auto name=p.declaration();
+    require(!ruleSets.count(name),"duplicate ruleset "+name);
+    p.expect("in");
+    auto system=p.reference();
+    require(systems.count(system),"unknown ruleset system "+system);
+    p.expect("=");
+    auto entries=choiceList(p,system,0);
+    p.expect(";");
+    require(!entries.empty(),"empty ruleset");
+    // Keep the first occurrence so overlapping groups cannot grow exponentially.
+    set<string> seen;
+    vector<Choice> unique;
+    for(auto& c:entries)if(seen.insert(c.token).second)unique.push_back(move(c));
+    ruleSets.emplace(name,RuleSet{system,move(unique)});
+}
+vector<Choice> choices(Parser& p,const string& system,size_t earlier){
+    if(p.take("using"))return choiceList(p,system,earlier);
     vector<Choice> result;
     for(auto& r:systems.at(system).args)
         if(r.tag=="Rule")result.push_back({r.args[0].tag,r.args[0].tag,r.args[2].args.size()});
@@ -99,7 +145,13 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
     auto attempt=[&](){
         Parser term;
         term.file=p.location();
-        term.accessible=p.accessible;
+        // A public group may contain a private lemma. Only resolved
+        // citations from this candidate can occur in the synthetic term.
+        term.accessible=[&](const string& n){
+            return any_of(path.begin(),path.end(),[&](const Choice* c){
+                return c->citation&&c->name==n;
+            });
+        };
         // Names have already been qualified and checked by choices().
         for(auto c:path){
             if(c->citation)term.tokens.emplace_back("proof",0);

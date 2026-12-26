@@ -179,4 +179,45 @@ proof schema Step($x:F) in S : Rel(Rel($x,B),B) {
 proof Test in S : Rel(A,B) := simp via Back using (proof S.Step) close Done;
 """
         run("simp schema", schema, [], 0, "PASS S.Test")
+        witness.unlink()
+        groups = (root / "examples/proofs/pa-rulesets.delta").read_text()
+        grouped = pa[:pa.index("symbol x")] + groups[groups.index("symbol x"):]
+        run("rulesets PA", grouped, [save], 0, "PASS PA.Combined")
+        run("rulesets replay", grouped, [check], 0, "REPLAY PA.Nested")
+        run("rulesets restricted replay", grouped.replace("(AddZero, MulZero)", "(MulZero)"),
+            [check], 1, "disallowed witness step")
+        inline = grouped.replace("using Zeros", "using (AddZero, MulZero)").replace(
+            "using Arithmetic close", "using (AddZero, MulZero, AddSucc) close")
+        run("rulesets inline replay", inline, [check], 0, "REPLAY PA.Combined")
+        base = """language L { F ::= P | Q; }
+system S using L {
+    axiom First: P;
+    axiom Second: P;
+    axiom ruleset: P;
+    rule Next() { premise P; conclude Q; }
+}
+ruleset Starts in S = (Second, First);
+"""
+        run("rulesets order", base+"proof A in S:P := auto using Starts;", [], 0, ":= Second")
+        run("rulesets local", base+"""ruleset Step in S = (Next);
+proof A in S:Q { 1. P by First; 2. Q by auto using (ruleset Step, 1); }""", [], 0, ":= Next 1")
+        run("rulesets tactic", base+"""tactic Find in S { auto using Starts; }
+proof A in S:P := tactic Find;""", [], 0, ":= Second")
+        run("rulesets old name", base+"proof A in S:P := auto using (ruleset);", [], 0, ":= ruleset")
+        run("rulesets no new rule", base+"proof A in S:P := Starts;", [], 1, "unknown rule")
+        run("rulesets duplicate", base+"ruleset Starts in S = (First);", [], 1, "duplicate ruleset")
+        run("rulesets forward", base+"ruleset R in S = (ruleset R);", [], 1, "unknown ruleset")
+        run("rulesets empty", base+"ruleset Empty in S = ();", [], 1, "empty ruleset")
+        run("rulesets no local", base+"ruleset R in S = (1);", [], 1, "expected earlier line")
+        run("rulesets endpoint", base+"system T using L {} proof A in T:P := auto using Starts;",
+            [], 1, "wrong ruleset system")
+        run("rulesets simp restriction", grouped.replace("MulZero);","MulZero, proof FOL.Backward);"), [], 1, "premise-free binary")
+        lib.write_text("module Lib; language L { F ::= P; } system S using L { axiom A:P; } "
+                       "private proof Fact in S:P := A; private ruleset Hidden in S = (proof S.Fact); "
+                       "ruleset Public in S = (ruleset Hidden);")
+        client = 'import "lib.delta"; proof X in Lib.S:P := auto using Lib.Public;'
+        run("rulesets public", client, [], 0, "PASS Lib.S.X")
+        run("rulesets private", client.replace("Lib.Public","Lib.Hidden"), [], 1, "private or unimported")
+        run("rulesets private proof", client.replace("Lib.Public","(proof Lib.S.Fact)"),
+            [], 1, "private or unimported")
     return count

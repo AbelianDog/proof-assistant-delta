@@ -1,0 +1,18 @@
+import "../../theories/classical/pa/logic.delta";
+import "../../theories/classical/pa/substitution.delta";
+import "../../theories/classical/pa/pa.delta";
+
+symbol x : Var;
+
+ruleset Zeros in PA = (AddZero, MulZero);
+ruleset Arithmetic in PA = (ruleset Zeros, AddSucc);
+
+proof Sum in PA : x + Zero = x := auto using Zeros;
+proof Product in PA : x × Zero = Zero := auto using Zeros;
+
+tactic Reduce in PA {
+    simp via proof FOL.Backward using Arithmetic close Refl;
+}
+proof Nested in PA : (x + Zero) + S(Zero) = S(x) := tactic Reduce;
+proof Combined in PA : (x × Zero) + Zero = Zero :=
+    simp via proof FOL.Backward using Zeros close Refl;

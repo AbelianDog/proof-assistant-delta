@@ -1,4 +1,4 @@
-# DML 0.33.0 使用手册
+# DML 0.34.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -38,7 +38,7 @@ print Right.S.Result;
 | 翻译及其入口 | `T.f` | `Left.T.f` |
 | 源系统引用 | `S[[P]]` | `Left.S[[P]]` |
 
-语言、系统、证明、证明策略、翻译、缩写和表示声明默认公开。前置 `private` 限制外部按名访问，例如 `private proof First in S`。私有翻译不参与外部自动选择。公开声明仍能依赖私有声明，反射得到的证明或程序可能包含依赖的内容。命名模块中的 expr 与表达式模板仅在本文件有效。
+语言、系统、证明、证明策略、规则集、翻译、缩写和表示声明默认公开。前置 `private` 限制外部按名访问，例如 `private proof First in S`。私有翻译不参与外部自动选择。公开声明仍能依赖私有声明，反射得到的证明或程序可能包含依赖的内容。命名模块中的 expr 与表达式模板仅在本文件有效。
 
 命名模块 Client 在导入的系统 Left.S 上新写证明 Check 时，完整名字为 `Client.Left.S.Check`。无模块名的入口文件按原有惯例产生 `Left.S.Check`。同一个证明不能重复声明。模块名与证明所属的系统是两回事，引用另一个系统的证明仍须满足原有检查。
 
@@ -206,6 +206,27 @@ proof Again in S : Q {
 - `auto using (MP, Link, Given);` 限定搜索范围，调用处传入的前行自动加入候选。
 
 仅支持具体证明。可声明 private tactic。同名原始规则 tactic 优先。候选失败后继续下一分支，资源耗尽立即中断。全部失败且尝试过搜索时报告 Incomplete，否则报告无成功分支。下节的 .prf 也可保存和重放策略选出的证明项。完整例子见 [PA 策略](examples/proofs/pa-tactics.delta)。
+
+## 命名规则集
+
+要保存一段固定的规则复合，可以写 proof 或 proof schema。要保存如何尝试证明，可以写 tactic。若多处仅重复同一份 using 列表，可以给列表取名。
+
+```delta
+ruleset Zeros in PA = (AddZero, MulZero);
+ruleset Arithmetic in PA = (ruleset Zeros, AddSucc);
+
+proof Sum in PA : x + Zero = x := auto using Zeros;
+proof Product in PA : x × Zero = Zero := auto using Zeros;
+proof Combined in PA : (x × Zero) + Zero = Zero :=
+    simp via proof FOL.Backward using Zeros close Refl;
+```
+
+完整文件见 [pa-rulesets.delta](examples/proofs/pa-rulesets.delta)。前两条证明各选一条公理。第三条证明连续用到两条，回推与收尾由调用者另行指定。
+
+- 声明右侧可以是已有组名或非空列表。成员可写规则名、`proof 系统.证明名`（包括证明模式）及 `ruleset 组名`。只能引用同系统内已声明的组。按原位置展开，声明时重复成员只保留第一次。不能把前行编号存入组中。
+- `using Zeros` 引用整组。也可写 `auto using (ruleset Zeros, 1)`，临时加入本证明的第 1 行。策略分支中也能用组名。simp 对展开后的每条依据照常检查。组名不能直接充当证明项。
+- 同一限定名不能重复声明规则集。模块导入后用 `using 模块名.组名`，private ruleset 仅在模块内部按名引用。公开组可以封装私有依赖。
+- .prf 记录实际使用的步骤。保持展开结果不变时，可以在具名与内联写法之间切换。
 
 ## 自动化简
 

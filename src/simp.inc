@@ -8,7 +8,7 @@ vector<Choice> simpChoices(Parser& p,const string& system){
     auto transport=readChoice(p,system,0);
     require(transport.arity==2,"simp transport needs two premises");
     p.expect("using");
-    auto rules=p.list([&]{return readChoice(p,system,0);});
+    auto rules=choiceList(p,system,0);
     require(!rules.empty(),"empty simp rules");
     for(auto& c:rules){
         auto& eq=simpConclusion(system,c);

@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.33.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.34.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,10 +19,10 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.33.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.34.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.2pt)
-  #set par(leading: 0.34em)
+  #set par(leading: 0.26em)
   #outline(title: [目录],depth: 1)
 ]
 == 第一次运行
@@ -424,3 +424,23 @@ Zero 表示零，S 表示后继。目标左边有两次加法。先找最里面�
 *练习*　复制示例到同目录，删掉 Reduce 列表里的 MulZero，再试着删掉 AddSucc。哪一次会失败？
 
 *答案*　第一条证明没有用乘法，删掉 MulZero 仍然成功。删掉 AddSucc 后，化简停在第二行，Refl 无法收尾。第二条证明 Product 有自己的规则列表。
+
+#chapter[专题　让两种策略共用一组规则]
+
+上一页的化简策略用到了 AddZero 和 MulZero。如果你还想让 auto 用这两条公理，可以把它们放在一个列表里，取名 Zeros。
+
+#code("ruleset Zeros in PA = (AddZero, MulZero);\nproof Sum in PA : x + Zero = x := auto using Zeros;\nproof Product in PA : x × Zero = Zero := auto using Zeros;","在 PA 中声明并使用规则集")
+
+运行 examples/proofs/pa-rulesets.delta。Sum 选中 AddZero，Product 选中 MulZero。
+
+再看文件末尾的 Combined。这里 simp 先用 MulZero，再用 AddZero。两种策略可以从同一份列表中选择不同的步骤。
+
+#code("proof Combined in PA : (x × Zero) + Zero = Zero :=\n    simp via proof FOL.Backward using Zeros close Refl;","两次改写")
+
+*练习*　怎样让上一页 Nested 的化简策略也能使用 AddSucc，同时保持 Zeros 不变？
+
+*答案*　把 Zeros 和 AddSucc 放在新列表中。
+
+#code("ruleset Arithmetic in PA = (ruleset Zeros, AddSucc);","在 Zeros 声明之后写")
+
+若已经知道几条规则怎样组合成一个推导，仍然可以用 proof schema 保存这段推导。规则集只保存有哪些依据可选。
