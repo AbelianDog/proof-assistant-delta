@@ -2,7 +2,7 @@
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
-0.35.1 共享重复的句法子树，降低长证明的内存占用。[Q 不完备性项目](theories/godel/README.md)给出数学证明，已用 Delta 核验 ZFC 中的条件对角定理。Q 的可靠性和对角集合的可表示性仍待形式化。
+0.35.1 共享重复的句法子树，降低长证明的内存占用。[Q 不完备性项目](theories/godel/README.md)采用 Gödel–Rosser 论证，只假设 Q 一致。已核验 Q 的编号比较步骤和 ZFC 的条件推导。编码、不动点及两次有限检查的通用构造仍待形式化。
 
 0.35.0 让 auto、simp 和 tactic 可以生成证明模式。策略可以[递归证明各个前提](DML.md#分派子目标)，也可以[证明改写所需的条件](DML.md#带前提的改写)。运行 `./delta examples/proofs/pa-graphs.delta`，在 PA 中核验多项式和蕴涵编码的图像存在性与唯一性。[抽象复合示例](examples/proofs/representation.delta)则明确假设两个基本操作可表示。
 

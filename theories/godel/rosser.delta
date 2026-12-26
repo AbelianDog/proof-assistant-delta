@@ -1,0 +1,55 @@
+import "logic.delta";
+
+// p and n will contain proof numbers for R and its negation respectively.
+// Natural numbers use the von Neumann order. The argument works for any sets.
+symbol p, n : Name;
+expr $yes : Fm = ∃i, i ∈ p;
+expr $no : Fm = ∃i, i ∈ n;
+expr $con : Fm = $yes → ¬$no;
+
+// From a proof i of R, check all negative candidates j <= i.
+// From a proof i of not R, only positive candidates j < i need checking.
+expr $first : Fm = ∀i, i ∈ p → (¬(∃j, j ∈ n ∧ (j ∈ i ∨ j = i)) → $no);
+expr $second : Fm = ∀i, i ∈ n → (¬(∃j, j ∈ p ∧ j ∈ i) → $yes);
+
+// A bounded witness is already a witness. If there is none, use the
+// supplied construction of an opposite proof.
+proof schema Opposite($a:Name,$b:Name,$bound:Fm) in ZFC :
+    (∀i, i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) →
+    ((∃i, i ∈ $a) → (∃i, i ∈ $b)) {
+    1. (¬(∃i, i ∈ $b) → (∃i, i ∈ $b)) → (∃i, i ∈ $b)
+        by (proof ZFC.Chain (MP proof ZFC.Compose proof ZFC.DNI) (proof ZFC.Chain proof ZFC.Reject proof ZFC.DNE));
+    2. (∀i, ¬(i ∈ $b)) → ¬(j ∈ $b) by Inst with $t := j;
+    3. j ∈ $b → (∃i, i ∈ $b) by (proof ZFC.Chain (MP proof ZFC.FlipNeg 2) ExistsIn);
+    4. j ∈ $b ∧ $bound → (∃i, i ∈ $b) by (proof ZFC.Chain proof ZFC.Left 3);
+    5. (∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b) by proof ZFC.Eliminate from 4;
+    6. ¬(∃i, i ∈ $b) → ¬(∃j, j ∈ $b ∧ $bound) by (MP proof ZFC.Contra 5);
+    7. (∀i, i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) →
+        (i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) by Inst with $t := i;
+    8. (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b)) → (∃i, i ∈ $b)
+        by (proof ZFC.Chain (MP (MP proof ZFC.Swap proof ZFC.Compose) 6) 1);
+    9. (∀i, i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) →
+        (i ∈ $a → (∃i, i ∈ $b)) by (proof ZFC.Chain 7 (MP proof ZFC.Compose 8));
+    10. i ∈ $a → ((∀i, i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) →
+        (∃i, i ∈ $b)) by (MP proof ZFC.Swap 9);
+    11. (∃i, i ∈ $a) → ((∀i, i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) →
+        (∃i, i ∈ $b)) by proof ZFC.Eliminate from 10;
+    12. (∀i, i ∈ $a → (¬(∃j, j ∈ $b ∧ $bound) → (∃i, i ∈ $b))) →
+        ((∃i, i ∈ $a) → (∃i, i ∈ $b)) by (MP proof ZFC.Swap 11);
+}
+
+expr $h : Fm = $first ∧ ($second ∧ $con);
+proof Rosser in ZFC : ∀p n, $first → ($second → ($con → ¬$yes ∧ ¬$no)) {
+    1. $first → ($yes → $no) by (proof ZFC.Opposite);
+    2. $second → ($no → $yes) by (proof ZFC.Opposite);
+    3. $h → ($yes → $no) by (proof ZFC.Chain proof ZFC.Left 1);
+    4. $h → ($second ∧ $con) by (proof ZFC.Right);
+    5. $h → ($no → $yes) by (proof ZFC.Chain 4 (proof ZFC.Chain proof ZFC.Left 2));
+    6. $h → $con by (proof ZFC.Chain 4 proof ZFC.Right);
+    7. $h → ¬$yes ∧ ¬$no by proof ZFC.Gap from 3,5,6;
+    8. $first → ($second ∧ $con → ¬$yes ∧ ¬$no) by proof ZFC.Curry from 7;
+    9. $second ∧ $con → ($first → ¬$yes ∧ ¬$no) by (MP proof ZFC.Swap 8);
+    10. $second → ($con → ($first → ¬$yes ∧ ¬$no)) by proof ZFC.Curry from 9;
+    11. $second → ($first → ($con → ¬$yes ∧ ¬$no)) by (proof ZFC.Chain 10 proof ZFC.Swap);
+    12. ∀p n, $first → ($second → ($con → ¬$yes ∧ ¬$no)) by (Gen Gen (MP proof ZFC.Swap 11));
+}

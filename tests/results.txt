@@ -690,4 +690,7 @@ ok Q without induction
 ok Q cannot invoke PA induction
 ok ZFC diagonal argument
 ok separation needs the domain restriction
-692 tests passed
+ok ZFC Rosser proof comparison
+ok Rosser cannot reuse the positive case for both directions
+ok Q cannot exclude an equal bound
+695 tests passed

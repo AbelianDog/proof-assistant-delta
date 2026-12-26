@@ -1163,4 +1163,9 @@ diagonal=godel('diagonal')
 run('ZFC diagonal argument',diagonal,0,'PASS ZFC.Diagonal\n',500000000,240)
 run('separation needs the domain restriction',
     diagonal.replace('j ∈ o ∧ Edge(n,j,j)','Edge(n,j,j)'),1,'Separation',5000000,30)
+rosser=godel('rosser')
+run('ZFC Rosser proof comparison',rosser,0,'PASS ZFC.Rosser',50000000,60)
+run('Rosser cannot reuse the positive case for both directions',
+    rosser.replace('$second → ($no → $yes)', '$first → ($no → $yes)'),1,'Opposite',50000000,60)
+run('Q cannot exclude an equal bound',q.replace('Not(x + S(S(S(y))) = $two)','Not(x + S(S(y)) = $two)'),1,'Above',5000000)
 print(count,'tests passed')

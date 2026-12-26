@@ -22,3 +22,30 @@ proof HasPredecessor in Q : Not(∀y, Not($two = S(y))) {
        (Not($two = Zero) ⇒ Not(∀y, Not($two = S(y)))) by Universal with $t := $two;
     3. Not(∀y, Not($two = S(y))) by (MP (MP 2 1) Nonzero);
 }
+
+// For x <= m we use the witness equation z + x = m.
+// If x has m+1 successors, no z can satisfy this equation.
+proof schema AboveZero($z:Term,$w:Term) in Q : Not($z + S($w) = Zero) {
+    1. $z + S($w) = S($z + $w) by AddSucc;
+    2. Not(S($z + $w) = Zero) by Nonzero;
+    3. Not($z + S($w) = Zero) by proof FOL.Backward from 1,2;
+}
+proof schema AboveNext($z:Term,$u:Term,$m:Term) in Q : Not($z + S($u) = S($m)) {
+    1. premise Not($z + $u = $m);
+    2. S($z + $u) = S($m) ⇒ $z + $u = $m by Injective;
+    3. Not(S($z + $u) = S($m)) by proof FOL.Chain from 2,1;
+    4. $z + S($u) = S($z + $u) by AddSucc;
+    5. Not($z + S($u) = S($m)) by proof FOL.Backward from 4,3;
+}
+
+// For m <= x the remaining predecessor w supplies the witness.
+proof schema TailNext($w:Term,$m:Term,$u:Term) in Q : $w + S($m) = S($u) {
+    1. premise $w + $m = $u;
+    2. $w + S($m) = S($w + $m) by AddSucc;
+    3. $w + S($m) = S($u) by proof FOL.Forward from 1,2;
+}
+
+proof AboveTwo in Q : Not(x + S(S(S(y))) = $two) :=
+    proof Q.AboveNext (proof Q.AboveNext proof Q.AboveZero);
+proof TailTwo in Q : y + $two = S(S(y)) :=
+    proof Q.TailNext (proof Q.TailNext AddZero);
