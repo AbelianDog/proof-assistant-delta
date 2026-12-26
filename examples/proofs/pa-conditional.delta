@@ -1,0 +1,19 @@
+import "../../theories/classical/pa/logic.delta";
+import "../../theories/classical/pa/substitution.delta";
+import "../../theories/classical/pa/pa.delta";
+
+symbol x : Var;
+proof schema ZeroFactor($a:Term,$b:Term) in PA : $a × $b = Zero {
+    1. premise $b = Zero;
+    2. $a × Zero = Zero by MulZero;
+    3. $a × $b = Zero by proof FOL.Backward from 1,2;
+}
+
+tactic ZeroTest in PA { exact MulZero; }
+tactic Reduce in PA {
+    simp via proof FOL.Backward using (proof PA.ZeroFactor, AddZero)
+        discharge ZeroTest close Refl;
+}
+proof schema Simplify($t:Term) in PA :
+    ($t × ($t × Zero)) + Zero = Zero := tactic Reduce;
+proof Use in PA : (x × (x × Zero)) + Zero = Zero := proof PA.Simplify;

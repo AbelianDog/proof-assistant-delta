@@ -1,0 +1,22 @@
+// Graph z = t. The output names must be fresh in t.
+symbol out, other : Var;
+proof schema Value($t:Term) in PA : Not(∀out, Not(out = $t)) {
+    1. (∀out, Not(out = $t)) ⇒ Not($t = $t) by Universal with $t := $t;
+    2. $t = $t by Refl;
+    3. Not(∀out, Not(out = $t)) by proof FOL.ApplyUnder from 1,2;
+}
+
+proof schema Unique($t:Term) in PA : ∀out other, other = $t ⇒ (out = $t ⇒ out = other) {
+    1. other = other by Refl;
+    2. other = $t ⇒ $t = other by proof FOL.IfEqual from 1;
+    3. $t = other ⇒ (out = $t ⇒ out = other)
+       by Replace with $x := slot, $p := out = slot;
+    4. other = $t ⇒ (out = $t ⇒ out = other) by proof FOL.Chain from 2,3;
+    5. ∀out other, other = $t ⇒ (out = $t ⇒ out = other) by (Gen Gen 4);
+}
+
+tactic TermGraph in PA {
+    exact proof PA.Value;
+    exact proof PA.Unique;
+    apply Gen { TermGraph; }
+}

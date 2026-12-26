@@ -1,4 +1,4 @@
-# DML 0.34.0 使用手册
+# DML 0.35.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -205,7 +205,53 @@ proof Again in S : Q {
 - `use Apply;` 将目标和前行原样交给同系统中已声明的策略。不能递归。
 - `auto using (MP, Link, Given);` 限定搜索范围，调用处传入的前行自动加入候选。
 
-仅支持具体证明。可声明 private tactic。同名原始规则 tactic 优先。候选失败后继续下一分支，资源耗尽立即中断。全部失败且尝试过搜索时报告 Incomplete，否则报告无成功分支。下节的 .prf 也可保存和重放策略选出的证明项。完整例子见 [PA 策略](examples/proofs/pa-tactics.delta)。
+支持具体证明和证明模式。可声明 private tactic。同名原始规则 tactic 优先。候选失败后继续下一分支，资源耗尽立即中断。全部失败且尝试过搜索时报告 Incomplete，否则报告无成功分支。下节的 .prf 也可保存和重放策略选出的证明项。完整例子见 [PA 策略](examples/proofs/pa-tactics.delta)。
+
+## 在证明模式里使用自动化
+
+下面是 [DoubleStep](theories/classical/pa/separation.delta) 的完整证明模式。Twice 表示二乘以参数。第一步用乘法后继公理，再化简加法。
+
+```delta
+proof schema DoubleStep($t:Term) in PA : Twice(S($t)) = S(S(Twice($t))) :=
+    simp via proof FOL.Backward using (MulSucc, AddSucc, AddZero) close Refl;
+```
+
+auto、simp 和 tactic 都在声明时生成普通模板行。外层 $t 不能由搜索擅自取成 Zero。检查生成行的类别、结论和前提匹配，实际调用时再重放完整推导，包括被引模板及程序化侧条件。生成成功不保证所有实例都可用。实例被拒绝时不会重新为该实例选择其他策略分支。
+
+## 分派子目标
+
+```delta
+tactic TermGraph in PA {
+    exact proof PA.Value;
+    exact proof PA.Unique;
+    apply Gen { TermGraph; }
+}
+```
+
+见 [PA 图像库](theories/classical/pa/graphs.delta)。面对带全称量词的目标，若前两个分支不能直接证明，第三个分支尝试匹配 Gen 的结论。匹配成功后，策略负责证明 Gen 的唯一前提。最后仍要应用 Gen。对于两个前提可写 `apply proof Graphs.Composition { Representability; Representability; }`。
+
+- 花括号里的项按前提顺序排列，每项后写分号。可填同系统中已定义的策略、本策略名或一个正整数。整数指调用时 from 列表中的位置。
+- 先匹配结论。数字项用前行继续确定参数。例如 `apply MP { 1; Solve; }` 从第一个输入的蕴涵式确定前件，再由 Solve 证明前件。给子策略的目标必须已由结论及先前的数字项确定。子策略继承同一组输入。
+- 子目标失败会撤销整个分支所加的行，再试后续分支。资源耗尽立即报告 Incomplete。各子目标取第一个成功的推导，不枚举先前已成功子目标的其他证明。
+
+## 递归准入
+
+自动接受目标变成严格子树的直接自调用。若外层构造子不变，也允许各参数保持原样或缩成自己的严格子树，其中至少一处严格缩小。检查的是规则或模式给出的句法形状，覆盖所有自调用。use 和 discharge 只能调用已就绪的其他策略。没有互递归。
+
+其余直接自调用需先提出证明义务。以下片段来自[完整示例](examples/proofs/termination.delta)。
+
+```delta
+tactic Solve in S requires $termination via Calls {
+    apply Heat { Solve; }
+    exact Done;
+}
+proof PhaseDrop in Phase : $termination := SingleEdge Drop;
+verify tactic Solve by proof Phase.PhaseDrop;
+```
+
+Heat 把待证的 Cold($x) 变成 Hot($x)，目标大小不变。Calls 是用户给出的 representation，指向理论 Phase。其 wrap 用 WF 包住全部递归边的表示。这里生成的 $termination 是 `WF(One(Edge(Before(V),After(V))))`。策略在验证之前不能调用。verify tactic 要求引用指定系统中已核验的具体证明，其结论与生成目标的句法树完全相同。
+
+该准入依赖所选理论及用户赋予 WF 的含义。Delta 检查具体编码和推导，不判断 WF 是否恰当表达了良基性。资源限制始终生效。
 
 ## 命名规则集
 
@@ -230,7 +276,7 @@ proof Combined in PA : (x × Zero) + Zero = Zero :=
 
 ## 自动化简
 
-在具体证明中，`simp` 尝试把目标化到一条已知规则能直接证明的形状。以下例子在 [pa-simp.delta](examples/proofs/pa-simp.delta) 中可运行。
+在具体证明和证明模式中，`simp` 尝试把目标化到一条已知规则能直接证明的形状。以下例子在 [pa-simp.delta](examples/proofs/pa-simp.delta) 中可运行。
 
 ```delta
 proof Product in PA : (x × Zero) + Zero = Zero :=
@@ -241,9 +287,23 @@ proof Product in PA : (x × Zero) + Zero = Zero :=
 2. `close` 指定零前提规则或证明，负责证明最终的 Zero = Zero。
 3. `via` 指定有两个前提的规则或证明模式。第一个前提是这一步用的关系事实，第二个前提是改写后的目标，结论必须是改写前的目标。这里 FOL.Backward 先恢复加法，再恢复乘法。
 
-三个位置均可写规则名，引用证明时写 `proof 系统.名称`。化简依据必须无前提，结论有两个直接子项，左项须有固定的头符号，右项参数须出现在左项。按从左到右、先子项后父项的次序遍历整个目标。每处按列表顺序选首个会改变该处的匹配，改写后从头遍历。系统的类别、侧条件和回推证明仍须通过检查。
+三个位置均可写规则名，引用证明时写 `proof 系统.名称`。默认化简依据无前提，使用 discharge 时可带前提。结论有两个直接子项，左项须有固定的头符号，右项参数须出现在左项。按从左到右、先子项后父项的次序遍历整个目标。每处按列表顺序选首个会改变该处的匹配，改写后从头遍历。系统的类别、侧条件和回推证明仍须通过检查。
 
-可写在 `:=`、编号行的 `by` 后或 tactic 分支中。已有同名规则 simp 在直接调用处优先。策略中的 simp 只用显式列出的依据，不使用 from 输入。核验失败时整条分支回退，不另选某一步的匹配。循环、超过 64 步、句法节点预算或其他资源耗尽均报 Incomplete。使用 .prf 重放时会重新生成这条确定的链并核对推导。
+可写在 `:=`、编号行的 `by` 后或 tactic 分支中。已有同名规则 simp 在直接调用处优先。策略中的 simp 将 from 输入转交给 discharge。已选定改写链的收尾或回推失败时整条分支回退。循环、超过 64 步、句法节点预算或其他资源耗尽均报 Incomplete。使用 .prf 重放时会重新生成这条确定的链并核对推导。
+
+## 带前提的改写
+
+在 [PA 示例](examples/proofs/pa-conditional.delta) 中，ZeroFactor 由前提 `$b = Zero` 推出 `$a × $b = Zero`。要化简 `x × (x × Zero)`，先匹配左项得到 $b 为 `x × Zero`。ZeroTest 用 MulZero 证明所需前提，才可把外层乘积改写成 Zero。
+
+```delta
+tactic ZeroTest in PA { exact MulZero; }
+tactic Reduce in PA {
+    simp via proof FOL.Backward using (proof PA.ZeroFactor, AddZero)
+        discharge ZeroTest close Refl;
+}
+```
+
+discharge 后写同系统中已有的策略名。每条依据的前提和右项中的参数都须出现在左项。按同一匹配结果代入，依次证明前提。某个前提未解决或具体改写事实被拒绝时，撤销这次尝试并检查下一条依据。推回原目标仍需 via。这里的代入是元变量的句法代入。对象语言中自由变量、绑定和捕获的处理依赖用户系统自己的规则与侧条件。
 
 ## 局部搜索与见证
 
@@ -259,7 +319,7 @@ proof FindSelf in PC: A -> A := auto;
 3. Q by auto using (MP, 1, 2);
 ```
 
-引用已证引理或模式须显式列出，例如 `proof Again in S: Q := auto using (proof S.Result);`。仅支持具体证明，模板本身仍须手写。已有名为 auto 的规则优先。
+引用已证引理或模式须显式列出，例如 `proof Again in S: Q := auto using (proof S.Result);`。在模式中搜索时，外层参数是固定的句法变量。已有名为 auto 的规则优先。
 
 在同一次搜索中，已核验的前行可供多个候选使用。若目标或前提与候选结论的固定构造子冲突，会跳过该分支。最终仍核验完整证明。按前缀项节点数从小到大尝试，最多 9 个节点，每个公理、规则、行号、证明引用各计一个。参数使用前缀项的合一和补值机制。候选核验失败会继续尝试。无候选、搜索范围耗尽或资源耗尽返回 Incomplete（退出 2），不能推断不可证。增加 fuel 无法改变节点上限。一般递归侧条件可能先用完预算。
 
@@ -271,7 +331,7 @@ proof FindSelf in PC: A -> A := auto;
 三个选项互斥，路径相对当前工作目录，要求 .prf 后缀。
 
 - 不带选项时每次搜索。--prf=FILE 在文件不存在时搜索并创建，已有文件只重放。--save-prf=FILE 强制新建，拒绝覆盖。--check-prf=FILE 要求已有文件，关闭搜索。
-- 整次运行共用一份文件，按加载顺序每处 auto 一条。首行为 Delta.prf 1。每条记录包括证明名、位置、目标、前缀项及竖线后的具体推导树。proof: 后跟已授权的限定名。文件需配合原脚本使用。
+- 整次运行共用一份文件，按加载顺序每个最外层自动化调用一条。首行为 Delta.prf 1。每条记录包括证明名、位置、目标、前缀项及竖线后的具体推导树或 Template 模板行。复合步骤中嵌套的 auto 选择附在同一行的 `| auto` 后，分号分隔，减号表示放弃该次搜索。重放会重建子目标并核验记录的候选，不重新枚举。proof: 后跟已授权的限定名。文件需配合原脚本使用。
 - 重放时核对目标和候选范围，重新推断参数并重放，比较具体推导。多余、缺失或失效的记录报错，不自动覆盖。修改项目后如需重新搜索，选择新的文件名。验证依据为当前推导的合法性，文件不提供来源认证。
 - FOUND 和 REPLAY 显示选中的项，--brief 隐藏这些消息。所有输入通过后才创建文件，以最终退出状态判断写入结果。
 

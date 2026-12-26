@@ -6,7 +6,7 @@ struct Line {
     vector<Tree> actual;
     Env given;
     map<string,vector<Tree>> contexts;
-    bool citation=false;
+    bool citation=false,reuse=false;
 };
 struct Script {
     string system;
@@ -78,6 +78,11 @@ void extendChecked(CheckedLines& checked,const Script& script,const Env& args,
             if(records.size()<script.premises){
                 // Caller matched this instantiated premise against an earlier checked line.
                 // Keep only the line number until a primitive step needs a copy.
+            }else if(line.reuse){
+                auto ref=line.refs.at(0);
+                require(goals.at(ref)==goal,"copied premise mismatch");
+                chargeProof(evidenceAt(ref));
+                record=evidenceAt(ref);
             }else if(line.citation){
                 auto& src=scripts.at(line.reason);
                 if(src.params.args.empty()){

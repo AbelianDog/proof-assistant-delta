@@ -1,6 +1,8 @@
-# Delta 0.34.0
+# Delta 0.35.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.35.0 让 auto、simp 和 tactic 可以生成证明模式。策略可以[递归证明各个前提](DML.md#分派子目标)，也可以[证明改写所需的条件](DML.md#带前提的改写)。运行 `./delta examples/proofs/pa-graphs.delta`，在 PA 中核验多项式和蕴涵编码的图像存在性与唯一性。[抽象复合示例](examples/proofs/representation.delta)则明确假设两个基本操作可表示。
 
 0.34.0 支持[命名规则集](DML.md#命名规则集)。运行 `./delta examples/proofs/pa-rulesets.delta`，看 auto 和 simp 怎样共用同一组算术引理。
 

@@ -680,6 +680,7 @@ struct Runtime {
             else if(p.take("representation"))representationDef(p);
             else if(p.peek()=="internalize"||p.peek()=="verify"){
                 bool verify=p.take("verify");
+                if(verify&&p.take("tactic")){verifyTactic(p);continue;}
                 if(!verify)p.expect("internalize");
                 auto name=p.metaName();p.expect("=");internalize(p,name,verify);
             }

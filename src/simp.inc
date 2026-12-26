@@ -1,27 +1,32 @@
 // A binary conclusion only proposes an oriented replacement. The selected
 // transport and closing rules must justify the resulting ordinary script.
-const Tree& simpConclusion(const string& system,const Choice& c)const{
-    return c.citation?scripts.at(c.name).goal:ruleOf(system,c.name).args[4];
+bool boundPattern(const Tree& t,const Env& vars){
+    Frame guard(depth);tick();
+    if(t.tag.front()=='$')return vars.count(t.tag);
+    for(auto& child:t.args)if(!boundPattern(child,vars))return false;
+    return true;
 }
-vector<Choice> simpChoices(Parser& p,const string& system){
+vector<Choice> simpChoices(Parser& p,const string& system,string& discharge){
     p.expect("via");
     auto transport=readChoice(p,system,0);
     require(transport.arity==2,"simp transport needs two premises");
     p.expect("using");
     auto rules=choiceList(p,system,0);
     require(!rules.empty(),"empty simp rules");
+    if(p.take("discharge")){
+        discharge=p.reference();
+        tacticOf(discharge,system);
+    }
     for(auto& c:rules){
-        auto& eq=simpConclusion(system,c);
-        require(!c.arity&&eq.args.size()==2,"simp needs a premise-free binary conclusion");
+        auto& eq=conclusionOf(system,c);
+        require((!c.arity||!discharge.empty())&&eq.args.size()==2,"simp needs a premise-free binary conclusion");
         auto& lhs=eq.args[0];
         require(lhs.tag.front()!='$'&&lhs.tag!="_","simp needs a fixed head");
         Env vars;
         match(lhs,lhs,vars);
-        std::function<void(const Tree&)> checkVars=[&](const Tree& t){
-            if(t.tag.front()=='$')require(vars.count(t.tag),"unbound simp parameter "+t.tag);
-            for(auto& child:t.args)checkVars(child);
-        };
-        checkVars(eq.args[1]);
+        require(boundPattern(eq.args[1],vars),"unbound simp parameter");
+        for(size_t i=0;i<c.arity;++i)
+            require(boundPattern(premiseOf(system,c,i),vars),"unbound simp premise");
     }
     p.expect("close");
     auto finish=readChoice(p,system,0);
@@ -31,8 +36,10 @@ vector<Choice> simpChoices(Parser& p,const string& system){
     return rules;
 }
 bool simplifyGoal(Parser& p,Script& script,size_t written,const Tree& goal,const string& key,
-                  const vector<Choice>& steps,const string& branch){
-    require(script.params.args.empty(),"simp requires a concrete proof");
+                  const vector<Choice>& steps,const string& branch,
+                  const std::function<bool(const Tree&)>& discharge,bool nestedStrategy=false){
+    const bool verifyOnly=this->verifyOnly&&!nestedStrategy;
+    if(!nestedStrategy)beginPlan();
     auto start=script.lines.size();
     // Bound retained intermediate syntax even for duplicating rewrites.
     size_t remaining=65536;
@@ -45,8 +52,8 @@ bool simplifyGoal(Parser& p,Script& script,size_t written,const Tree& goal,const
     };
     charge(goal,{});
     CheckedLines checked;
-    if(start)extendChecked(checked,script,{},{},{});
-    struct Rewrite { Tree before,fact; size_t rule; };
+    if(start&&script.params.args.empty())extendChecked(checked,script,{},{},{});
+    struct Rewrite { Tree before; size_t fact; };
     vector<Rewrite> chain;
     Tree current=goal;
     ostringstream row;
@@ -56,14 +63,38 @@ bool simplifyGoal(Parser& p,Script& script,size_t written,const Tree& goal,const
         for(auto& child:t.args)if(rewrite(child))return true;
         for(size_t i=2;i<steps.size();++i){
             tick();
-            auto& pattern=simpConclusion(script.system,steps[i]);
+            auto& pattern=conclusionOf(script.system,steps[i]);
             Env env;
             if(!match(pattern.args[0],t,env))continue;
             charge(pattern,env);
             Tree fact=replace_vars(pattern,env);
             if(t==fact.args[1])continue;
+            // Prove the conditions and the fact before changing the goal.
+            // A rejected fact leaves no lines behind and permits a later rule.
+            auto mark=script.lines.size();
+            vector<size_t> refs;
+            for(size_t j=0;j<steps[i].arity;++j){
+                auto& patternGoal=premiseOf(script.system,steps[i],j);
+                charge(patternGoal,env);
+                auto sub=replace_vars(patternGoal,env);
+                p.checkHeight(sub);
+                if(!discharge(sub))break;
+                refs.push_back(script.lines.size()-1);
+            }
+            if(refs.size()!=steps[i].arity){
+                script.lines.resize(mark);
+                continue;
+            }
+            try{
+                appendCandidate(p,script,steps[i],fact,move(refs));
+                validateGenerated(script,mark,fact,checked);
+            }catch(const runtime_error&){
+                script.lines.resize(mark);
+                if(script.params.args.empty())checked.truncate(mark);
+                continue;
+            }
             charge(current,{});
-            chain.push_back({current,fact,i});
+            chain.push_back({current,script.lines.size()-1});
             t=move(fact.args[1]);
             row<<" "<<steps[i].token;
             return true;
@@ -75,42 +106,20 @@ bool simplifyGoal(Parser& p,Script& script,size_t written,const Tree& goal,const
         p.checkHeight(current);
         for(auto& step:chain)if(current==step.before)throw Limit{};
     }
-    auto append=[&](const Choice& c,const Tree& result,vector<size_t> refs){
-        Line line;
-        line.at=p.location();
-        line.reason=c.name;
-        line.citation=c.citation;
-        line.goal=result;
-        line.refs=move(refs);
-        validateDomain(script.system,result,{});
-        // A zero-premise schema needs explicit arguments during replay.
-        if(c.citation&&!c.arity)
-            require(match(scripts.at(c.name).goal,result,line.given),"simp schema mismatch");
-        script.lines.push_back(move(line));
-    };
+    Tree evidence;
     try{
-        append(steps[1],current,{});
+        appendCandidate(p,script,steps[1],current,{});
         for(auto it=chain.rbegin();it!=chain.rend();++it){
             auto previous=script.lines.size()-1;
-            append(steps[it->rule],it->fact,{});
-            append(steps[0],it->before,{previous+1,previous});
+            appendCandidate(p,script,steps[0],it->before,{it->fact,previous});
         }
-        extendChecked(checked,script,{},{},{});
-        require(checked.goals.back()==goal,"simp goal mismatch");
+        evidence=validateGenerated(script,start,goal,checked);
     }catch(const runtime_error&){
         script.lines.resize(start);
         if(verifyOnly)throw;
         return false;
     }
     row<<" close "<<steps[1].token;
-    if(!witnessPath.empty()){
-        ostringstream entry;
-        entry<<row.str()<<" | "<<checked.records.back();
-        if(verifyOnly){
-            string saved;
-            require(bool(getline(witnessInput,saved))&&saved==entry.str(),"simp witness mismatch");
-        }else witnessOutput<<entry.str()<<"\n";
-    }
-    if(!brief)cout<<(verifyOnly?"REPLAY ":"FOUND ")<<row.str()<<"\n";
+    if(!nestedStrategy)recordPlan(row.str(),evidence,"simp");
     return true;
 }

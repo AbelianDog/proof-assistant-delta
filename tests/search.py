@@ -65,8 +65,8 @@ proof FindSelf in PC: A -> A := auto;
         run("schema", schema, [], 0, "proof:S.Twice 1 2 3")
         witness.unlink()
         guarded = (root / "textbook/lessons/04.delta").read_text().replace("by Accept", "by auto")
-        run("no schema search", hello + "proof schema X($X:Fm) in PC: $X := auto;", [],
-            1, "auto requires a concrete proof")
+        run("schema search rejects arbitrary formula", hello + "proof schema X($X:Fm) in PC: $X := auto;", [],
+            2, "Incomplete")
         run("guarded witness", guarded, [save], 0, "PASS Pairs.Two")
         run("guard alternative", guarded.replace("End => true", "End => false").replace("    }\n}\nimplement",
             "    }\n    axiom Good: Dot(Dot(End));\n}\nimplement"), [], 0, " := Good")

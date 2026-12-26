@@ -1,0 +1,22 @@
+import "../../theories/classical/pa/logic.delta";
+import "../../theories/classical/pa/substitution.delta";
+import "../../theories/classical/pa/pa.delta";
+import "../../theories/classical/pa/graphs.delta";
+import "../../theories/classical/pa/hilbert.delta";
+import "../../theories/classical/pa/encoding.delta";
+
+symbol x, y : Var;
+abbr Polynomial($a:Term,$b:Term):Term = S(($a + $b) × $b);
+proof Total in PA : ∀x y, Not(∀out, Not(out = Polynomial(x,y))) := tactic TermGraph;
+proof Functional in PA : ∀x y, ∀out other, other = Polynomial(x,y) ⇒ (out = Polynomial(x,y) ⇒ out = other) := tactic TermGraph;
+
+// Numerical instance at (1, 1).
+ruleset Arithmetic in PA = (AddZero, AddSucc, MulZero, MulSucc);
+proof AtOne in PA : Polynomial(S(Zero),S(Zero)) = S(S(S(Zero))) :=
+    simp via proof FOL.Backward using Arithmetic close Refl;
+
+// The actual PA expression used to encode implication in Code.formula.
+expr $code : Term = ArrowCode(PairCode(x,y));
+proof ArrowTotal in PA : ∀x y, Not(∀out, Not(out = $code)) := tactic TermGraph;
+proof ArrowFunctional in PA :
+    ∀x y out other, other = $code ⇒ (out = $code ⇒ out = other) := tactic TermGraph;

@@ -88,3 +88,9 @@ IdentityNotSecond 实际取出 Code 产生的 p₀→p₀、p₁ 和配对项。
 一般编码的单射性、解码、有限序列、合法推导与有限赋值的算术定义，以及它们与实际 CPL 的对应仍待建立。随后才能分别对推导与公式进行归纳，证明可靠性、真值引理与完全性。当前没有把这些性质或 Prove、Sat 的预期含义作为 PA 公理。
 
 分阶段证明目标与验收条件见[证明计划](PLAN.md)。
+
+## 算术项的图像
+
+单独运行 `./delta examples/proofs/pa-graphs.delta`。[graphs.delta](graphs.delta) 使用已有的 Universal、Replace 和派生规则。以 out = t 为图像，先证明存在输出，再证明任意两个输出相同。请为 out、other、slot 保留新鲜名字，具体实例仍受代入检查。示例覆盖多项式及 Code.formula 对蕴涵使用的算术项。这里没有证明这个编码对所有输入都单射，也没有假定任意可计算函数的图像都能在 PA 中定义。
+
+另一个独立实验 [Coding](../../representability.delta) 讨论由已知图像构造复合图像。对角代入和否定的两条基本依据是 Coding 的公理，未加入 PA。

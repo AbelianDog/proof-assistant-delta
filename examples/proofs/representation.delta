@@ -1,0 +1,15 @@
+import "../../theories/representability.delta";
+
+// Compute the relational graph by a syntax-directed translation.
+translation GraphOf: Coding -> Coding {
+    fold graph: Op -> Graph {
+        Input => Identity;
+        DiagonalSub => SubGraph;
+        Negate => NegGraph;
+        Then($f,$g) => Via($f,$g);
+    }
+}
+expr $operation : Op = Then(Then(Input,DiagonalSub),Negate);
+expr $graph : Graph = Coding[[$operation]];
+proof Defined in Coding : Defines($operation,$graph) := tactic Definability;
+proof Represented in Coding : Rep($operation,$graph) := tactic Representability;

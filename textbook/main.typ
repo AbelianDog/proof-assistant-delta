@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.34.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.35.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,10 +19,10 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.34.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.35.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
-  #set text(size: 9.2pt)
-  #set par(leading: 0.26em)
+  #set text(size: 8.9pt)
+  #set par(leading: 0.14em)
   #outline(title: [目录],depth: 1)
 ]
 == 第一次运行
@@ -444,3 +444,57 @@ Zero 表示零，S 表示后继。目标左边有两次加法。先找最里面�
 #code("ruleset Arithmetic in PA = (ruleset Zeros, AddSucc);","在 Zeros 声明之后写")
 
 若已经知道几条规则怎样组合成一个推导，仍然可以用 proof schema 保存这段推导。规则集只保存有哪些依据可选。
+
+#chapter[专题　先证明改写需要的条件]
+
+在项目根目录运行下面的例子。Zero 表示零，MulZero 给出任意数乘以零等于零。
+
+#code("./delta examples/proofs/pa-conditional.delta","先运行完整文件")
+#code("proof schema ZeroFactor($a:Term,$b:Term) in PA : $a × $b = Zero {\n    1. premise $b = Zero;\n    2. $a × Zero = Zero by MulZero;\n    3. $a × $b = Zero by proof FOL.Backward from 1,2;\n}","已知右因子等于零时才能使用")
+
+怎样证明 x × (x × Zero) 等于零？外层乘积的右因子是 x × Zero。想用 ZeroFactor，就要先证明 x × Zero = Zero。这正是 MulZero 能解决的目标。
+
+#code("tactic ZeroTest in PA { exact MulZero; }\ntactic Reduce in PA {\n    simp via proof FOL.Backward using (proof PA.ZeroFactor, AddZero)\n        discharge ZeroTest close Refl;\n}","discharge 指定谁来证明前提")
+
+打开文件末尾的 Simplify。它用参数 `$t` 代替 x，最后还加了零。策略先生成模板。Use 把 x 代进去，重放全部步骤后才会打印 PASS PA.Use。
+
+*练习*　把 ZeroTest 中的 MulZero 换成 AddZero，为什么会失败？
+
+*答案*　AddZero 的左边是加法，不能证明这里的乘法等式。删除 discharge 也不行，系统要求交代带前提的改写如何取得前提。
+
+#chapter[专题　给每个前提安排证明]
+
+在 examples/proofs/pa-graphs.delta 中，Total 要证明对每一对输入 x、y，存在一个输出。先看库里的策略。
+
+#code("tactic TermGraph in PA {\n    exact proof PA.Value;\n    exact proof PA.Unique;\n    apply Gen { TermGraph; }\n}","theories/classical/pa/graphs.delta")
+
+Gen 从一个公式推出给它加上全称量词的公式。反过来看目标，最外层是 ∀x，先证明去掉这层量词后的公式就够了。这就是一个子目标。花括号里写处理该前提的策略名。
+
+处理 Total 时，TermGraph 先后去掉 ∀x、∀y。此时 Value 能直接证明剩下的存在命题。程序再应用两次 Gen，恢复原来的结论。
+
+*为什么可以再次调用自己？* 每次处理 Gen 的前提，目标都是原目标的严格子树。程序可以在读入文件时检查这一点。
+
+*练习*　运行下面的程序，观察 OBLIGATION、VERIFIED 和 PASS 出现的顺序。
+
+#code("./delta examples/proofs/termination.delta","同样大的目标怎么办")
+
+把 Cold(A) 改成 Hot(A) 没有缩短目标。示例里的 Phase 系统给出了从冷到热算下降的依据。先证明 Delta 生成的目标，再用 verify tactic 登记该证明，最后才可调用 Solve。删去 verify tactic 那行试试。
+
+即使通过验证，若所选理论对下降的解释有误，策略仍可能用尽预算。得到的每个证明仍需在原系统中核验。
+
+#chapter[专题　复合函数的图像]
+
+关系 p 描述 f 的图像，关系 q 描述 g 的图像。复合函数先算 f 再算 g。要从输入 x 到输出 z，就要能找到中间结果 y，使 p(x,y) 和 q(y,z) 都成立。示例用 Via(p,q) 表示这个关系。
+
+#code("./delta examples/proofs/representation.delta","运行图像翻译和两条证明")
+#code("tactic Representability in Coding {\n    apply proof Graphs.Composition { Representability; Representability; }\n    auto using BasicGraphs;\n}","见 theories/representability.delta")
+
+读 Composition 的前两行。它分别要求两个函数的图像表示证明。花括号中的第一个策略负责前者，第二个负责后者。遇到基本操作时，auto 从 BasicGraphs 中选用依据。
+
+在文件末尾，GraphOf 先把操作表达式翻译为图像表达式。Defined 检查定义关系，Represented 还要用到图像的全域性与单值性。
+
+*练习*　从 BasicGraphs 中删去 Negation，再运行。它为什么无法沿原来的路径完成证明？
+
+*答案*　Coding 把对角代入和否定的图像可表示性列为假设。组合规则只能从已有依据继续推导。缺少否定的基本依据，就无法处理这个叶子。Incomplete 仅说明这次搜索没有完成。
+
+作为对照，pa-graphs.delta 直接用 PA 的公理和规则证明了算术项图像的存在性和唯一性，包括编码蕴涵所用的算术项。一般公式代入的可表示性还有待证明。

@@ -1,0 +1,59 @@
+// Abstract relational calculus. Then(f,g) means g after f.
+// Via(p,q)(x,z) stands for exists y. p(x,y) and q(y,z).
+language Maps {
+    Op ::= Input | DiagonalSub | Negate | Then(Op,Op);
+    Graph ::= Identity | SubGraph | NegGraph | Via(Graph,Graph);
+    Claim ::= Defines(Op,Graph) | Total(Graph) | Unique(Graph) | Rep(Op,Graph);
+}
+system Graphs using Maps {
+    derive Claim;
+    axiom Id: Rep(Input,Identity);
+    rule Definition($f:Op,$p:Graph) {
+        premise Rep($f,$p); conclude Defines($f,$p);
+    }
+    rule Domain($f:Op,$p:Graph) {
+        premise Rep($f,$p); conclude Total($p);
+    }
+    rule Function($f:Op,$p:Graph) {
+        premise Rep($f,$p); conclude Unique($p);
+    }
+    rule Chain($f:Op,$g:Op,$p:Graph,$q:Graph) {
+        premise Defines($f,$p); premise Defines($g,$q);
+        conclude Defines(Then($f,$g),Via($p,$q));
+    }
+    rule TotalVia($p:Graph,$q:Graph) {
+        premise Total($p); premise Total($q); conclude Total(Via($p,$q));
+    }
+    rule UniqueVia($p:Graph,$q:Graph) {
+        premise Unique($p); premise Unique($q); conclude Unique(Via($p,$q));
+    }
+    rule Package($f:Op,$p:Graph) {
+        premise Defines($f,$p); premise Total($p); premise Unique($p);
+        conclude Rep($f,$p);
+    }
+}
+
+proof schema Composition($f:Op,$g:Op,$p:Graph,$q:Graph) in Graphs :
+    Rep(Then($f,$g),Via($p,$q)) {
+    1. premise Rep($f,$p);
+    2. premise Rep($g,$q);
+    3. Defines(Then($f,$g),Via($p,$q)) by (Chain (Definition 1) (Definition 2));
+    4. Total(Via($p,$q)) by (TotalVia (Domain 1) (Domain 2));
+    5. Unique(Via($p,$q)) by (UniqueVia (Function 1) (Function 2));
+    6. Rep(Then($f,$g),Via($p,$q)) by Package from 3,4,5;
+}
+
+// The two base graphs are assumptions of this example, not theorems of PA.
+system Coding extends Graphs {
+    axiom Substitution: Rep(DiagonalSub,SubGraph);
+    axiom Negation: Rep(Negate,NegGraph);
+}
+ruleset BasicGraphs in Coding = (Id, Substitution, Negation);
+tactic Representability in Coding {
+    apply proof Graphs.Composition { Representability; Representability; }
+    auto using BasicGraphs;
+}
+tactic Definability in Coding {
+    apply Chain { Definability; Definability; }
+    auto using (Definition, ruleset BasicGraphs);
+}

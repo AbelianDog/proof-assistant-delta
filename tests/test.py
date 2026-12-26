@@ -1142,6 +1142,8 @@ print $x;
 mode=[]
 import search
 count+=search.suite(exe,root)
+import automation
+count+=automation.suite(exe,root)
 import modules
 count+=modules.suite(exe,root)
 print(count,'tests passed')

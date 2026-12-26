@@ -532,7 +532,7 @@ ok local replay
 ok earlier line
 ok lemma
 ok schema
-ok no schema search
+ok schema search rejects arbitrary formula
 ok guarded witness
 ok guard alternative
 ok changed guard
@@ -589,6 +589,70 @@ ok rulesets simp restriction
 ok rulesets public
 ok rulesets private
 ok rulesets private proof
+ok conditional schema
+ok conditional schema replay
+ok conditional schema tampered
+ok missing discharge
+ok wrong discharge
+ok unconditional schema
+ok PA term graphs
+ok PA term graphs replay
+ok PA term graphs tampered
+ok graph capture rejected
+ok representability
+ok representability replay
+ok representability tampered
+ok missing base graph
+ok wrong translated graph
+ok swapped composition
+ok relative termination
+ok relative termination replay
+ok relative termination tampered
+ok missing certificate
+ok wrong certificate
+ok recursive fallback included
+ok modified recursive edge
+ok no structural decrease
+ok cyclic certification
+ok structural subgoals
+ok structural subgoals replay
+ok structural subgoals tampered
+ok save nested search
+ok reuse inner choices after reorder
+ok removed inner candidate
+ok missing right subtree
+ok wrong child count
+ok self loop
+ok unknown intermediate
+ok propagate rule parameter
+ok propagate rule parameter replay
+ok propagate rule parameter tampered
+ok wrong shared parameter
+ok recursive rollback
+ok schema premise reuse
+ok schema premise reuse replay
+ok schema premise reuse tampered
+ok conditional template
+ok conditional template replay
+ok conditional template tampered
+ok guard rechecked at instance
+ok recursive budget
+ok relative proof still uses fuel
+ok pending tactic unavailable through use
+ok wrap required
+ok template rejects false closer
+ok local condition
+ok local condition replay
+ok local condition tampered
+ok wrong local condition
+ok rejected condition tries next rule
+ok conditional auto fallback
+ok conditional auto fallback replay
+ok conditional auto fallback tampered
+ok condition without fallback
+ok ill formed conditional
+ok premise copy is rigid
+ok schema shadow names
 ok same names in two systems
 ok wrong module proof
 ok private proof
@@ -622,4 +686,4 @@ ok local reflection qualifies the translation
 ok private language cannot be referenced
 ok operator tables are module-local
 ok named theory imports private condition implementation
-624 tests passed
+688 tests passed

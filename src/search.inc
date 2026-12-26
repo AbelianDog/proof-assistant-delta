@@ -130,14 +130,103 @@ bool compatibleShape(const Tree& a,const Tree& b){
         if(!compatibleShape(a.args[i],b.args[i]))return false;
     return true;
 }
+const Tree& conclusionOf(const string& system,const Choice& c)const{
+    return c.citation?scripts.at(c.name).goal:ruleOf(system,c.name).args[4];
+}
+const Tree& premiseOf(const string& system,const Choice& c,size_t i)const{
+    return c.citation?scripts.at(c.name).lines.at(i).goal:ruleOf(system,c.name).args[2].args.at(i);
+}
+// Check the shape of generated schema lines. Never feed a template to checkStep
+// as evidence. Concrete replay still checks cited bodies and all conditions.
+Tree validateGenerated(const Script& script,size_t start,const Tree& goal,CheckedLines& checked){
+    require(script.lines.size()>start&&script.lines.back().goal==goal,"generated goal mismatch");
+    if(script.params.args.empty()){
+        extendChecked(checked,script,{},{},{});
+        return witnessPath.empty()?Tree{}:checked.records.back();
+    }
+    auto vars=parameters(script.params,langOf(script.system));
+    Tree plan("Template");
+    for(size_t i=start;i<script.lines.size();++i){
+        tick();
+        auto& line=script.lines[i];
+        validateDomain(script.system,line.goal,vars);
+        Tree item(line.citation?"Citation":"Rule",{Tree(line.reason),line.goal});
+        if(line.reuse){
+            auto ref=line.refs.at(0);
+            require(ref<i&&script.lines[ref].goal==line.goal,"invalid schema copy");
+            plan.args.emplace_back("Copy",vector<Tree>{Tree(to_string(ref)),line.goal});
+            continue;
+        }
+        Choice c{line.reason,line.reason,line.refs.size(),line.citation};
+        auto& params=c.citation?scripts.at(c.name).params:ruleOf(script.system,c.name).args[1];
+        auto bindings=line.given;
+        require(match(conclusionOf(script.system,c),line.goal,bindings),"schema conclusion mismatch");
+        for(size_t j=0;j<c.arity;++j){
+            auto ref=line.refs[j];
+            require(ref<i&&match(premiseOf(script.system,c,j),script.lines[ref].goal,bindings),
+                    "schema premise mismatch");
+            item.args.emplace_back(to_string(ref));
+        }
+        for(auto& param:params.args){
+            require(bindings.count(param.tag)&&accepts(sortOf(bindings.at(param.tag),vars),
+                    param.args[0].tag),"missing or ill-typed schema argument "+param.tag);
+            item.args.push_back(bindings.at(param.tag));
+        }
+        plan.args.push_back(move(item));
+    }
+    return plan;
+}
+void appendCandidate(Parser& p,Script& script,const Choice& c,const Tree& result,vector<size_t> refs){
+    require(c.arity==refs.size(),"wrong generated premise count");
+    p.checkHeight(result);
+    Line line;
+    line.at=p.location();
+    line.reason=c.name;
+    line.citation=c.citation;
+    line.goal=result;
+    line.refs=move(refs);
+    validateDomain(script.system,result,parameters(script.params,langOf(script.system)));
+    if(c.citation&&!c.arity)
+        require(match(scripts.at(c.name).goal,result,line.given),"schema mismatch");
+    script.lines.push_back(move(line));
+}
+// Composite plans consume one record. Their child attempts remain local
+// until the parent succeeds, so rollback never touches the witness stream.
+struct PlanTrace {
+    string saved;
+    istringstream input;
+    ostringstream output;
+} trace;
+void beginPlan(){
+    if(witnessPath.empty())return;
+    trace.output.str("");
+    if(!verifyOnly)return;
+    require(bool(getline(witnessInput,trace.saved)),"missing composite witness");
+    auto pos=trace.saved.find(" | auto ");
+    trace.input.clear();
+    trace.input.str(pos==string::npos?"":trace.saved.substr(pos+8));
+}
+void recordPlan(const string& row,const Tree& evidence,const string& kind){
+    if(!witnessPath.empty()){
+        ostringstream entry;
+        entry<<row<<" | "<<evidence;
+        if(!trace.output.str().empty())entry<<" | auto "<<trace.output.str();
+        if(verifyOnly){
+            require(trace.saved==entry.str(),kind+" witness mismatch");
+        }else witnessOutput<<entry.str()<<"\n";
+    }
+    if(!brief)cout<<(verifyOnly?"REPLAY ":"FOUND ")<<row<<"\n";
+}
 bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& goal,const string& key,
-             vector<Choice> options,bool exact=false,const string& branch=""){
-    require(script.params.args.empty(),"auto requires a concrete proof");
+             vector<Choice> options,bool exact=false,const string& branch="",bool nestedStrategy=false){
+    const bool verifyOnly=this->verifyOnly&&!nestedStrategy;
+    const bool recording=!witnessPath.empty()&&!nestedStrategy;
+    auto vars=parameters(script.params,langOf(script.system));
     if(options.empty())return false;
     const auto start=script.lines.size();
     // Reject a bad earlier line before trying alternatives.
     CheckedLines prefix;
-    if(start)extendChecked(prefix,script,{},{},{});
+    if(start&&vars.empty())extendChecked(prefix,script,{},{},{});
     vector<const Choice*> path;
     ostringstream header;
     header<<branch<<key<<" "<<written.size()+1<<" "<<goal<<" := ";
@@ -164,13 +253,17 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
                 auto index=written.at(number(term)-1);
                 require(script.lines.at(index).goal==goal,"witness line mismatch");
                 auto copy=script.lines[index];
+                if(!vars.empty()){
+                    copy=Line{};
+                    copy.reuse=true;
+                    copy.goal=goal;
+                    copy.refs={index};
+                }
                 script.lines.push_back(move(copy));
-            }else proofTerm(term,script,{},written,goal);
+            }else proofTerm(term,script,vars,written,goal);
             require(term.peek()=="<end>","trailing proof term");
-            extendChecked(prefix,script,{},{},{});
-            require(prefix.goals.back()==goal,"search goal mismatch");
-            const auto& record=prefix.records.back();
-            if(!witnessPath.empty()){
+            auto record=validateGenerated(script,start,goal,prefix);
+            if(recording){
                 ostringstream serialized;
                 serialized<<record;
                 evidence=serialized.str();
@@ -178,7 +271,7 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
             }
             return true;
         }catch(const runtime_error&){
-            prefix.truncate(start);
+            if(vars.empty())prefix.truncate(start);
             script.lines.resize(start);
             if(verifyOnly)throw;
             return false;
@@ -188,13 +281,23 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
     if(exact){
         for(auto& c:options)path.push_back(&c);
         if(!attempt())return false;
-    }else if(verifyOnly){
-        string row;
-        require(bool(getline(witnessInput,row))&&row.rfind(header.str(),0)==0,"witness target mismatch "+key);
-        auto divider=row.find(" | ",header.str().size());
-        require(divider!=string::npos,"missing witness derivation");
-        expected=row.substr(divider+3);
-        istringstream tokens(row.substr(header.str().size(),divider-header.str().size()));
+    }else if(this->verifyOnly){
+        string term;
+        if(nestedStrategy){
+            require(bool(getline(trace.input,term,';')),"missing nested search witness");
+            if(term=="-"){
+                trace.output<<"-;";
+                return false;
+            }
+        }else{
+            string row;
+            require(bool(getline(witnessInput,row))&&row.rfind(header.str(),0)==0,"witness target mismatch "+key);
+            auto divider=row.find(" | ",header.str().size());
+            require(divider!=string::npos,"missing witness derivation");
+            expected=row.substr(divider+3);
+            term=row.substr(header.str().size(),divider-header.str().size());
+        }
+        istringstream tokens(term);
         string token;
         size_t slots=1;
         while(tokens>>token){
@@ -205,7 +308,7 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
             slots=slots-1+it->arity;
         }
         require(!slots,"incomplete witness");
-        attempt();
+        require(attempt(),"nested witness mismatch");
     }else{
         // Freeze shapes before attempts can reallocate script.lines.
         struct Shape { Tree conclusion; vector<Tree> premises; };
@@ -218,7 +321,7 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
                 for(size_t i=0;i<src.premises;++i)
                     shapes.back().premises.push_back(src.lines[i].goal);
             }else if(isdigit((unsigned char)c.name[0])){
-                shapes.push_back({prefix.goals.at(written.at(stoul(c.name)-1)),{}});
+                shapes.push_back({script.lines.at(written.at(stoul(c.name)-1)).goal,{}});
             }else{
                 auto& rule=ruleOf(script.system,c.name).args;
                 shapes.push_back({rule[4],rule[2].args});
@@ -248,7 +351,17 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
         };
         bool found=false;
         for(size_t n=1;n<=maxNodes&&!found;++n)found=visit(n);
-        if(!found)return false;
+        if(!found){
+            if(nestedStrategy&&!witnessPath.empty())trace.output<<"-;";
+            return false;
+        }
+    }
+    if(nestedStrategy){
+        if(!exact&&!witnessPath.empty()){
+            for(size_t i=0;i<path.size();++i)trace.output<<(i?" ":"")<<path[i]->token;
+            trace.output<<";";
+        }
+        return true;
     }
     ostringstream result;
     result<<header.str();
@@ -257,8 +370,8 @@ bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& 
         string row;
         require(bool(getline(witnessInput,row))&&row==result.str()+" | "+evidence,"tactic witness mismatch");
     }
-    if(!brief)cout<<(verifyOnly?"REPLAY ":"FOUND ")<<result.str()<<"\n";
-    if(!witnessPath.empty()&&!verifyOnly)witnessOutput<<result.str()<<" | "<<evidence<<"\n";
+    if(!brief&&!nestedStrategy)cout<<(verifyOnly?"REPLAY ":"FOUND ")<<result.str()<<"\n";
+    if(recording&&!verifyOnly)witnessOutput<<result.str()<<" | "<<evidence<<"\n";
     return true;
 }
 #include "tactics.inc"

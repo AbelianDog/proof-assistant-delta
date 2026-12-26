@@ -1,15 +1,8 @@
 // The arithmetic shapes used by Code. No new PA symbols or axioms.
 abbr Apart($a:Term,$b:Term):Formula = Not(Twice($a) = LetterCode($b));
 
-proof schema DoubleStep($t:Term) in PA : Twice(S($t)) = S(S(Twice($t))) {
-    1. Twice(S($t)) = Twice($t) + S(S(Zero)) by MulSucc;
-    2. Twice($t) + S(S(Zero)) = S(Twice($t) + S(Zero)) by AddSucc;
-    3. Twice(S($t)) = S(Twice($t) + S(Zero)) by proof FOL.Forward from 2,1;
-    4. Twice($t) + S(Zero) = S(Twice($t) + Zero) by AddSucc;
-    5. Twice(S($t)) = S(S(Twice($t) + Zero)) by proof FOL.Forward from 4,3;
-    6. Twice($t) + Zero = Twice($t) by AddZero;
-    7. Twice(S($t)) = S(S(Twice($t))) by proof FOL.Forward from 6,5;
-}
+proof schema DoubleStep($t:Term) in PA : Twice(S($t)) = S(S(Twice($t))) :=
+    simp via proof FOL.Backward using (MulSucc, AddSucc, AddZero) close Refl;
 
 // To prove H implies every P, it suffices to handle zero and all successors.
 // Generalize only after moving H inside the implication.

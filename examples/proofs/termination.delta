@@ -1,0 +1,31 @@
+// Same size, different phase. The only recursive edge is Cold(x) -> Hot(x).
+language Work { Item ::= A | Cold(Item) | Hot(Item); }
+system S using Work {
+    axiom Done($x:Item): Hot($x);
+    rule Heat($x:Item) { premise Hot($x); conclude Cold($x); }
+}
+
+// The meaning of WF belongs to this user theory. Edges are read as calls.
+language Measures {
+    Data ::= V | Before(Data) | After(Data) | Edge(Data,Data) | One(Data)
+           | Decreases(Data) | WF(Data);
+}
+system Phase using Measures {
+    axiom Drop($x:Data): Decreases(Edge(Before($x),After($x)));
+    rule SingleEdge($e:Data) { premise Decreases($e); conclude WF(One($e)); }
+}
+representation Calls in Phase : Data {
+    case "#CallsV1" = One;
+    case "#Call" = Edge;
+    case "Cold" = Before;
+    case "Hot" = After;
+    case "$x" = V;
+    wrap($edges) = WF($edges);
+}
+tactic Solve in S requires $termination via Calls {
+    apply Heat { Solve; }
+    exact Done;
+}
+proof PhaseDrop in Phase : $termination := SingleEdge Drop;
+verify tactic Solve by proof Phase.PhaseDrop;
+proof Result in S : Cold(A) := tactic Solve;
