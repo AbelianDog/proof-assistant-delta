@@ -73,18 +73,24 @@ vector<Choice> choices(Parser& p,const string& system,size_t earlier){
     for(size_t i=1;i<=earlier;++i)result.push_back({to_string(i),to_string(i),0});
     return result;
 }
+// A fixed constructor clash survives every substitution. Keep variables
+// unconstrained here; repeated occurrences are checked by full unification.
+bool compatibleShape(const Tree& a,const Tree& b){
+    Frame guard(depth);tick();
+    if(a.tag.front()=='$'||b.tag.front()=='$')return true;
+    if(a.tag!=b.tag||a.args.size()!=b.args.size())return false;
+    for(size_t i=0;i<a.args.size();++i)
+        if(!compatibleShape(a.args[i],b.args[i]))return false;
+    return true;
+}
 void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tree& goal,const string& key){
     require(script.params.args.empty(),"auto requires a concrete proof");
     auto options=choices(p,script.system,written.size());
     if(options.empty())throw Limit{};
     const auto start=script.lines.size();
     // Reject a bad earlier line before trying alternatives.
-    if(start){
-        auto saved=script.goal;
-        script.goal=script.lines.back().goal;
-        replay(script,{});
-        script.goal=move(saved);
-    }
+    CheckedLines prefix;
+    if(start)extendChecked(prefix,script,{},{},{});
     vector<const Choice*> path;
     ostringstream header;
     header<<key<<" "<<written.size()+1<<" "<<goal<<" := ";
@@ -100,7 +106,6 @@ void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tre
             term.tokens.emplace_back(c->name,0);
         }
         term.tokens.emplace_back("<end>",0);
-        auto original=script.goal;
         try{
             if(path.size()==1&&isdigit((unsigned char)path[0]->name[0])){
                 auto index=written.at(number(term)-1);
@@ -109,18 +114,18 @@ void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tre
                 script.lines.push_back(move(copy));
             }else proofTerm(term,script,{},written,goal);
             require(term.peek()=="<end>","trailing proof term");
-            script.goal=goal;
-            auto record=replay(script,{});
+            extendChecked(prefix,script,{},{},{});
+            require(prefix.goals.back()==goal,"search goal mismatch");
+            const auto& record=prefix.records.back();
             if(!witnessPath.empty()){
                 ostringstream serialized;
                 serialized<<record;
                 evidence=serialized.str();
                 require(!verifyOnly||evidence==expected,"witness derivation mismatch");
             }
-            script.goal=move(original);
             return true;
         }catch(const runtime_error&){
-            script.goal=move(original);
+            prefix.truncate(start);
             script.lines.resize(start);
             if(verifyOnly)throw;
             return false;
@@ -146,22 +151,47 @@ void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tre
         require(!slots,"incomplete witness");
         attempt();
     }else{
-        // Enumerate ordered trees by total node count. Each node fills one
-        // open position and contributes exactly its declared premise count.
-        std::function<bool(size_t,size_t)> visit=[&](size_t left,size_t slots){
+        // Freeze shapes before attempts can reallocate script.lines.
+        struct Shape { Tree conclusion; vector<Tree> premises; };
+        vector<Shape> shapes;
+        for(auto& c:options){
             tick();
-            if(!slots)return left==0&&attempt();
-            for(auto& c:options){
-                tick();
-                if(slots+c.arity>left)continue;
-                path.push_back(&c);
-                if(visit(left-1,slots-1+c.arity))return true;
-                path.pop_back();
+            if(c.citation){
+                auto& src=scripts.at(c.name);
+                shapes.push_back({src.goal,{}});
+                for(size_t i=0;i<src.premises;++i)
+                    shapes.back().premises.push_back(src.lines[i].goal);
+            }else if(isdigit((unsigned char)c.name[0])){
+                shapes.push_back({prefix.goals.at(written.at(stoul(c.name)-1)),{}});
+            }else{
+                auto& rule=ruleOf(script.system,c.name).args;
+                shapes.push_back({rule[4],rule[2].args});
             }
+        }
+        vector<const Tree*> pending{&goal};
+        std::function<bool(size_t)> visit=[&](size_t left){
+            tick();
+            if(pending.empty())return left==0&&attempt();
+            auto wanted=pending.back();
+            pending.pop_back();
+            auto rest=pending.size();
+            for(size_t i=0;i<options.size();++i){
+                tick();
+                auto slots=rest+options[i].arity;
+                if(slots>=left||(!slots&&left!=1))continue;
+                if(!compatibleShape(*wanted,shapes[i].conclusion))continue;
+                auto& children=shapes[i].premises;
+                for(auto it=children.rbegin();it!=children.rend();++it)pending.push_back(&*it);
+                path.push_back(&options[i]);
+                if(visit(left-1))return true;
+                path.pop_back();
+                pending.resize(rest);
+            }
+            pending.push_back(wanted);
             return false;
         };
         bool found=false;
-        for(size_t n=1;n<=maxNodes&&!found;++n)found=visit(n,1);
+        for(size_t n=1;n<=maxNodes&&!found;++n)found=visit(n);
         if(!found)throw Limit{};
     }
     ostringstream result;

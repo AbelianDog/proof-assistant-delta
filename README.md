@@ -1,8 +1,8 @@
-# Delta 0.31.0
+# Delta 0.31.1
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
-0.31 支持有限证明搜索和见证重放。运行 `./delta --prf=self.prf use-experience/helloworld.delta`，首次搜索并新建见证，重复运行时直接复核。详见[搜索范围与限制](DML.md#局部搜索与见证)。
+0.31.1 在搜索中提前排除构造子冲突，复用已核验的前行。0.31 支持有限证明搜索和见证重放。运行 `./delta --prf=self.prf use-experience/helloworld.delta`，首次搜索并新建见证，重复运行时直接复核。详见[搜索范围与限制](DML.md#局部搜索与见证)。
 
 [用前缀证明项推导自蕴含](use-experience/helloworld.delta)。0.30 可以写 `MP PC1 (MP PC1 PC2)`，也可以在分行证明中组合规则和行号。见[证明项](DML.md#前缀证明项)。0.29 支持大写元变量、按唯一类别隐式登记名字，以及 Hoare 三元组等[混合记号](DML.md#混合记号)。
 

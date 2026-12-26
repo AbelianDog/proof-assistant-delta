@@ -74,4 +74,27 @@ proof FindSelf in PC: A -> A := auto;
             [check], 1, "condition rejected")
         run("failed guard search", guarded.replace("End => true", "End => false"),
             [], 2, "Incomplete")
+        # The first branch proves its first child, then fails a guard.
+        # The next branch must start with only the original checked prefix.
+        rollback = """language L { F ::= A | B | C; }
+system S using L {
+    axiom Start: A;
+    condition reject($x:F) { eq($x,C) }
+    rule Bad() { premise A; where reject(A); conclude B; }
+    rule Good() { premise A; conclude B; }
+}
+proof Backtrack in S: B { 1. A by Start; 2. B by auto using (Bad, Good, 1); }
+"""
+        run("discard failed suffix", rollback, [], 0, " := Good 1")
+        run("reject invalid prefix", rollback.replace("1. A by", "1. C by"), [], 1, "conclusion mismatch")
+        noisy = "language L { F ::= A | B; } system S using L { axiom Start:A; " + "".join(
+            f"rule Bad{i}() {{ premise A; conclude A; }} " for i in range(12)
+        ) + "rule End(){premise A; premise A; conclude B;} } proof Test in S:B := auto;"
+        run("prune conflicting conclusions", noisy, ["--fuel=300"], 0, " := End Start Start")
+        repeated = "language L { F ::= A | B; } system S using L { axiom Start:A; condition reject($x:F){ eq($x,B) } " + "".join(
+            f"rule Bad{i}($x:F) {{ where reject($x); conclude $x; }} " for i in range(12)
+        ) + "} proof Test in S:A { " + "".join(
+            f"{i}. A by Start; " for i in range(1,41)
+        ) + "41. A by auto using (" + ", ".join(f"Bad{i}" for i in range(12)) + ", Start); }"
+        run("reuse checked prefix", repeated, ["--fuel=700"], 0, " := Start")
     return count

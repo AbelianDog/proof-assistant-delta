@@ -53,17 +53,25 @@ void chargeProof(const Tree& proof){
     Frame frame(depth);tick();
     for(auto& sub:proof.args.at(3).args)chargeProof(sub);
 }
-Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supplied={},
-            const string& target=""){
+// A checked prefix belongs to one script, one substitution and one search.
+// Only append completed lines; the caller discards a rejected suffix.
+struct CheckedLines {
+    vector<Tree> records,goals;
+    void truncate(size_t n){records.resize(n);goals.resize(n);}
+};
+void extendChecked(CheckedLines& checked,const Script& script,const Env& args,
+                   const vector<const Tree*>& supplied,const string& target){
     Frame frame(depth);tick();
     const auto& s=target.empty()?script.system:target;
     require(supplied.size()==script.premises,"wrong schema premise count");
-    vector<Tree> records,goals;
+    auto& records=checked.records;
+    auto& goals=checked.goals;
     // Supplied premises live in the caller throughout this synchronous replay.
     auto evidenceAt=[&](size_t i)->const Tree&{
         return i<supplied.size()?*supplied[i]:records.at(i);
     };
-    for(auto& line:script.lines){
+    for(size_t i=records.size();i<script.lines.size();++i){
+        auto& line=script.lines[i];
         try{
             auto goal=replace_vars(line.goal,args);
             Tree record;
@@ -128,7 +136,13 @@ Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supp
             records.push_back(move(record));goals.push_back(move(goal));
         }catch(const runtime_error& e){throw runtime_error(line.at+" "+e.what());}
     }
-    require(goals.back()==replace_vars(script.goal,args),"final goal mismatch");
+}
+Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supplied={},
+            const string& target=""){
+    CheckedLines checked;
+    extendChecked(checked,script,args,supplied,target);
+    auto& records=checked.records;
+    require(checked.goals.back()==replace_vars(script.goal,args),"final goal mismatch");
     if(records.size()==supplied.size()){
         chargeProof(*supplied.back());
         return *supplied.back();
