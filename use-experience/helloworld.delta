@@ -1,0 +1,29 @@
+language PropLang {
+    Fm ::= ident::BigLetter
+         | Fm "→" Fm as Imp right 20
+         | "~" Fm as Not prefix 30;
+}
+
+symbol A : Fm;
+
+system PC using PropLang {
+    derive Fm;
+    axiom PC1($a:Fm, $b:Fm): $a → ($b → $a);
+    axiom PC2($a:Fm, $b:Fm, $c:Fm):
+        ($a → ($b → $c)) → (($a → $b) → ($a → $c));
+    axiom PC3($a:Fm, $b:Fm): (~$a → ~$b) → ($b → $a);
+
+    rule MP($a:Fm, $b:Fm) {
+        premise $a;
+        premise $a → $b;
+        conclude $b;
+    }
+}
+
+proof SelfLaw in PC: A → A {
+    1. A → ((A → A) → A) by PC1;
+    2. A → (A → A) by PC1;
+    3. (A → ((A → A) → A)) → ((A → (A → A)) → (A → A)) by PC2;
+    4. (A → (A → A)) → (A → A) by MP from 1,3;
+    5. A → A by MP from 2,4;
+}
