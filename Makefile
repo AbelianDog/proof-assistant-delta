@@ -1,6 +1,6 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -pedantic
-delta: src/main.cpp src/core.hpp src/modules.inc src/templates.inc src/imports.inc src/proofs.inc src/inline.inc src/lines.inc src/translation.inc src/internalization.inc
+delta: src/main.cpp src/core.hpp src/modules.inc src/templates.inc src/imports.inc src/proofs.inc src/inline.inc src/lines.inc src/terms.inc src/translation.inc src/internalization.inc
 	$(CXX) $(CXXFLAGS) src/main.cpp -o delta
 test: delta
 	python3 tests/test.py ./delta

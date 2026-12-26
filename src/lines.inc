@@ -177,6 +177,7 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
         }
     }while(p.take(","));
 }
+#include "terms.inc"
 void proofDef(Parser& p){
     bool schema=p.take("schema");
     auto name=p.name();Script script;
@@ -190,54 +191,67 @@ void proofDef(Parser& p){
     auto vars=parameters(script.params,l);
     if(localOps.count(l))p.ops=localOps.at(l);
     p.expect(":");script.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,script.goal,vars);
-    p.expect("{");
     vector<size_t> written;
-    while(!p.take("}")){
-        Line line;line.at=p.location();
-        require(number(p)==written.size()+1,"expected consecutive proof lines");
-        p.expect(".");
-        if(schema&&p.peek()=="premise"&&!p.ops.count("premise")){
-            ++p.pos;
-            require(script.lines.size()==script.premises,"schema premises must come first");
-            line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
-            p.expect(";");written.push_back(script.lines.size());
-            script.lines.push_back(move(line));++script.premises;
-            continue;
-        }
-        line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
-        p.expect("by");line.citation=p.take("proof");
-        if(!line.citation)p.take("rule");
-        line.reason=line.citation?p.reference():p.name();
-        if(line.citation){
-            require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
-            auto& src=scripts.at(line.reason);
-            require(src.system==s||(parent.count(s)&&parent.at(s)==src.system),"not a direct parent proof");
-            bool explicitArgs=p.peek()=="(";
-            if(explicitArgs){
-                size_t index=0;
-                line.actual=p.list([&]{
-                    require(index<src.params.args.size(),"proof arity");
-                    return inlineObject(p,l,vars,src.params.args[index++].args[0].tag,s);
-                });
+    if(p.take(":")){
+        p.expect("=");
+        proofTerm(p,script,vars,written,script.goal);
+        p.expect(";");
+    }else{
+        p.expect("{");
+        while(!p.take("}")){
+            Line line;line.at=p.location();
+            require(number(p)==written.size()+1,"expected consecutive proof lines");
+            p.expect(".");
+            if(schema&&p.peek()=="premise"&&!p.ops.count("premise")){
+                ++p.pos;
+                require(script.lines.size()==script.premises,"schema premises must come first");
+                line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
+                p.expect(";");written.push_back(script.lines.size());
+                script.lines.push_back(move(line));++script.premises;
+                continue;
             }
-            if(explicitArgs||!src.premises)
-                require(src.params.args.size()==line.actual.size(),"proof arity");
-            if(src.premises){
+            line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
+            p.expect("by");
+            if(p.peek()=="("){
+                proofTerm(p,script,vars,written,line.goal);
+                p.expect(";");
+                written.push_back(script.lines.size()-1);
+                continue;
+            }
+            line.citation=p.take("proof");
+            if(!line.citation)p.take("rule");
+            line.reason=line.citation?p.reference():p.name();
+            if(line.citation){
+                require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
+                auto& src=scripts.at(line.reason);
+                require(src.system==s||(parent.count(s)&&parent.at(s)==src.system),"not a direct parent proof");
+                bool explicitArgs=p.peek()=="(";
+                if(explicitArgs){
+                    size_t index=0;
+                    line.actual=p.list([&]{
+                        require(index<src.params.args.size(),"proof arity");
+                        return inlineObject(p,l,vars,src.params.args[index++].args[0].tag,s);
+                    });
+                }
+                if(explicitArgs||!src.premises)
+                    require(src.params.args.size()==line.actual.size(),"proof arity");
+                if(src.premises){
+                    if(p.take("from"))do{
+                        line.refs.push_back(premiseRef(p,script,written,vars));
+                    }while(p.take(","));
+                    require(line.refs.size()==src.premises,"wrong schema premise count");
+                    if(!explicitArgs)lineBindings(p,line,src.params,l,vars,s);
+                }
+            }else{
+                auto& r=ruleOf(s,line.reason).args;
                 if(p.take("from"))do{
                     line.refs.push_back(premiseRef(p,script,written,vars));
                 }while(p.take(","));
-                require(line.refs.size()==src.premises,"wrong schema premise count");
-                if(!explicitArgs)lineBindings(p,line,src.params,l,vars,s);
+                require(line.refs.size()==r[2].args.size(),"wrong premise count");
+                lineBindings(p,line,r[1],l,vars,s);
             }
-        }else{
-            auto& r=ruleOf(s,line.reason).args;
-            if(p.take("from"))do{
-                line.refs.push_back(premiseRef(p,script,written,vars));
-            }while(p.take(","));
-            require(line.refs.size()==r[2].args.size(),"wrong premise count");
-            lineBindings(p,line,r[1],l,vars,s);
+            p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
         }
-        p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
     }
     require(!script.lines.empty(),"empty proof");
     p.ops=ops;

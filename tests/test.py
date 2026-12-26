@@ -494,6 +494,36 @@ run('unique suffix inferred',indices+'expr $X:Name=x2; print $X;',0,'@x2')
 run('invalid suffix rejected',indices+'expr $bad:Name=xy2;',1,'unknown object')
 hello=source('use-experience/helloworld.delta')
 run('implicit atom and capital parameters',hello,0,'PASS PC.SelfLaw = Imp(@A, @A)')
+run('unparenthesized prefix',hello.replace('(MP PC1 PC2)','MP PC1 PC2'),0,'PASS PC.SelfLaw')
+run('prefix reusable schema',hello+"""
+proof schema Id($A:Fm) in PC: $A -> $A := MP PC1 MP PC1 PC2;
+proof Compound in PC: (A -> B) -> (A -> B) := proof PC.Id;
+""",0,'PASS PC.Compound')
+mutation('ambiguous free formula',hello,'A -> A :=','(A -> B) -> (A -> B) :=','cannot infer')
+run('explicit intermediate',hello+"""
+proof Explicit in PC: (A -> B) -> (A -> B) :=
+    MP (PC1 with $B := A) (MP PC1 PC2);
+""",0,'PASS PC.Explicit')
+mutation('prefix wrong result',hello,'A -> A :=','A -> B :=','proof term mismatch')
+mutation('prefix incomplete',hello,'MP PC1 PC2','MP PC1','expected identifier')
+mutation('prefix trailing term',hello,'PC2);','PC2) PC1;','expected ;')
+run('prefix occurs check',"""language L { T ::= Z | S(T) | Pair(T,T); }
+system Sys using L {
+  axiom Same($x:T): Pair($x,$x);
+  rule R($x:T) { premise Pair($x,S($x)); conclude Z; }
+}
+proof Fail in Sys: Z := R Same;""",1,'cyclic proof term')
+run('prefix budget',hello,2,'Incomplete',fuel=1)
+run('prefix concrete citation',hello+'proof Copy in PC: A -> A := proof PC.SelfLaw;',0,'PASS PC.Copy')
+run('prefix invalid reference',first+'proof Bad in S: Q { 1. Q by (MP Link 1); }',1,'expected earlier line')
+run('prefix rigid schema variable',first+'proof schema Bad($X:Fm) in S: $X := Given;',1,'proof term mismatch')
+run('prefix schema guard replay',even+
+    'proof schema Check($x:Word) in Pairs: $x := Accept; proof Bad in Pairs: Dot(End) := proof Pairs.Check;',1,'condition rejected')
+run('prefix condition rejected',even+'proof Odd in Pairs : Dot(End) := Accept;',1,'condition rejected')
+run('prefix earlier lines',first+'proof Again in S : Q { 1. P by Given; 2. Q by (MP Link 1); }',0,'PASS S.Again')
+run('prefix wrong premise order',first+'proof Wrong in S : Q := MP Given Link;',1,'proof term mismatch')
+run('prefix schema with premises',source('textbook/lessons/09.delta')+
+    'proof More in S : C := proof S.Twice Start First Second;',0,'PASS S.More')
 run('implicit atom reflected',hello+'print system_code(PC);',0,'Identifier(Fm, A)')
 mutation('case sensitive metavariables',hello,'premise $A;', 'premise $a;', 'unknown metavariable')
 mix='''language L {

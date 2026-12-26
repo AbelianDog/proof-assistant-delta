@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.29.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.30.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.29.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.30.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.2pt)
   #set par(leading: 0.34em)
@@ -113,7 +113,8 @@ S 的三个参数依次填入 a、a → a、a，得到 X → (Y → Z)。这里�
 [步骤],[需要的前提],[得到],
 [4],[第 3 步 X → (Y → Z)，第 1 步 X],[Y → Z],
 [5],[第 4 步 Y → Z，第 2 步 Y],[Z])]
-所以第 4 步用 `from 3,1`，第 5 步用 `from 4,2`。如果忘记前提顺序，回到 MP 的声明，看哪一个位置需要箭头公式。
+也可以把五步写成一棵树。MP 先取蕴含再取前件。内层 MP 用 S 和 K 得到 Y → Z，外层再用 K 得到 Z。
+#code("proof Short in H : Q → Q := MP (MP S K) K;","前缀证明项")
 #Remark[`proof schema` 保存一份带参数的模板。Delta 在调用时展开并核验具体实例。所以这里有两条 PASS。仅仅保存 Id 还没有证明它的每个实例都能通过。]
 
 #chapter[第四课　给规则加一个条件]

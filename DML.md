@@ -1,4 +1,4 @@
-# DML 0.29.0 使用手册
+# DML 0.30.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -182,6 +182,22 @@ proof Example in Choice : B {
 
 - `axiom Start: A;` 和 `axiom Id($a:Fm): $a → $a;` 分别声明公理和公理模式。两者都禁止 premise 和 where。
 - `rule R($a:T,$b:T) { ... }` 的参数表不可省略，无参数写 ()。依次写零或多条 premise、零或多条 where、恰好一条 conclude。条件必须先在系统中声明。零前提规则也可有条件。
+
+## 前缀证明项
+
+在 [SelfLaw](use-experience/helloworld.delta) 中，MP 先接收前件的证明，再接收蕴含的证明。下面三种写法可以放在同一个 PC 系统后面。
+
+```delta
+proof Short in PC: A -> A := MP PC1 (MP PC1 PC2);
+proof schema Identity($X:Fm) in PC: $X -> $X := MP PC1 MP PC1 PC2;
+proof Example in PC: (A -> B) -> (A -> B) := proof PC.Identity;
+```
+
+- 每个规则名后依次写足其前提需要的子证明。零前提公理直接写名字。圆括号包住一个完整子证明，省略后仍按前提数量分组。规则名与 proof、rule 冲突时用 `rule 名字`。
+- 引用已有证明或模式写 `proof 系统.名字`，带前提模式后依次写子证明。模式按具体调用重放，条件失败则该实例失败。跨系统引用沿用分行证明限制。
+- 在编号行里写 `by (MP Link 1);` 可把前行当作叶子。这个例子沿用第一课的 S，先用 Link 证明蕴含，再提供第 1 行的前件。只有手写的行占用行号。
+- 每次使用规则都会重新分配待定参数。目标和各条前提一起限制参数。外围的模式参数保持原样。若仍有自由参数，尝试目标中唯一符合其类别约束的不同叶子。Short 中 PC1 有一个自由参数，目标仅有 A，故用 A 补齐。存在多个选择或没有选择时需显式给出值。检查失败不会尝试其他赋值。
+- 显式绑定紧跟相应规则或证明名，多个绑定用逗号分隔。例如 `MP (PC1 with $B := A) (MP PC1 PC2)` 可证明 `(A -> B) -> (A -> B)`。需要 via context 时使用普通编号行。
 
 ## 分行证明
 

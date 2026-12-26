@@ -1,0 +1,135 @@
+// Only fresh holes are flexible. Enclosing schema parameters are rigid.
+struct TermState {
+    Env solution;
+    size_t next=0;
+};
+bool hole(const Tree& t)const{return t.tag.compare(0,6,"#hole:")==0;}
+const Tree& deref(const Tree& t,const Env& solution){
+    auto node=&t;
+    while(hole(*node)&&solution.count(node->tag)){
+        tick();
+        node=&solution.at(node->tag);
+    }
+    return *node;
+}
+void occursCheck(const string& name,const Tree& t,const Env& solution){
+    Frame guard(depth);tick();
+    auto& u=deref(t,solution);
+    require(u.tag!=name,"cyclic proof term substitution");
+    for(auto& child:u.args)occursCheck(name,child,solution);
+}
+void unify(const Tree& x,const Tree& y,Env& solution,const string& reason){
+    Frame guard(depth);tick();
+    auto& a=deref(x,solution);
+    auto& b=deref(y,solution);
+    if(hole(a)||hole(b)){
+        if(a.tag==b.tag)return;
+        auto& name=hole(a)?a.tag:b.tag;
+        auto& value=hole(a)?b:a;
+        occursCheck(name,value,solution);
+        solution.emplace(name,value);
+        return;
+    }
+    require(a.tag==b.tag&&a.args.size()==b.args.size(),"proof term mismatch at "+reason);
+    for(size_t i=0;i<a.args.size();++i)unify(a.args[i],b.args[i],solution,reason);
+}
+Tree materialize(const Tree& t,const Env& solution,const string& why){
+    Frame guard(depth);tick();
+    auto& u=deref(t,solution);
+    require(!hole(u),"cannot infer "+why+": supply an explicit argument with 'with'");
+    Tree out(u.tag);
+    for(auto& child:u.args)out.args.push_back(materialize(child,solution,why));
+    return out;
+}
+// Read the number of children from the declared premises, not the formula parameters.
+size_t readTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& written,
+                TermState& state,const Tree& wanted){
+    Frame guard(depth);tick();
+    if(p.take("(")){
+        auto i=readTerm(p,script,vars,written,state,wanted);
+        p.expect(")");
+        return i;
+    }
+    if(isdigit((unsigned char)p.peek()[0])){
+        auto n=number(p);
+        require(n>0&&n<=written.size(),"expected earlier line");
+        auto i=written[n-1];
+        unify(script.lines[i].goal,wanted,state.solution,"line "+to_string(n));
+        return i;
+    }
+    Line line;line.at=p.location();
+    auto& s=script.system;
+    line.citation=p.take("proof");
+    if(!line.citation)p.take("rule");
+    line.reason=line.citation?p.reference():p.name();
+    const Script* src=nullptr;
+    if(line.citation){
+        require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
+        src=&scripts.at(line.reason);
+        require(src->system==s||(parent.count(s)&&parent.at(s)==src->system),"not a direct parent proof");
+    }
+    const auto* rule=src?nullptr:&ruleOf(s,line.reason).args;
+    auto& params=src?src->params:rule->at(1);
+    auto& goal=src?src->goal:rule->at(4);
+    auto arity=src?src->premises:rule->at(2).args.size();
+    lineBindings(p,line,params,langOf(s),vars,s);
+    require(line.contexts.empty(),"use via context on a numbered rule line");
+    for(auto& param:params.args)
+        if(!line.given.count(param.tag))
+            line.given.emplace(param.tag,Tree("#hole:"+to_string(state.next++)));
+    line.goal=replace_vars(goal,line.given);
+    unify(line.goal,wanted,state.solution,line.reason);
+    for(size_t i=0;i<arity;++i){
+        auto premise=replace_vars(src?src->lines[i].goal:rule->at(2).args[i],line.given);
+        line.refs.push_back(readTerm(p,script,vars,written,state,premise));
+    }
+    script.lines.push_back(move(line));
+    return script.lines.size()-1;
+}
+// A free intermediate parameter can have several declared sort constraints.
+// Use only a unique compatible leaf of the written goal, never invent a symbol.
+void goalLeaves(const Tree& t,const Types& vars,map<string,string>& leaves){
+    Frame guard(depth);tick();
+    if(t.args.empty())leaves[t.tag]=sortOf(t,vars);
+    for(auto& child:t.args)goalLeaves(child,vars,leaves);
+}
+void proofTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& written,const Tree& goal){
+    TermState state;
+    auto start=script.lines.size();
+    readTerm(p,script,vars,written,state,goal);
+    require(script.lines.size()>start,"expected a rule or proof at root");
+    map<string,set<string>> constraints;
+    for(size_t i=start;i<script.lines.size();++i){
+        auto& line=script.lines[i];
+        auto& params=line.citation?scripts.at(line.reason).params:ruleOf(script.system,line.reason).args[1];
+        for(auto& param:params.args){
+            auto& value=deref(line.given.at(param.tag),state.solution);
+            if(hole(value))constraints[value.tag].insert(param.args[0].tag);
+        }
+    }
+    map<string,string> leaves;
+    if(!constraints.empty())goalLeaves(goal,vars,leaves);
+    for(auto& entry:constraints){
+        string chosen;
+        for(auto& leaf:leaves){
+            tick();
+            if(!all_of(entry.second.begin(),entry.second.end(),
+                      [&](const string& sort){return accepts(leaf.second,sort);}))continue;
+            if(!chosen.empty()){chosen.clear();break;}
+            chosen=leaf.first;
+        }
+        if(!chosen.empty())state.solution.emplace(entry.first,Tree(chosen));
+    }
+    for(size_t i=start;i<script.lines.size();++i){
+        auto& line=script.lines[i];
+        auto& params=line.citation?scripts.at(line.reason).params:ruleOf(script.system,line.reason).args[1];
+        for(auto& param:params.args){
+            auto& value=line.given.at(param.tag);
+            value=materialize(value,state.solution,line.reason+" "+param.tag);
+            require(accepts(sortOf(value,vars),param.args[0].tag),"proof term sort mismatch "+line.reason);
+        }
+        line.goal=materialize(line.goal,state.solution,line.reason);
+        p.checkHeight(line.goal);
+        validateDomain(script.system,line.goal,vars);
+    }
+}

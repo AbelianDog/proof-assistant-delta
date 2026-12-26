@@ -18,10 +18,5 @@ system PC using PropLang {
     }
 }
 
-proof SelfLaw in PC: A -> A {
-    1. A -> ((A -> A) -> A) by PC1;
-    2. A -> (A -> A) by PC1;
-    3. (A -> ((A -> A) -> A)) -> ((A -> (A -> A)) -> (A -> A)) by PC2;
-    4. (A -> (A -> A)) -> (A -> A) by MP from 1,3;
-    5. A -> A by MP from 2,4;
-}
+proof SelfLaw in PC: A -> A :=
+    MP PC1 (MP PC1 PC2);
