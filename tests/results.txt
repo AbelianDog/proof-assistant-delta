@@ -699,4 +699,10 @@ ok Rosser branches replay in PA
 ok strict bound cannot include the endpoint
 ok incorrect diagonal value fails substitution
 ok predecessor must be derived in PA
-701 tests passed
+ok automata three ZFC diagonals
+ok automata ZFC counterexample transfer
+ok automata self-input and epsilon loops
+ok automata 60 short words against reference languages
+ok automata cannot replace the input with target code
+ok automata cannot assert false acceptance
+707 tests passed

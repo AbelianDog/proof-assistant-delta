@@ -1,0 +1,52 @@
+import "../../godel/logic.delta";
+
+// If membership means acceptance fails, no row can agree with the set
+// on its own code. c is code validity, p acceptance, m membership.
+proof schema Disagree($c:Fm,$p:Fm,$m:Fm) in ZFC :
+    ($m ↔ $c ∧ ¬$p) → ($c → ¬($p ↔ $m)) {
+    1. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → ($m ↔ $c ∧ ¬$p) by (proof ZFC.Chain proof ZFC.Left proof ZFC.Left);
+    2. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → $c by (proof ZFC.Chain proof ZFC.Left proof ZFC.Right);
+    3. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → ($p ↔ $m) by (proof ZFC.Right);
+    4. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → ($p → $c ∧ ¬$p)
+        by (proof ZFC.Combine (proof ZFC.Chain 1 proof ZFC.Forward) (proof ZFC.Chain 3 proof ZFC.Forward) proof ZFC.Compose);
+    5. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → ¬$p
+        by (proof ZFC.Chain 4 (proof ZFC.Chain (MP proof ZFC.Compose proof ZFC.Right) proof ZFC.Reject));
+    6. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → $m
+        by (proof ZFC.Under (proof ZFC.Chain 1 proof ZFC.Reverse) (proof ZFC.Both 2 5));
+    7. (($m ↔ $c ∧ ¬$p) ∧ $c) ∧ ($p ↔ $m) → $p
+        by (proof ZFC.Under (proof ZFC.Chain 3 proof ZFC.Reverse) 6);
+    8. (($m ↔ $c ∧ ¬$p) ∧ $c) → (($p ↔ $m) → ¬($p ↔ $m))
+        by (proof ZFC.Curry (proof ZFC.Combine 5 7 proof ZFC.Explosion));
+    9. ($m ↔ $c ∧ ¬$p) → ($c → ¬($p ↔ $m)) by (proof ZFC.Curry (proof ZFC.Chain 8 proof ZFC.Reject));
+}
+
+symbol d, o, t : Name;
+proof schema DiagonalLanguage($p:Fm) in ZFC :
+    ∀o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) ∧ (∀i, i ∈ o → ¬($p ↔ i ∈ d)) {
+    1. ∀o, ∃d, ∀i, i ∈ d ↔ i ∈ o ∧ ¬$p by Separation;
+    2. (∀o, ∃d, ∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) → (∃d, ∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) by Inst with $t := o;
+    3. (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) → (i ∈ d ↔ i ∈ o ∧ ¬$p) by Inst with $t := i;
+    4. (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) → (∀i, i ∈ o → ¬($p ↔ i ∈ d))
+        by (proof ZFC.Generalize (proof ZFC.Chain 3 proof ZFC.Disagree));
+    5. (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) → ((∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) ∧ (∀i, i ∈ o → ¬($p ↔ i ∈ d)))
+        by (proof ZFC.Both proof ZFC.Id 4);
+    6. (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) → (∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) ∧ (∀i, i ∈ o → ¬($p ↔ i ∈ d)))
+        by (proof ZFC.Chain 5 proof ZFC.Witness);
+    7. (∃d, ∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) → (∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) ∧ (∀i, i ∈ o → ¬($p ↔ i ∈ d)))
+        by proof ZFC.Eliminate from 6;
+    8. ∀o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$p) ∧ (∀i, i ∈ o → ¬($p ↔ i ∈ d)) by (Gen (MP 7 (MP 2 1)));
+}
+
+// i remains the input word even when the machine is compiled to k.
+expr $dfa : Fm = Edge(r,i,i);
+expr $nfa : Fm = ∃k, Edge(t,i,k) ∧ Edge(r,k,i);
+expr $regex : Fm = ∃k, Edge(u,i,k) ∧ Edge(r,k,i);
+proof DFADiagonal in ZFC :
+    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$dfa) ∧ (∀i, i ∈ o → ¬($dfa ↔ i ∈ d))
+    := Gen proof ZFC.DiagonalLanguage;
+proof NFADiagonal in ZFC :
+    ∀r t o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$nfa) ∧ (∀i, i ∈ o → ¬($nfa ↔ i ∈ d))
+    := Gen Gen proof ZFC.DiagonalLanguage;
+proof RegexDiagonal in ZFC :
+    ∀r u o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$regex) ∧ (∀i, i ∈ o → ¬($regex ↔ i ∈ d))
+    := Gen Gen proof ZFC.DiagonalLanguage;

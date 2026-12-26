@@ -1,0 +1,45 @@
+import "binary.delta";
+
+expr $endsA : Rx = Cat(Star(Alt(Lit(A),Lit(B))),Lit(A));
+expr $dfa : Table = translate Compile.table($endsA);
+proof AcceptBA in Execution : Reads($dfa,Read(B,Read(A,Empty)),Yes) := Run;
+proof RejectAB in Execution : Reads($dfa,Read(A,Read(B,Empty)),No) := Run;
+
+expr $yes : Flag = Yes;
+expr $no : Flag = No;
+
+// A one-state accepting DFA rejects membership in its own diagonal language.
+expr $all : Table = Det(Nil,Row(Nil,Yes,Nil,Nil,Done));
+expr $d : Result = translate DiagD.test($all,$no);
+proof AllWords in Execution : $d := Exclude Run;
+
+// This NFA recognizes words beginning with B. Its code starts BA.
+// Its compiled DFA's code starts A, which gives the opposite answer.
+expr $n : Graph = Nondet(Q,Cons(Next(Q),Nil),
+    Arc(Q,On(B),Next(Q),
+    Arc(Next(Q),On(A),Next(Q),
+    Arc(Next(Q),On(B),Next(Q),End))));
+expr $source : Result = translate DiagN.test($n,$no);
+expr $compiled : Table = translate Subset.table($n);
+expr $target : Result = translate DiagD.test($compiled,$yes);
+proof SourceCode in Execution : $source := Exclude Run;
+proof TargetCode in Execution : $target := Include Run;
+
+expr $one : Rx = Lit(A);
+expr $r : Result = translate DiagR.test($one,$yes);
+proof Literal in Execution : $r := Include Run;
+
+// The star of the empty word has an epsilon cycle.
+expr $loop : Rx = Star(Eps);
+expr $loopD : Table = translate Compile.table($loop);
+proof LoopEmpty in Execution : Reads($loopD,Empty,Yes) := Run;
+proof LoopA in Execution : Reads($loopD,Read(A,Empty),No) := Run;
+
+// Two outgoing A edges, only the second branch accepts AB.
+expr $fork : Graph = Nondet(Q,Cons(Next(Next(Q)),Nil),
+    Arc(Q,On(A),Q,
+    Arc(Q,On(A),Next(Q),
+    Arc(Next(Q),On(B),Next(Next(Q)),End))));
+expr $forkD : Table = translate Subset.table($fork);
+proof ForkAB in Execution : Reads($forkD,Read(A,Read(B,Empty)),Yes) := Run;
+proof ForkA in Execution : Reads($forkD,Read(A,Empty),No) := Run;

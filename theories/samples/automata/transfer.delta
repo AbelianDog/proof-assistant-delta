@@ -1,0 +1,31 @@
+import "../../godel/logic.delta";
+
+// Agreement of the source and target on a single word suffices to
+// transfer a counterexample at that word.
+proof schema SameAnswer($s:Fm,$t:Fm,$d:Fm) in ZFC :
+    ($s ↔ $t) → (($s ↔ $d) → ($t ↔ $d)) {
+    1. ($s ↔ $t) ∧ ($s ↔ $d) → ($s ↔ $t) by (proof ZFC.Left);
+    2. ($s ↔ $t) ∧ ($s ↔ $d) → ($s ↔ $d) by (proof ZFC.Right);
+    3. ($s ↔ $t) ∧ ($s ↔ $d) → ($t → $d)
+        by (proof ZFC.Combine (proof ZFC.Chain 2 proof ZFC.Forward) (proof ZFC.Chain 1 proof ZFC.Reverse) proof ZFC.Compose);
+    4. ($s ↔ $t) ∧ ($s ↔ $d) → ($d → $t)
+        by (proof ZFC.Combine (proof ZFC.Chain 1 proof ZFC.Forward) (proof ZFC.Chain 2 proof ZFC.Reverse) proof ZFC.Compose);
+    5. ($s ↔ $t) → (($s ↔ $d) → ($t ↔ $d))
+        by (proof ZFC.Curry (proof ZFC.Chain (proof ZFC.Both 3 4) IffIn));
+}
+
+symbol s, d : Name;
+// s(i,j): source i accepts j. r(k,j): compiled DFA k accepts j.
+expr $preserves : Fm = ∀j, Edge(s,i,j) ↔ Edge(r,k,j);
+expr $miss : Fm = ¬(Edge(r,k,k) ↔ k ∈ d);
+expr $matches : Fm = ∀j, Edge(s,i,j) ↔ j ∈ d;
+proof Transfer in ZFC : ∀s r i k d, $preserves → ($miss → ¬$matches) {
+    1. $preserves → (Edge(s,i,k) ↔ Edge(r,k,k)) by Inst with $t := k;
+    2. $matches → (Edge(s,i,k) ↔ k ∈ d) by Inst with $t := k;
+    3. $preserves → ((Edge(s,i,k) ↔ k ∈ d) → (Edge(r,k,k) ↔ k ∈ d))
+        by (proof ZFC.Chain 1 proof ZFC.SameAnswer);
+    4. $preserves → ($matches → (Edge(r,k,k) ↔ k ∈ d))
+        by (proof ZFC.Chain 3 (MP (MP proof ZFC.Swap proof ZFC.Compose) 2));
+    5. ∀s r i k d, $preserves → ($miss → ¬$matches)
+        by (Gen Gen Gen Gen Gen (proof ZFC.Chain 4 proof ZFC.Contra));
+}

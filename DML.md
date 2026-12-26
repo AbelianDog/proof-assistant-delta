@@ -526,6 +526,8 @@ print $image;
 
 `print endpoints(Encode);` 查看端点，`print reify(Encode.number);` 和 `print system_code(S);` 查看当前函数或系统的树及按名收集的依赖。环境尚未完全封闭。
 
+[自动机实验](theories/samples/automata/run.delta)用 `compose table = Thompson.machine then Subset.table;` 将正则表达式直接编译成 DFA。[自输入示例](theories/samples/automata/binary.delta)分别编码原表达式和目标机器，说明为什么要保留源对象。
+
 ### 把系统定义传给翻译
 
 [第十三课](textbook/lessons/13.delta)可单独运行。参数 `$s:Code` 接收定义的树。用 `Delta.Syntax` 作源端点，允许从语法数据生成目标对象。私有辅助计算也可以用 Ast 接收和返回树。

@@ -1,0 +1,85 @@
+import "run.delta";
+
+// Prefix codes over A,B. Each helper prepends its object to a suffix.
+// The expected sort determines the tag width and the child sorts.
+translation Binary: DFA -> DFA {
+    map path($p:Path,$w:Word)->Word {
+        match $p {
+            Root => Read(A,$w),
+            L($q) => Read(B,Read(A,Binary.path($q,$w))),
+            R($q) => Read(B,Read(B,Binary.path($q,$w)))
+        }
+    }
+    map state($q:State,$w:Word)->Word {
+        match $q {
+            Q => Read(A,Read(A,$w)),
+            Next($s) => Read(A,Read(B,Binary.state($s,$w))),
+            In($p) => Read(B,Read(A,Binary.path($p,$w))),
+            Out($p) => Read(B,Read(B,Binary.path($p,$w)))
+        }
+    }
+    map states($s:States,$w:Word)->Word {
+        match $s {
+            Nil => Read(A,$w),
+            Cons($q,$tail) => Read(B,Binary.state($q,Binary.states($tail,$w)))
+        }
+    }
+    map flag($f:Flag,$w:Word)->Word {
+        match $f { No => Read(A,$w), Yes => Read(B,$w) }
+    }
+    map rows($r:Rows,$w:Word)->Word {
+        match $r {
+            Done => Read(A,$w),
+            Row($s,$f,$a,$b,$tail) =>
+                Read(B,Binary.states($s,Binary.flag($f,Binary.states($a,
+                    Binary.states($b,Binary.rows($tail,$w))))))
+        }
+    }
+    map code($m:Table)->Word {
+        match $m { Det($s,$r) => Read(A,Binary.states($s,Binary.rows($r,Empty))) }
+    }
+}
+
+translation GraphCode: NFA -> DFA {
+    map label($l:Label,$w:Word)->Word {
+        match $l { Skip => Read(A,$w), On($b) => Read(B,Read($b,$w)) }
+    }
+    map edges($es:Edges,$w:Word)->Word {
+        match $es {
+            End => Read(A,$w),
+            Arc($a,$l,$b,$tail) => Read(B,Binary.state($a,GraphCode.label($l,
+                Binary.state($b,GraphCode.edges($tail,$w)))))
+        }
+    }
+    map code($m:Graph)->Word {
+        match $m {
+            Nondet($s,$f,$es) => Read(B,Read(A,Binary.state($s,
+                Binary.states($f,GraphCode.edges($es,Empty)))))
+        }
+    }
+}
+
+translation PatternCode: Regex -> DFA {
+    map tree($e:Rx,$w:Word)->Word {
+        match $e {
+            Void => Read(A,Read(A,Read(A,$w))),
+            Eps => Read(A,Read(A,Read(B,$w))),
+            Lit($b) => Read(A,Read(B,Read($b,$w))),
+            Alt($l,$r) => Read(B,Read(A,Read(A,PatternCode.tree($l,PatternCode.tree($r,$w))))),
+            Cat($l,$r) => Read(B,Read(A,Read(B,PatternCode.tree($l,PatternCode.tree($r,$w))))),
+            Star($s) => Read(B,Read(B,Read(A,PatternCode.tree($s,$w))))
+        }
+    }
+    map code($e:Rx)->Word { Read(B,Read(B,PatternCode.tree($e,Empty))) }
+}
+
+// Translation changes the machine, never the input word.
+translation DiagD: DFA -> Execution {
+    map test($m:Table,$f:Flag)->Result { Opposite($m,Binary.code($m),$f) }
+}
+translation DiagN: NFA -> Execution {
+    map test($m:Graph,$f:Flag)->Result { Opposite(Subset.table($m),GraphCode.code($m),$f) }
+}
+translation DiagR: Regex -> Execution {
+    map test($e:Rx,$f:Flag)->Result { Opposite(Compile.table($e),PatternCode.code($e),$f) }
+}

@@ -1,0 +1,32 @@
+import "syntax.delta";
+
+// Every occurrence owns two fresh endpoints. Append the remaining edges
+// as a continuation, so that Cat and Alt need no renumbering pass.
+translation Thompson: Regex -> NFA {
+    map machine($r:Rx)->Graph {
+        private emit($e:Rx,$p:Path,$tail:Edges)->Edges {
+            match $e {
+                Void => $tail,
+                Eps => Arc(In($p),Skip,Out($p),$tail),
+                Lit($b) => Arc(In($p),On($b),Out($p),$tail),
+                Alt($x,$y) =>
+                    Arc(In($p),Skip,In(L($p)),
+                    Arc(In($p),Skip,In(R($p)),
+                    Arc(Out(L($p)),Skip,Out($p),
+                    Arc(Out(R($p)),Skip,Out($p),
+                    emit($x,L($p),emit($y,R($p),$tail)))))),
+                Cat($x,$y) =>
+                    Arc(In($p),Skip,In(L($p)),
+                    Arc(Out(L($p)),Skip,In(R($p)),
+                    Arc(Out(R($p)),Skip,Out($p),
+                    emit($x,L($p),emit($y,R($p),$tail))))),
+                Star($x) =>
+                    Arc(In($p),Skip,Out($p),
+                    Arc(In($p),Skip,In(L($p)),
+                    Arc(Out(L($p)),Skip,In(L($p)),
+                    Arc(Out(L($p)),Skip,Out($p),emit($x,L($p),$tail)))))
+            }
+        }
+        Nondet(In(Root),Cons(Out(Root),Nil),emit($r,Root,End))
+    }
+}

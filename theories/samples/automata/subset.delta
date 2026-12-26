@@ -1,0 +1,71 @@
+import "syntax.delta";
+
+translation Subset: NFA -> DFA {
+    map table($machine:Graph)->Table {
+        private member($q:State,$xs:States)->Bool {
+            match Pair($q,$xs) {
+                Pair(_,Nil) => false,
+                Pair($a,Cons($a,_)) => true,
+                Pair(_,Cons(_,$rest)) => member($q,$rest)
+            }
+        }
+        private add($q:State,$xs:States)->States {
+            match member($q,$xs) { true => $xs, false => Cons($q,$xs) }
+        }
+        private final($xs:States,$f:States)->Flag {
+            match $xs {
+                Nil => No,
+                Cons($q,$tail) => choose(member($q,$f),$tail,$f)
+            }
+        }
+        private choose($hit:Bool,$tail:States,$f:States)->Flag {
+            match $hit { true => Yes, false => final($tail,$f) }
+        }
+        private insert($ok:Bool,$q:State,$xs:States)->States {
+            match $ok { true => add($q,$xs), false => $xs }
+        }
+        // One scan of the original edge list. For epsilon closure we
+        // keep the input; for a letter we start with the empty set.
+        private scan($xs:States,$l:Label,$es:Edges,$out:States)->States {
+            match Pair($l,$es) {
+                Pair(_,End) => $out,
+                Pair($k,Arc($a,$k,$b,$rest)) =>
+                    scan($xs,$l,$rest,insert(member($a,$xs),$b,$out)),
+                Pair(_,Arc(_,_,_,$rest)) => scan($xs,$l,$rest,$out)
+            }
+        }
+        private close($xs:States,$es:Edges)->States {
+            match Pair($xs,scan($xs,Skip,$es,$xs)) {
+                Pair($s,$s) => $s,
+                Pair(_,$next) => close($next,$es)
+            }
+        }
+        private move($xs:States,$b:Bit,$es:Edges)->States {
+            close(scan($xs,On($b),$es,Nil),$es)
+        }
+        private seen($xs:States,$rows:Rows)->Bool {
+            match Pair($xs,$rows) {
+                Pair(_,Done) => false,
+                Pair($s,Row($s,_,_,_,_)) => true,
+                Pair(_,Row(_,_,_,_,$rest)) => seen($xs,$rest)
+            }
+        }
+        // Register the row before following either edge. Nil is a real
+        // rejecting sink when reachable, even if the NFA has no arcs.
+        private visit($xs:States,$f:States,$es:Edges,$rows:Rows)->Rows {
+            match seen($xs,$rows) {
+                true => $rows,
+                false => follow($xs,move($xs,A,$es),move($xs,B,$es),$f,$es,$rows)
+            }
+        }
+        private follow($s:States,$a:States,$b:States,$f:States,$es:Edges,$rows:Rows)->Rows {
+            visit($b,$f,$es,visit($a,$f,$es,Row($s,final($s,$f),$a,$b,$rows)))
+        }
+        private build($s:States,$f:States,$es:Edges)->Table {
+            Det($s,visit($s,$f,$es,Done))
+        }
+        match $machine {
+            Nondet($q,$f,$es) => build(close(Cons($q,Nil),$es),$f,$es)
+        }
+    }
+}

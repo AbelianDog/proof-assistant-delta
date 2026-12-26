@@ -1176,4 +1176,6 @@ run('Rosser branches replay in PA',transfer,0,'PASS PA.NegativeImage from Q.Nega
 run('strict bound cannot include the endpoint',transfer.replace('∀x, (∀z, Not(z + S(Zero) = x)) ⇒ x = Zero','∀x, (∀z, Not(z + S(S(Zero)) = x)) ⇒ x = Zero'),1,'StrictNext',5000000)
 run('incorrect diagonal value fails substitution',transfer.replace('$r := Zero, $p := x = Zero','$r := S(Zero), $p := x = Zero'),1,'condition rejected #FOL.instance',5000000)
 run('predecessor must be derived in PA',transfer.replace('Predecessor => PA.Predecessor;', ''),1,'missing proof case Predecessor',5000000)
+import automata
+count+=automata.suite(exe,root)
 print(count,'tests passed')

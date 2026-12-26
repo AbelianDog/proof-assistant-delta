@@ -1,0 +1,35 @@
+import "thompson.delta";
+import "subset.delta";
+
+translation Compile: Regex -> DFA {
+    compose table = Thompson.machine then Subset.table;
+}
+
+// A missing row rejects the certificate. Compiled tables are total.
+system Execution using Automata {
+    derive Result;
+    condition accepts($m:Table,$w:Word,$answer:Flag);
+    rule Run($m:Table,$w:Word,$answer:Flag) {
+        where accepts($m,$w,$answer);
+        conclude Reads($m,$w,$answer);
+    }
+    rule Include($m:Table,$w:Word) {
+        premise Reads($m,$w,No);
+        conclude Opposite($m,$w,Yes);
+    }
+    rule Exclude($m:Table,$w:Word) {
+        premise Reads($m,$w,Yes);
+        conclude Opposite($m,$w,No);
+    }
+}
+implement Execution.accepts {
+    private lookup($s:States,$w:Word,$rows:Rows,$all:Rows)->Flag {
+        match Triple($s,$w,$rows) {
+            Triple($q,Empty,Row($q,$f,_,_,_)) => $f,
+            Triple($q,Read(A,$tail),Row($q,_,$a,_,_)) => lookup($a,$tail,$all,$all),
+            Triple($q,Read(B,$tail),Row($q,_,_,$b,_)) => lookup($b,$tail,$all,$all),
+            Triple(_,_,Row(_,_,_,_,$rest)) => lookup($s,$w,$rest,$all)
+        }
+    }
+    match $m { Det($s,$rows) => eq(lookup($s,$w,$rows,$rows),$answer) }
+}

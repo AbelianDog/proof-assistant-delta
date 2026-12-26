@@ -1,0 +1,20 @@
+// The three systems share binary words. Only the shape of a machine differs.
+language Automata {
+    Bit ::= A | B;
+    Word ::= Empty | Read(Bit,Word);
+    Rx ::= Void | Eps | Lit(Bit) | Alt(Rx,Rx) | Cat(Rx,Rx) | Star(Rx);
+    Path ::= Root | L(Path) | R(Path);
+    State ::= Q | Next(State) | In(Path) | Out(Path);
+    States ::= Nil | Cons(State,States);
+    Label ::= Skip | On(Bit);
+    Edges ::= End | Arc(State,Label,State,Edges);
+    Graph ::= Nondet(State,States,Edges);
+    Flag ::= Yes | No;
+    Rows ::= Done | Row(States,Flag,States,States,Rows);
+    Table ::= Det(States,Rows);
+    Cursor ::= Triple(States,Word,Rows);
+    Result ::= Reads(Table,Word,Flag) | Opposite(Table,Word,Flag);
+}
+system Regex using Automata { derive Rx; }
+system NFA using Automata { derive Graph; }
+system DFA using Automata { derive Table; }
