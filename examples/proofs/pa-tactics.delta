@@ -1,0 +1,22 @@
+import "../../theories/classical/pa/logic.delta";
+import "../../theories/classical/pa/substitution.delta";
+import "../../theories/classical/pa/pa.delta";
+
+symbol x : Var;
+
+// Peel the quantifier, then prove a reflexive equality or a nonzero successor.
+tactic Basic in PA {
+    match ∀$v, $a = $a => exact Gen Refl;
+    exact Gen Nonzero;
+}
+
+tactic Arithmetic in PA {
+    use Basic;
+    match ∀$v, _ => exact Gen (proof FOL.Chain Injective Nonzero);
+    auto using (Gen, AddZero, MulZero);
+}
+
+proof Reflexive in PA : ∀x, x + Zero = x + Zero := tactic Arithmetic;
+proof NonzeroSucc in PA : ∀x, Not(S(x) = Zero) := tactic Arithmetic;
+proof AboveOne in PA : ∀x, Not(S(S(x)) = S(Zero)) := tactic Arithmetic;
+proof RightZero in PA : ∀x, x + Zero = x := tactic Arithmetic;

@@ -674,7 +674,7 @@ struct Runtime {
                 require(!p.module.empty(),"private declaration requires module");
                 auto kind=p.peek();
                 require(kind=="language"||kind=="system"||kind=="proof"||kind=="translation"||
-                        kind=="abbr"||kind=="representation","invalid private declaration "+kind);
+                        kind=="abbr"||kind=="tactic"||kind=="representation","invalid private declaration "+kind);
             }
             if(p.take("language"))language(p);
             else if(p.take("representation"))representationDef(p);
@@ -687,6 +687,7 @@ struct Runtime {
             else if(p.take("abbr"))abbreviation(p);
             else if(p.take("system"))systemDef(p);
             else if(p.take("expr"))expressionDef(p);
+            else if(p.take("tactic"))tacticDef(p);
             else if(p.take("proof"))proofDef(p);
             else if(p.take("implement"))implement(p,p.reference());
             else if(p.take("translate"))translateBlock(p);

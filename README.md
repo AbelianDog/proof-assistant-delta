@@ -1,6 +1,8 @@
-# Delta 0.31.1
+# Delta 0.32.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.32.0 允许在指定系统中定义[证明策略](DML.md#自定义证明策略)。运行 `./delta examples/proofs/pa-tactics.delta` 看同一个策略如何证明四条 PA 公式。
 
 0.31.1 在搜索中提前排除构造子冲突，复用已核验的前行。0.31 支持有限证明搜索和见证重放。运行 `./delta --prf=self.prf use-experience/helloworld.delta`，首次搜索并新建见证，重复运行时直接复核。详见[搜索范围与限制](DML.md#局部搜索与见证)。
 

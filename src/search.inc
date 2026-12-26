@@ -46,26 +46,27 @@ bool autoRequest(Parser& p,const string& system){
     ++p.pos;
     return true;
 }
+Choice readChoice(Parser& p,const string& system,size_t earlier){
+    if(isdigit((unsigned char)p.peek()[0])){
+        auto n=number(p);
+        require(n>0&&n<=earlier,"expected earlier line");
+        return {to_string(n),to_string(n),0};
+    }
+    if(p.take("proof")){
+        auto name=p.reference();
+        require(scripts.count(name),"unknown qualified proof "+name);
+        auto& src=scripts.at(name);
+        require(src.system==system||(parent.count(system)&&parent.at(system)==src.system),
+                "not a direct parent proof");
+        return {"proof:"+name,name,src.premises,true};
+    }
+    p.take("rule");
+    auto name=p.name();
+    return {name,name,ruleOf(system,name).args[2].args.size()};
+}
 vector<Choice> choices(Parser& p,const string& system,size_t earlier){
     if(p.take("using")){
-        return p.list([&]()->Choice{
-            if(isdigit((unsigned char)p.peek()[0])){
-                auto n=number(p);
-                require(n>0&&n<=earlier,"expected earlier line");
-                return {to_string(n),to_string(n),0};
-            }
-            if(p.take("proof")){
-                auto name=p.reference();
-                require(scripts.count(name),"unknown qualified proof "+name);
-                auto& src=scripts.at(name);
-                require(src.system==system||(parent.count(system)&&parent.at(system)==src.system),
-                        "not a direct parent proof");
-                return {"proof:"+name,name,src.premises,true};
-            }
-            p.take("rule");
-            auto name=p.name();
-            return {name,name,ruleOf(system,name).args[2].args.size()};
-        });
+        return p.list([&]{return readChoice(p,system,earlier);});
     }
     vector<Choice> result;
     for(auto& r:systems.at(system).args)
@@ -83,17 +84,17 @@ bool compatibleShape(const Tree& a,const Tree& b){
         if(!compatibleShape(a.args[i],b.args[i]))return false;
     return true;
 }
-void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tree& goal,const string& key){
+bool tryPlan(Parser& p,Script& script,const vector<size_t>& written,const Tree& goal,const string& key,
+             vector<Choice> options,bool exact=false,const string& branch=""){
     require(script.params.args.empty(),"auto requires a concrete proof");
-    auto options=choices(p,script.system,written.size());
-    if(options.empty())throw Limit{};
+    if(options.empty())return false;
     const auto start=script.lines.size();
     // Reject a bad earlier line before trying alternatives.
     CheckedLines prefix;
     if(start)extendChecked(prefix,script,{},{},{});
     vector<const Choice*> path;
     ostringstream header;
-    header<<key<<" "<<written.size()+1<<" "<<goal<<" := ";
+    header<<branch<<key<<" "<<written.size()+1<<" "<<goal<<" := ";
     string evidence,expected;
     auto attempt=[&](){
         Parser term;
@@ -121,7 +122,7 @@ void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tre
                 ostringstream serialized;
                 serialized<<record;
                 evidence=serialized.str();
-                require(!verifyOnly||evidence==expected,"witness derivation mismatch");
+                require(!verifyOnly||exact||evidence==expected,"witness derivation mismatch");
             }
             return true;
         }catch(const runtime_error&){
@@ -132,7 +133,10 @@ void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tre
         }
     };
     constexpr size_t maxNodes=9;
-    if(verifyOnly){
+    if(exact){
+        for(auto& c:options)path.push_back(&c);
+        if(!attempt())return false;
+    }else if(verifyOnly){
         string row;
         require(bool(getline(witnessInput,row))&&row.rfind(header.str(),0)==0,"witness target mismatch "+key);
         auto divider=row.find(" | ",header.str().size());
@@ -192,11 +196,17 @@ void searchTerm(Parser& p,Script& script,const vector<size_t>& written,const Tre
         };
         bool found=false;
         for(size_t n=1;n<=maxNodes&&!found;++n)found=visit(n);
-        if(!found)throw Limit{};
+        if(!found)return false;
     }
     ostringstream result;
     result<<header.str();
     for(size_t i=0;i<path.size();++i)result<<(i?" ":"")<<path[i]->token;
+    if(exact&&verifyOnly){
+        string row;
+        require(bool(getline(witnessInput,row))&&row==result.str()+" | "+evidence,"tactic witness mismatch");
+    }
     if(!brief)cout<<(verifyOnly?"REPLAY ":"FOUND ")<<result.str()<<"\n";
     if(!witnessPath.empty()&&!verifyOnly)witnessOutput<<result.str()<<" | "<<evidence<<"\n";
+    return true;
 }
+#include "tactics.inc"

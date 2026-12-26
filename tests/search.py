@@ -97,4 +97,48 @@ proof Backtrack in S: B { 1. A by Start; 2. B by auto using (Bad, Good, 1); }
             f"{i}. A by Start; " for i in range(1,41)
         ) + "41. A by auto using (" + ", ".join(f"Bad{i}" for i in range(12)) + ", Start); }"
         run("reuse checked prefix", repeated, ["--fuel=700"], 0, " := Start")
+        witness.unlink()
+        tac = """language L { F ::= P | Q | Imp(F,F); }
+system S using L {
+    axiom A: P;
+    axiom B: Imp(P,Q);
+    rule MP($a:F,$b:F){premise Imp($a,$b); premise $a; conclude $b;}
+}
+tactic Direct in S { match Imp($a,$a) => exact B; exact A; }
+tactic Solve in S { use Direct; exact MP 2 1; }
+proof Test in S : Q {
+    1. P by tactic Direct;
+    2. Imp(P,Q) by B;
+    3. Q by tactic Solve from 1,2;
+}
+"""
+        run("tactic backtracking and inputs", tac, [save], 0, "MP 2 1")
+        run("tactic replay", tac, [check], 0, "REPLAY S.Test 3 Q := MP 2 1")
+        run("tactic stale exact", tac.replace("MP 2 1", "MP 1 2"), [check], 1, "mismatch")
+        run("tactic input direction", tac.replace("from 1,2", "from 2,1"), [], 1, "no successful tactic")
+        run("tactic missing input", tac.replace("from 1,2", "from 1"), [], 1, "missing tactic input")
+        run("tactic forward input", tac.replace("from 1,2", "from 1,3"), [], 1, "earlier line")
+        run("tactic repeated variable", tac+"proof Bad in S: Imp(P,Q) := tactic Direct;", [], 1, "no successful tactic")
+        run("tactic no recursion", tac+"tactic Loop in S {use Loop;}", [], 1, "unknown tactic")
+        run("tactic endpoint", tac+"system U using L {} proof Bad in U:P := tactic Direct;", [], 1, "wrong tactic system")
+        run("tactic abort budget", tac, ["--fuel=1"], 2, "Incomplete")
+        run("tactic failed search", tac+"tactic Only in S {auto using (A);} proof Bad in S:Q := tactic Only;", [], 2, "Incomplete")
+        run("tactic unknown rule", tac+"tactic Fake in S { exact MadeUp; }", [], 1, "unknown rule")
+        run("tactic wrong condition", guarded.split("proof Two")[0]+
+            "tactic Test in Pairs {exact Accept;} proof Odd in Pairs:Dot(End) := tactic Test;",
+            [], 1, "no successful tactic")
+        witness.unlink()
+        lib = folder / "lib.delta"
+        lib.write_text("module Lib; language L { F ::= P; } system S using L { axiom A:P; } "
+                       "private tactic Hidden in S {exact A;} tactic Public in S {use Hidden;}")
+        client = 'import "lib.delta"; proof X in Lib.S:P := tactic Lib.Public;'
+        run("public tactic", client, [], 0, "PASS Lib.S.X")
+        run("private tactic", client.replace("Public","Hidden"), [], 1, "private or unimported")
+        arithmetic = (root / "examples/proofs/pa-tactics.delta").read_text()
+        unit = "".join((root / "theories/classical/pa" / (n+".delta")).read_text()+"\n"
+                       for n in ("logic","substitution","pa")) + arithmetic[arithmetic.index("symbol x"):]
+        run("PA tactic", unit, [save], 0, "PASS PA.AboveOne")
+        run("PA tactic replay", unit, [check], 0, "REPLAY PA.AboveOne")
+        witness.write_text(witness.read_text().replace("Arithmetic#1","Arithmetic#999",1))
+        run("unknown tactic branch", unit, [check], 1, "unknown tactic witness")
     return count

@@ -1,4 +1,4 @@
-# DML 0.31.1 使用手册
+# DML 0.32.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -38,7 +38,7 @@ print Right.S.Result;
 | 翻译及其入口 | `T.f` | `Left.T.f` |
 | 源系统引用 | `S[[P]]` | `Left.S[[P]]` |
 
-语言、系统、证明、翻译、缩写和表示声明默认公开。前置 `private` 限制外部按名访问，例如 `private proof First in S`。私有翻译不参与外部自动选择。公开声明仍能依赖私有声明，反射得到的证明或程序可能包含依赖的内容。命名模块中的 expr 与表达式模板仅在本文件有效。
+语言、系统、证明、证明策略、翻译、缩写和表示声明默认公开。前置 `private` 限制外部按名访问，例如 `private proof First in S`。私有翻译不参与外部自动选择。公开声明仍能依赖私有声明，反射得到的证明或程序可能包含依赖的内容。命名模块中的 expr 与表达式模板仅在本文件有效。
 
 命名模块 Client 在导入的系统 Left.S 上新写证明 Check 时，完整名字为 `Client.Left.S.Check`。无模块名的入口文件按原有惯例产生 `Left.S.Check`。同一个证明不能重复声明。模块名与证明所属的系统是两回事，引用另一个系统的证明仍须满足原有检查。
 
@@ -182,6 +182,30 @@ proof Example in Choice : B {
 
 - `axiom Start: A;` 和 `axiom Id($a:Fm): $a → $a;` 分别声明公理和公理模式。两者都禁止 premise 和 where。
 - `rule R($a:T,$b:T) { ... }` 的参数表不可省略，无参数写 ()。依次写零或多条 premise、零或多条 where、恰好一条 conclude。条件必须先在系统中声明。零前提规则也可有条件。
+
+## 自定义证明策略
+
+把反复出现的证明步骤命名。下面的策略接收一个前件和一个蕴含式，把它们排成 MP 所需的顺序。追加到 textbook/lessons/01.delta 即可运行。
+
+```delta
+tactic Apply in S { exact MP 2 1; }
+proof Again in S : Q {
+    1. P → Q by Link;
+    2. P by Given;
+    3. Q by tactic Apply from 2,1;
+}
+```
+
+数字按 from 列表从 1 编号。这里 2 指第 1 行，1 指第 2 行。引用缺失的输入会报错。整条证明也可写成 `proof Short in S : Q := tactic ApplyAll;`，需先声明 `tactic ApplyAll in S { exact MP Link Given; }`。
+
+分支以分号结束，按书写顺序尝试，首个核验成功的候选结束调用。
+
+- 可在分支前加 `match $a → $a =>`。同名变量要求子树相同，`_` 匹配任意子树。模式使用原始构造子及其记号，匹配结果只筛选分支。
+- `exact` 后写前缀证明项，可用括号分组和 `proof 系统.引理`。参数由合一确定。
+- `use Apply;` 将目标和前行原样交给同系统中已声明的策略。不能递归。
+- `auto using (MP, Link, Given);` 限定搜索范围，调用处传入的前行自动加入候选。
+
+仅支持具体证明。可声明 private tactic。同名原始规则 tactic 优先。候选失败后继续下一分支，资源耗尽立即中断。全部失败且尝试过搜索时报告 Incomplete，否则报告无成功分支。下节的 .prf 也可保存和重放策略选出的证明项。完整例子见 [PA 策略](examples/proofs/pa-tactics.delta)。
 
 ## 局部搜索与见证
 

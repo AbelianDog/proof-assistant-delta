@@ -209,8 +209,7 @@ void proofDef(Parser& p){
     vector<size_t> written;
     if(p.take(":")){
         p.expect("=");
-        if(autoRequest(p,s))searchTerm(p,script,written,script.goal,key);
-        else proofTerm(p,script,vars,written,script.goal);
+        if(!runStrategy(p,script,written,script.goal,key))proofTerm(p,script,vars,written,script.goal);
         p.expect(";");
     }else{
         p.expect("{");
@@ -228,10 +227,9 @@ void proofDef(Parser& p){
             }
             line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
             p.expect("by");
-            bool searching=autoRequest(p,s);
-            if(searching||p.peek()=="("){
-                if(searching)searchTerm(p,script,written,line.goal,key);
-                else proofTerm(p,script,vars,written,line.goal);
+            bool solved=runStrategy(p,script,written,line.goal,key);
+            if(solved||p.peek()=="("){
+                if(!solved)proofTerm(p,script,vars,written,line.goal);
                 p.expect(";");
                 written.push_back(script.lines.size()-1);
                 continue;

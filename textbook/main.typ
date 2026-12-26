@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.31.1 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.32.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.31.1。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.32.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.2pt)
   #set par(leading: 0.34em)
@@ -391,3 +391,19 @@ P 在赋值 V 下成立，写成 AtP(V)。换成 W 就写 AtP(W)。怎样只写�
 [`final goal mismatch`],[比较最后一行和证明标题，尤其注意括号。],
 [`Incomplete`],[这次运行资源不足。不能据此判定公式不可推导。])
 命令行退出码 0 表示脚本完成，1 表示出错，2 表示资源不足。详细语法见项目根目录的 DML.md。
+
+#chapter[专题　把证明步骤写成策略]
+
+第一课的 MP 先要蕴含式，再要前件。如果你习惯先给前件，可以把交换顺序的工作写一次，取名 Apply。
+
+#code("tactic Apply in S { exact MP 2 1; }\nproof Again in S : Q {\n    1. P → Q by Link;\n    2. P by Given;\n    3. Q by tactic Apply from 2,1;\n}","追加到第一课末尾")
+
+先看第三行。from 2,1 把第 2 行的 P 放在第一个位置，把第 1 行的 P → Q 放在第二个位置。再看 exact MP 2 1。MP 先取第二个输入 P → Q，再取第一个输入 P，恰好得到 Q。
+
+*练习*　如果改用 from 1,2，策略应怎样写？如果每次都用 Link 和 Given，能否省掉前两行？
+
+*答案*　输入已经按 MP 的要求排列，改成 exact MP 1 2 即可。固定使用两条公理时，可以直接写出整棵证明树。
+
+#code("tactic Direct in S { exact MP Link Given; }\nproof Short in S : Q := tactic Direct;","追加到第一课末尾")
+
+试着交换 Link 和 Given 再运行。前提顺序错误，策略会失败。要看如何让一个策略尝试多种证明，打开 examples/proofs/pa-tactics.delta，按顺序读 Arithmetic 的三个分支。
