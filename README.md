@@ -1,6 +1,8 @@
-# Delta 0.32.0
+# Delta 0.33.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.33.0 增加[自动化简](DML.md#自动化简)。运行 `./delta examples/proofs/pa-simp.delta`，观察用户指定的等式怎样逐步化简嵌套算术表达式。
 
 0.32.0 允许在指定系统中定义[证明策略](DML.md#自定义证明策略)。运行 `./delta examples/proofs/pa-tactics.delta` 看同一个策略如何证明四条 PA 公式。
 

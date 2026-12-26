@@ -1,4 +1,4 @@
-# DML 0.32.0 使用手册
+# DML 0.33.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -206,6 +206,23 @@ proof Again in S : Q {
 - `auto using (MP, Link, Given);` 限定搜索范围，调用处传入的前行自动加入候选。
 
 仅支持具体证明。可声明 private tactic。同名原始规则 tactic 优先。候选失败后继续下一分支，资源耗尽立即中断。全部失败且尝试过搜索时报告 Incomplete，否则报告无成功分支。下节的 .prf 也可保存和重放策略选出的证明项。完整例子见 [PA 策略](examples/proofs/pa-tactics.delta)。
+
+## 自动化简
+
+在具体证明中，`simp` 尝试把目标化到一条已知规则能直接证明的形状。以下例子在 [pa-simp.delta](examples/proofs/pa-simp.delta) 中可运行。
+
+```delta
+proof Product in PA : (x × Zero) + Zero = Zero :=
+    simp via proof FOL.Backward using (MulZero, AddZero) close Refl;
+```
+
+1. `using` 列出非空的有序改写依据。这里先用 MulZero 把左边的乘积换成 Zero，再用 AddZero 化去加法。
+2. `close` 指定零前提规则或证明，负责证明最终的 Zero = Zero。
+3. `via` 指定有两个前提的规则或证明模式。第一个前提是这一步用的关系事实，第二个前提是改写后的目标，结论必须是改写前的目标。这里 FOL.Backward 先恢复加法，再恢复乘法。
+
+三个位置均可写规则名，引用证明时写 `proof 系统.名称`。化简依据必须无前提，结论有两个直接子项，左项须有固定的头符号，右项参数须出现在左项。按从左到右、先子项后父项的次序遍历整个目标。每处按列表顺序选首个会改变该处的匹配，改写后从头遍历。系统的类别、侧条件和回推证明仍须通过检查。
+
+可写在 `:=`、编号行的 `by` 后或 tactic 分支中。已有同名规则 simp 在直接调用处优先。策略中的 simp 只用显式列出的依据，不使用 from 输入。核验失败时整条分支回退，不另选某一步的匹配。循环、超过 64 步、句法节点预算或其他资源耗尽均报 Incomplete。使用 .prf 重放时会重新生成这条确定的链并核对推导。
 
 ## 局部搜索与见证
 

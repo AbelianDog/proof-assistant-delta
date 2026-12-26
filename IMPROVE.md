@@ -22,3 +22,14 @@
 - [ ] **后续扩展。** 评估跨搜索复用和推导共享。所有成功结果都须还原为所选系统的有限合法推导。
 
 首个验收样例用 [SelfLaw](use-experience/helloworld.delta)。先手写两次 MP 的复合，再由搜索找出同一证明并保存。交换 MP 的前提、篡改见证或使侧条件失败时，核验必须拒绝。
+
+## 下一阶段：减少数学证明中的重复步骤
+
+参考 [Foundation 的第一不完备定理](https://github.com/FormalizedFormalLogic/Foundation/blob/f4a03bd/Foundation/FirstOrder/Incompleteness/First.lean)。入口的简短写法依靠已有的可表示性定理和专用策略。导入闭包的行数包含无关声明，不能直接换算为 Delta 的开发量。以下按优先级排列，性能优化另列。
+
+1. [x] **自动重写与化简初版。** 0.33.0 在 [PA 示例](examples/proofs/pa-simp.delta) 和 tests/search.py 中验证。 让用户指定方向、回推依据和收尾规则。已支持嵌套加法与乘法、整个策略分支回退。
+   - [ ] 进一步研究带前提的改写引理、位置选择和单步失败回退。要求每步能重放，拒绝缺少依据的替换。
+2. [ ] **命名规则集。** 一次声明一组引理，供多个策略和局部搜索显式选用。明确模块可见性、顺序和同名冲突。规则集不能增加公理。
+3. [ ] **递归策略与子目标。** 允许对规则的各有序前提分别使用策略，传播共同参数，失败时回滚。递归和搜索共用资源预算，耗尽报告 Incomplete。
+4. [ ] **领域自动化。** 仿照 [definability](https://github.com/FormalizedFormalLogic/Foundation/blob/f4a03bd/Foundation/FirstOrder/Tarski/Definability.lean#L534)，从用户证明的复合封闭性引理生成可定义性证明。以代入和否定的组合为验收例，删除必要引理后应无法沿原路径完成。
+5. [ ] **算术与可表示性库。** 先积累 PA 算术、编码与代入引理，再建立证明谓词及所需可表示性结果。逐项记录元理论、对象系统和假设，区分具体编码计算与一般定理。以第一不完备定理为长期验收目标。

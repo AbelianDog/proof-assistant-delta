@@ -1,8 +1,9 @@
+#include "simp.inc"
 // An ordered, acyclic strategy. No branch can publish a proof directly.
 struct TacticBranch {
     Tree pattern{"_"};
     string call;
-    bool exact=false;
+    bool exact=false,simplify=false;
     vector<Choice> steps;
 };
 struct Tactic { string system; vector<TacticBranch> branches; };
@@ -38,7 +39,10 @@ void tacticDef(Parser& p){
             patternCtor(b.pattern,lang);
             p.expect("=>");
         }
-        if(p.take("use")){
+        if(p.take("simp")){
+            b.simplify=true;
+            b.steps=simpChoices(p,t.system);
+        }else if(p.take("use")){
             b.call=p.reference();
             tacticOf(b.call,t.system);
         }else if(p.take("exact")){
@@ -67,6 +71,14 @@ void tacticDef(Parser& p){
 bool runStrategy(Parser& p,Script& script,const vector<size_t>& written,const Tree& goal,const string& key){
     if(autoRequest(p,script.system)){
         if(!tryPlan(p,script,written,goal,key,choices(p,script.system,written.size())))throw Limit{};
+        return true;
+    }
+    if(p.peek()=="simp"){
+        for(auto& r:systems.at(script.system).args)
+            if(r.tag=="Rule"&&r.args[0].tag=="simp")return false;
+        ++p.pos;
+        auto steps=simpChoices(p,script.system);
+        require(simplifyGoal(p,script,written.size(),goal,key,steps,""),"simplification failed");
         return true;
     }
     if(p.peek()!="tactic")return false;
@@ -101,6 +113,11 @@ bool runStrategy(Parser& p,Script& script,const vector<size_t>& written,const Tr
             }
             auto id=name+"#"+to_string(++index);
             if(verifyOnly&&selected!=id)continue;
+            if(b.simplify){
+                if(simplifyGoal(p,script,written.size(),goal,key,b.steps,verifyOnly?"":id+" "))return true;
+                require(!verifyOnly,"invalid tactic witness");
+                continue;
+            }
             auto steps=b.steps;
             if(b.exact){
                 for(auto& step:steps)if(isdigit((unsigned char)step.name[0])){

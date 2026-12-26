@@ -141,4 +141,42 @@ proof Test in S : Q {
         run("PA tactic replay", unit, [check], 0, "REPLAY PA.AboveOne")
         witness.write_text(witness.read_text().replace("Arithmetic#1","Arithmetic#999",1))
         run("unknown tactic branch", unit, [check], 1, "unknown tactic witness")
+        witness.unlink()
+        simp = (root / "examples/proofs/pa-simp.delta").read_text()
+        pa = unit[:unit.index("symbol x")] + simp[simp.index("symbol x"):]
+        run("simp nested PA", pa, [save], 0, "AddZero AddSucc AddZero close Refl")
+        run("simp replay", pa, [check], 0, "REPLAY PA.Product")
+        witness.write_text(witness.read_text().replace("AddSucc","MulZero",1))
+        run("simp stale witness", pa, [check], 1, "simp witness mismatch")
+        run("simp wrong direction", pa.replace("FOL.Backward","FOL.Forward"), [], 1, "no successful tactic")
+        run("simp missing lemma", pa.replace(", AddSucc",""), [], 1, "no successful tactic")
+        run("simp wrong closer", pa.replace("close Refl","close AddZero"), [], 1, "no successful tactic")
+        run("simp arity", pa.replace("proof FOL.Backward","Refl"), [], 1, "two premises")
+        run("simp rollback", pa.replace("simp via proof FOL.Backward",
+            "simp via proof FOL.Forward using (AddZero) close Refl; simp via proof FOL.Backward",1),
+            [], 0, "FOUND Reduce#2")
+        other = """language L { F ::= A | B | Rel(F,F); }
+system S using L {
+    axiom StepAB: Rel(A,B);
+    axiom StepBA: Rel(B,A);
+    axiom Done: B;
+    rule Back() { premise Rel(A,B); premise B; conclude A; }
+}
+proof Test in S : A { 1. A by simp via Back using (StepAB) close Done; }
+"""
+        run("simp non equality", other, [], 0, "PASS S.Test")
+        run("simp cycle", other.replace("(StepAB)","(StepAB,StepBA)"), [], 2, "Incomplete")
+        run("simp invalid transport", other.replace("premise B","premise A"), [], 1, "simplification failed")
+        schema = """language L { F ::= A | B | Rel(F,F); }
+system S using L {
+    axiom Collapse($x:F): Rel(Rel($x,B),B);
+    axiom Done: B;
+    rule Back() { premise Rel(Rel(A,B),B); premise B; conclude Rel(A,B); }
+}
+proof schema Step($x:F) in S : Rel(Rel($x,B),B) {
+    1. Rel(Rel($x,B),B) by Collapse;
+}
+proof Test in S : Rel(A,B) := simp via Back using (proof S.Step) close Done;
+"""
+        run("simp schema", schema, [], 0, "PASS S.Test")
     return count

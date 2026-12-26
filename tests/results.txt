@@ -559,6 +559,18 @@ ok private tactic
 ok PA tactic
 ok PA tactic replay
 ok unknown tactic branch
+ok simp nested PA
+ok simp replay
+ok simp stale witness
+ok simp wrong direction
+ok simp missing lemma
+ok simp wrong closer
+ok simp arity
+ok simp rollback
+ok simp non equality
+ok simp cycle
+ok simp invalid transport
+ok simp schema
 ok same names in two systems
 ok wrong module proof
 ok private proof
@@ -592,4 +604,4 @@ ok local reflection qualifies the translation
 ok private language cannot be referenced
 ok operator tables are module-local
 ok named theory imports private condition implementation
-594 tests passed
+606 tests passed
