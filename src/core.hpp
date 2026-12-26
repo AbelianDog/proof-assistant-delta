@@ -1,4 +1,6 @@
 #pragma once
+#include <sstream>
+#include <cstdio>
 #include <algorithm>
 #include <functional>
 #include <iostream>
@@ -41,6 +43,7 @@ struct Parser{
     size_t pos=0;
     int depth=0;
     string file;
+    Parser()=default;
     Parser(string path):file(path){
         ifstream f(path);require(bool(f),"cannot open "+path);
         string line;int n=0;

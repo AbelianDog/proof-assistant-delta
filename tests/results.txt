@@ -511,6 +511,32 @@ ok two ordered target arguments
 ok template ambiguity before expansion
 ok avoid binder capture in target
 ok target grammar restored before template application
+ok find self
+ok create cache
+ok reuse cache
+ok replay self
+ok no witness overwrite
+ok search fuel
+ok bounded search
+ok restricted witness
+ok changed evidence
+ok wrong target
+ok trailing entry
+ok missing witness
+ok short witness
+ok changed step
+ok changed axiom
+ok local steps
+ok repeat earlier line
+ok local replay
+ok earlier line
+ok lemma
+ok schema
+ok no schema search
+ok guarded witness
+ok guard alternative
+ok changed guard
+ok failed guard search
 ok same names in two systems
 ok wrong module proof
 ok private proof
@@ -544,4 +570,4 @@ ok local reflection qualifies the translation
 ok private language cannot be referenced
 ok operator tables are module-local
 ok named theory imports private condition implementation
-546 tests passed
+572 tests passed

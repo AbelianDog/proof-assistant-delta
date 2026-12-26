@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.30.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.31.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.30.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.31.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.2pt)
   #set par(leading: 0.34em)
@@ -60,6 +60,7 @@
 
 每一步都通过后，Delta 比较最后一行和标题里的目标。成功时打印证明的全名和结论。
 #output("PASS S.Result = Q")
+也可以把第 3 行写成 `3. Q by auto using (MP, 1, 2);`。运行 `./delta --prf=first.prf work.delta`，首次找到 MP 1 2，再次运行就读取见证重新检查。见到 Incomplete 表示本次没完成。
 #Exercise[练习一　保留下面两行的顺序，只补第三行，使整份证明仍然推出 Q。]
 #code("1. P by Given;\n2. P → Q by Link;\n3. Q by MP from …;","替换原证明中的三行")
 == 如果程序报错

@@ -1,4 +1,4 @@
-# DML 0.30.0 使用手册
+# DML 0.31.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -182,6 +182,36 @@ proof Example in Choice : B {
 
 - `axiom Start: A;` 和 `axiom Id($a:Fm): $a → $a;` 分别声明公理和公理模式。两者都禁止 premise 和 where。
 - `rule R($a:T,$b:T) { ... }` 的参数表不可省略，无参数写 ()。依次写零或多条 premise、零或多条 where、恰好一条 conclude。条件必须先在系统中声明。零前提规则也可有条件。
+
+## 局部搜索与见证
+
+在 [SelfLaw](use-experience/helloworld.delta) 中，手写证明和自动搜索可并列使用。搜索默认只用当前系统的规则（含公理）和当前证明的先前编号行。
+
+```delta
+proof FindSelf in PC: A -> A := auto;
+```
+
+也可以把第一课的第三步换成下面一行。using 指定完整候选列表，搜索自行排列前提。
+
+```delta
+3. Q by auto using (MP, 1, 2);
+```
+
+引用已证引理或模式须显式列出，例如 `proof Again in S: Q := auto using (proof S.Result);`。仅支持具体证明，模板本身仍须手写。已有名为 auto 的规则优先。
+
+按前缀项节点数从小到大尝试，最多 9 个节点，每个公理、规则、行号、证明引用各计一个。参数使用前缀项的合一和补值机制。候选核验失败会继续尝试。无候选、搜索范围耗尽或资源耗尽返回 Incomplete（退出 2），不能推断不可证。增加 fuel 无法改变节点上限。一般递归侧条件可能先用完预算。
+
+```sh
+./delta --prf=self.prf use-experience/helloworld.delta
+./delta --check-prf=self.prf use-experience/helloworld.delta
+```
+
+三个选项互斥，路径相对当前工作目录，要求 .prf 后缀。
+
+- 不带选项时每次搜索。--prf=FILE 在文件不存在时搜索并创建，已有文件只重放。--save-prf=FILE 强制新建，拒绝覆盖。--check-prf=FILE 要求已有文件，关闭搜索。
+- 整次运行共用一份文件，按加载顺序每处 auto 一条。首行为 Delta.prf 1。每条记录包括证明名、位置、目标、前缀项及竖线后的具体推导树。proof: 后跟已授权的限定名。文件需配合原脚本使用。
+- 重放时核对目标和候选范围，重新推断参数并重放，比较具体推导。多余、缺失或失效的记录报错，不自动覆盖。修改项目后如需重新搜索，选择新的文件名。验证依据为当前推导的合法性，文件不提供来源认证。
+- FOUND 和 REPLAY 显示选中的项，--brief 隐藏这些消息。所有输入通过后才创建文件，以最终退出状态判断写入结果。
 
 ## 前缀证明项
 

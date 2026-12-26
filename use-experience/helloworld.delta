@@ -20,3 +20,5 @@ system PC using PropLang {
 
 proof SelfLaw in PC: A -> A :=
     MP PC1 (MP PC1 PC2);
+
+proof FindSelf in PC: A -> A := auto;

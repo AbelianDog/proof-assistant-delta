@@ -1,0 +1,77 @@
+"""Search and replay only through the public command line."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def suite(exe, root):
+    count = 0
+    with tempfile.TemporaryDirectory() as directory:
+        folder = Path(directory)
+        script = folder / "test.delta"
+        witness = folder / "result.prf"
+        save = "--save-prf=" + str(witness)
+        check = "--check-prf=" + str(witness)
+
+        def run(title, code, flags, status, expected):
+            nonlocal count
+            script.write_text(code)
+            result = subprocess.run([exe, *flags, script], capture_output=True, text=True, timeout=8)
+            output = result.stdout + result.stderr
+            if result.returncode != status or expected not in output:
+                raise RuntimeError(title + "\n" + output)
+            count += 1
+            print("ok", title)
+
+        hello = (root / "use-experience/helloworld.delta").read_text()
+        run("find self", hello, [save], 0, "MP PC1 MP PC1 PC2")
+        cache = "--prf=" + str(folder / "cache.prf")
+        run("create cache", hello, [cache], 0, "FOUND PC.FindSelf")
+        run("reuse cache", hello, [cache], 0, "REPLAY PC.FindSelf")
+        original = witness.read_text()
+        run("replay self", hello, [check], 0, "REPLAY PC.FindSelf")
+        run("no witness overwrite", hello, [save], 1, "already exists")
+        run("search fuel", hello, ["--fuel=1"], 2, "Incomplete")
+        run("bounded search", hello.replace(":= auto;", ":= auto using (PC1);"), [], 2, "Incomplete")
+        run("restricted witness", hello.replace(":= auto;", ":= auto using (PC1);"),
+            [check], 1, "disallowed witness step")
+        for title, data, error in [
+            ("changed evidence", original.replace("Step(", "Bad("), "derivation mismatch"),
+            ("wrong target", original.replace("FindSelf", "Bad"), "target mismatch"),
+            ("trailing entry", original + "extra\n", "unexpected witness"),
+            ("missing witness", "Delta.prf 1\n", "target mismatch"),
+            ("short witness", original.replace(" PC2", "", 1), "incomplete witness"),
+            ("changed step", original.replace(" PC2", " PC3", 1), "proof term mismatch"),
+        ]:
+            witness.write_text(data)
+            run(title, hello, [check], 1, error)
+        witness.write_text(original)
+        changed = hello.split("proof SelfLaw")[0].replace("$A -> ($B -> $A)", "$B") + """
+proof FindSelf in PC: A -> A := auto;
+"""
+        run("changed axiom", changed, [check], 1, "mismatch")
+        witness.unlink()
+        local = (root / "textbook/lessons/01.delta").read_text().replace(
+            "by MP from 1,2", "by auto using (MP, 1, 2)")
+        run("local steps", local, [save], 0, "MP 1 2")
+        run("repeat earlier line", local.replace("3. Q by", "3. P by auto using (2); 4. Q by"),
+            [], 0, "PASS S.Result")
+        run("local replay", local, [check], 0, "PASS S.Result")
+        run("earlier line", local.replace("MP, 1, 2", "MP, 1, 3"), [], 1, "earlier line")
+        run("lemma", local + "proof Again in S: Q := auto using (proof S.Result);",
+            [], 0, "proof:S.Result")
+        schema = (root / "textbook/lessons/09.delta").read_text().replace(
+            "by proof S.Twice from 1,2,3", "by auto using (proof S.Twice, 1, 2, 3)")
+        run("schema", schema, [], 0, "proof:S.Twice 1 2 3")
+        witness.unlink()
+        guarded = (root / "textbook/lessons/04.delta").read_text().replace("by Accept", "by auto")
+        run("no schema search", hello + "proof schema X($X:Fm) in PC: $X := auto;", [],
+            1, "auto requires a concrete proof")
+        run("guarded witness", guarded, [save], 0, "PASS Pairs.Two")
+        run("guard alternative", guarded.replace("End => true", "End => false").replace("    }\n}\nimplement",
+            "    }\n    axiom Good: Dot(Dot(End));\n}\nimplement"), [], 0, " := Good")
+        run("changed guard", guarded.replace("End => true", "End => false"),
+            [check], 1, "condition rejected")
+        run("failed guard search", guarded.replace("End => true", "End => false"),
+            [], 2, "Incomplete")
+    return count

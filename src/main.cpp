@@ -717,17 +717,22 @@ struct Runtime {
 int main(int argc,char**argv){
     Runtime r;
     r.sorts.emplace("nat","");
-    if(argc<2){cerr<<"delta [--brief] [--fuel=N] file.delta ...\n";return 1;}
+    if(argc<2){cerr<<"delta [--brief] [--fuel=N] [--prf=FILE|--save-prf=FILE|--check-prf=FILE] file.delta ...\n";return 1;}
     try{
         for(int i=1;i<argc;i++){
             string file=argv[i];
             if(file=="--brief"){r.brief=true;continue;}
             if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}
+            if(file.rfind("--prf=",0)==0||file.rfind("--save-prf=",0)==0||file.rfind("--check-prf=",0)==0){
+                r.witnessOption(file);
+                continue;
+            }
             require(file.rfind("--",0)!=0,"unknown option "+file);
             r.discover(file);
         }
         require(!r.orderedFiles.empty(),"expected an input file");
         r.loadModules();
+        r.finishWitnesses();
     }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
     catch(const exception&e){cerr<<"Failed: "<<e.what()<<"\n";return 1;}
 }

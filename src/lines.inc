@@ -178,6 +178,7 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
     }while(p.take(","));
 }
 #include "terms.inc"
+#include "search.inc"
 void proofDef(Parser& p){
     bool schema=p.take("schema");
     auto name=p.name();Script script;
@@ -194,7 +195,8 @@ void proofDef(Parser& p){
     vector<size_t> written;
     if(p.take(":")){
         p.expect("=");
-        proofTerm(p,script,vars,written,script.goal);
+        if(autoRequest(p,s))searchTerm(p,script,written,script.goal,key);
+        else proofTerm(p,script,vars,written,script.goal);
         p.expect(";");
     }else{
         p.expect("{");
@@ -212,8 +214,10 @@ void proofDef(Parser& p){
             }
             line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
             p.expect("by");
-            if(p.peek()=="("){
-                proofTerm(p,script,vars,written,line.goal);
+            bool searching=autoRequest(p,s);
+            if(searching||p.peek()=="("){
+                if(searching)searchTerm(p,script,written,line.goal,key);
+                else proofTerm(p,script,vars,written,line.goal);
                 p.expect(";");
                 written.push_back(script.lines.size()-1);
                 continue;
