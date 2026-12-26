@@ -97,7 +97,7 @@ struct Runtime {
     map<string,map<string,Parser::Op>> localOps;
     map<string,vector<pair<string,int>>> grammar;
     map<string,string> languageParent;
-    // A class constrains later declarations. Only names and series confer membership.
+    // Open classes constrain both explicit and inferred declarations.
     map<string,set<string>> openNames;
     using NameTest=bool (*)(const string&);
     static bool small(char c){return c>='a'&&c<='z';}
@@ -110,9 +110,9 @@ struct Runtime {
         {"Capitalized",[](const string& n){return n.size()>1&&big(n[0])&&all_of(n.begin()+1,n.end(),small);}},
         {"Any",[](const string& n){return small(n[0])||big(n[0]);}}
     };
-    bool allowsName(const string& sort,const string& id)const{
+    bool allowsName(const string& sort,const string& id,bool implicit=false)const{
         for(auto& key:openNames.at(sort)){
-            if(key.empty()){if(small(id[0]))return true;continue;}
+            if(key.empty()){if(!implicit&&small(id[0]))return true;continue;}
             auto base=id;
             auto suffix=key.find('[');
             if(suffix!=string::npos){
@@ -292,6 +292,38 @@ struct Runtime {
         }
         langs[l]=def;
     }
+    void registerName(const string& lang,const string& kind,const string& id){
+        bool scoped=localOps.count(lang);
+        auto name=scoped?lang+"."+id:id;
+        require(allowsName(kind,id),"identifier "+id+" does not match "+kind);
+        require(category(name).empty()&&!functions.count(name)&&!signature.count(name)&&!macros.count(name),
+                "invalid or overlapping identifier "+name);
+        // Extensions replay declarations, including names declared before extends.
+        if(scoped){
+            for(auto& token:vector<string>{kind.substr(lang.size()+1),"+","=","identifier","(",id,")",";"})
+                grammar.at(lang).emplace_back(token,0);
+        }
+        names[name]=kind;
+        langs.at(lang).args.emplace_back("Identifier",vector<Tree>{Tree(kind),Tree(name)});
+    }
+    // Only object syntax can introduce a name. Never guess from a program tag.
+    bool implicitName(const string& lang,const string& id){
+        if(id.empty()||id.find('.')!=string::npos||id=="true"||id=="false"||
+           (!small(id[0])&&!big(id[0]))||macros.count(id)||functions.count(id))return false;
+        auto name=localOps.count(lang)?lang+"."+id:id;
+        auto& notation=localOps.count(lang)?localOps.at(lang):ops;
+        if(signature.count(name)||macros.count(name)||notation.count(id))return false;
+        string kind;
+        for(auto& entry:openNames){
+            if(sorts.at(entry.first)!=lang||!allowsName(entry.first,id,true))continue;
+            require(kind.empty(),"ambiguous identifier "+id+"; declare symbol with a sort");
+            kind=entry.first;
+        }
+        if(kind.empty())return false;
+        registerName(lang,kind,id);
+        refreshLanguage(lang);
+        return true;
+    }
     void symbolDef(Parser& p){
         vector<string> ids;
         do{ids.push_back(p.name());}while(p.take(","));
@@ -315,16 +347,7 @@ struct Runtime {
                     "invalid symbol "+id);
             auto name=scoped?lang+"."+id:id;
             if(variable){
-                require(allowsName(kind,id),"identifier "+id+" does not match "+kind);
-                require(category(name).empty()&&!functions.count(name)&&!signature.count(name)&&!macros.count(name),
-                        "invalid or overlapping identifier "+name);
-                // Extensions replay declarations, including names declared before extends.
-                if(scoped){
-                    for(auto& token:vector<string>{kind.substr(lang.size()+1),"+","=","identifier","(",id,")",";"})
-                        grammar.at(lang).emplace_back(token,0);
-                }
-                names[name]=kind;
-                langs.at(lang).args.emplace_back("Identifier",vector<Tree>{Tree(kind),Tree(name)});
+                registerName(lang,kind,id);
             }else{
                 require(isupper((unsigned char)id[0]),"expected uppercase constructor "+id);
                 if(arity>fuel)throw Limit{};
@@ -336,6 +359,9 @@ struct Runtime {
                 langs.at(lang).args.push_back(move(ctor));
             }
         }
+        refreshLanguage(lang);
+    }
+    void refreshLanguage(const string& lang){
         // Later quotations include the same signature that checks later proofs.
         for(auto& sys:systems)if(sys.second.args[1].args[0].tag==lang)
             sys.second.args[1]=langs.at(lang);
@@ -405,6 +431,7 @@ struct Runtime {
             def.args.emplace_back("Rule",vector<Tree>{Tree(h),pars,pre,cond,end});
         }
         p.ops=ops;
+        def.args[1]=langs.at(l);
         systems[s]=def;
     }
     Tree check(const string& s,const Tree&t){

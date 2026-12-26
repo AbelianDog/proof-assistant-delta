@@ -298,6 +298,14 @@ string surface(const Tree& t,bool nested=false)const{
         auto& table=localOps.count(lang)?localOps.at(lang):ops;
         for(auto& entry:table){
             auto& op=entry.second;
+            if(op.ctor==t.tag&&op.kind=="mixfix"){
+                string out=entry.first;
+                for(size_t i=0;i<t.args.size();++i){
+                    out+=" "+surface(t.args[i],true);
+                    if(!op.after[i].empty())out+=" "+op.after[i];
+                }
+                return nested?"("+out+")":out;
+            }
             if(op.ctor!=t.tag||t.args.size()!=(op.kind=="prefix"?1u:2u))continue;
             string value;
             if(op.kind=="binder")

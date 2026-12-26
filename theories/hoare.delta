@@ -11,7 +11,7 @@ language Imperative {
               | If(Assertion,Command,Command)
               | While(Assertion,Command);
     Claim ::= Assertion "⇒" Assertion as Entails non 10
-            | Triple(Assertion,Command,Assertion);
+            | "[" Assertion "]" Command "[" Assertion "]" as Triple;
 }
 
 system Hoare using Imperative {

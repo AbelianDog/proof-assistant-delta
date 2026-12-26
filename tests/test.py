@@ -355,7 +355,7 @@ for kind,good,bad in [
     run('reject '+kind,grammar+f'symbol {bad} : T;',1,'does not match')
 run('quoted name constraint',letters+'print system_code(Logic);',0,'IdentifierClass(Atom, BigLetter)')
 run('quoted actual identifier',letters+'print system_code(Logic);',0,'Identifier(Atom, P)')
-mutation('no implicit declaration',letters,'symbol P, Q','symbol Q','unknown object')
+mutation('ambiguous implicit declaration',letters,'symbol P, Q','symbol Q','ambiguous identifier')
 run('same class distinct sorts',letters+'symbol P : Name;',1,'overlapping identifier')
 run('different overlapping classes','language L { V ::= ident::SmallWord; C ::= ident::SmallLetter; } symbol a : V; symbol a : C;',1,'overlapping identifier')
 run('literal claimed before open name','language L { V ::= x; C ::= ident::SmallLetter; } symbol x : C;',1,'overlapping identifier')
@@ -490,7 +490,33 @@ mutation('reject leading zero',indices,'Atom(1729)','Atom(01729)','leading zero'
 mutation('reject wrong index type',indices,'Atom(1729)','Atom(x1)','sort mismatch')
 mutation('nat side condition',indices,'Atom(0) by Start','Atom(1) by Start','condition rejected')
 mutation('suffix still checks base',indices,'x, x1','x, xy1','does not match')
-run('suffix still needs declaration',indices+'expr $bad:Name=x2;',1,'unknown object')
+run('unique suffix inferred',indices+'expr $X:Name=x2; print $X;',0,'@x2')
+run('invalid suffix rejected',indices+'expr $bad:Name=xy2;',1,'unknown object')
+hello=source('use-experience/helloworld.delta')
+run('implicit atom and capital parameters',hello,0,'PASS PC.SelfLaw = Imp(@A, @A)')
+run('implicit atom reflected',hello+'print system_code(PC);',0,'Identifier(Fm, A)')
+mutation('case sensitive metavariables',hello,'premise $A;', 'premise $a;', 'unknown metavariable')
+mix='''language L {
+    T ::= P | Q | "if" T "then" T "else" T as Choice;
+    F ::= "[" T "]" T "[" T "]" as Triple;
+}
+expr $V:F = [P] if Q then P else Q [Q];
+print $V;'''
+run('nested mixfix',mix,0,'Triple(P, Choice(Q, P, Q), Q)')
+scopedNames="""language L scoped { T ::= ident::BigLetter; }
+system S using L { axiom Start: A; }
+proof Check in S: A { 1. A by Start; }
+language Wider extends L { U ::= More(T); }
+expr $Y:Wider.U=More(A);
+print system_code(S);"""
+run('inferred in axiom and inherited',scopedNames,0,'Identifier(L.T, L.A)')
+run('explicit choice among overlapping classes',
+    'language L { V ::= ident::BigLetter; W ::= ident::BigWord; } symbol A:W; expr $X:W=A; print $X;',0,'@A')
+run('mixfix delimiters', 'language L { T ::= P | "⟨" T "," T "⟩" as Pair; } expr $X:T=⟨P,⟨P,P⟩⟩; print $X;',0,'Pair(P, Pair(P, P))')
+mutation('missing separator',mix,'then P','P','expected then')
+mutation('missing final bracket',mix,'[Q];','[Q;','expected ]')
+mutation('wrong mixfix category',mix,'[P] if','[[P] Q [P]] if','expected')
+
 run('suffix conflicts with indexed','language L { V ::= indexed(x); W ::= ident::SmallLetter [nat]; } symbol x2 : W;',1,'overlapping identifier')
 run('scoped nat and literal matching','''
 language L scoped { Id ::= nat; Term ::= Num(Id); }

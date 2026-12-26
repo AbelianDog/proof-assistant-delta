@@ -1,4 +1,4 @@
-# Delta 0.28.0 实现地图
+# Delta 0.29.0 实现地图
 
 ## 文件与名字解析
 
@@ -80,9 +80,13 @@ reify 读取 ProofMap 时记录当前端点系统、展开的分支表、模板�
 
 K 的 P 是名字，IPC 的 P(0) 是带数字叶子的构造子。
 
+## 混合记号
+
+Parser::production 按首记号保存构造子和每个参数后的分隔记号。primary 按顺序读取各参数并直接构造普通树。expr 在遇到下一段起始记号时停止中缀解析。surface 按同一表还原记号。后续的类别检查、翻译和推导核验使用原有构造子接口。
+
 ## 标识符类别与引用
 
-openNames 保存每个句法范畴允许的类别集合。空字符串沿用裸 identifier 的小写起首规则。nameTests 仅在声明时筛选 ASCII 拼写，category 仍只查询 names 和 series。不同类别的范围可交叠。名字登记时检查同一命名空间的标识符、构造子、缩写与记号。直接匹配 lastRule 时保留原规则标签，即使存在同名对象。
+openNames 保存每个句法范畴允许的类别集合。空字符串沿用裸 identifier 的小写起首规则。syntax 在当前语言中对未知对象叶子调用 implicitName，唯一匹配的 ident:: 范畴与 symbol 共用 registerName，refreshLanguage 更新已登记系统，新系统在完成声明时同步语言。nameTests 按 ASCII 拼写筛选，category 仍只查询 names 和 series。不同类别的范围可交叠。名字登记时检查同一命名空间的标识符、构造子、缩写与记号。直接匹配 lastRule 时保留原规则标签，即使存在同名对象。
 
 系统树用 IdentifierClass(范畴, 类别) 保存新分支，具体名字仍是 Identifier(范畴, 名字)。裸 identifier 的 OpenIdentifier 不变。scoped 语言的后补标识符随登记追加到供扩张重放的文法中。派生语言复制当时的声明，此后独立登记。构造子族仍沿用原有机制。
 

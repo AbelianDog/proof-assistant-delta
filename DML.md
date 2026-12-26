@@ -1,4 +1,4 @@
-# DML 0.28.0 使用手册
+# DML 0.29.0 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -46,6 +46,16 @@ print Right.S.Result;
 
 ## 按需声明标识符和符号
 
+在规则、证明、expr 等对象表达式中，遇到未登记的裸名字，按当前语言的 ident:: 类别查找匹配的范畴。同一范畴匹配多个分支只算一次。唯一匹配时立即登记，后续 system_code 和语言扩张均可看到。多个范畴匹配时报 ambiguous identifier，请在首次使用前用 symbol 指定归属。即使 expr 写了结果类型也遵守此规则。已占用的名字不能重复登记。程序模式和一般计算不会触发推断。
+
+```delta
+language Prop { Fm ::= ident::BigLetter | Fm "->" Fm as Imp right 20; }
+expr $A : Fm = A -> A;
+print $A;
+```
+
+这里 A 自动登记为 Fm。美元号后的元变量可以用大小写字母起首，区分大小写，不能包含句点。
+
 [第八课](textbook/lessons/08.delta) 可以单独运行。语言中先声明开放的位置，具体名字在使用前用顶层 symbol 登记。
 
 ```dml
@@ -65,7 +75,7 @@ symbol R : Predicate(2);
 expr $p : Fm = R(Next(x),Zero);
 ```
 
-- 裸 identifier 允许补充小写开头的对象名。identifier(x,y) 仅列举已有名，indexed(x) 提供编号系列。未声明的名字不会自动创建。
+- 裸 identifier 允许补充小写开头的对象名。identifier(x,y) 仅列举已有名，indexed(x) 提供编号系列。裸 identifier 继续要求显式登记。
 - 族写在相关类别之后。Term* 表示由具体声明给出参数个数，每个位置接受 Term。元数为非负整数，声明后固定。无参数族如 Constant 直接取名。构造子以大写字母开头。族名由语言作者选择。
 - symbol 在当前进程的后续文件中有效，可写在 system 之前或之后。对于 scoped 语言 L，写 `symbol x : L.Var;` 或 `symbol R : L.Predicate(2);`。派生语言继承文法和扩张时已有的标识符，后续登记各自独立。符号族的具体构造子仍须各自登记。尚不支持 proof 内局部声明。
 - symbol 增加的名字保留在树中，不附加公理。abbr 给已有表达式起简写，使用时展开。原始谓词可作为公式的构造子，目前不能把谓词头单独传给证明模板。
@@ -108,7 +118,7 @@ expr $a : Formula = Named(x1);
 expr $b : Formula = Atom(1);
 ```
 
-`[nat]` 允许名字带一串十进制数字，也允许不带。x1 是一个完整名字，必须单独登记，x01 与 x1 不同。与之相对，Atom(1) 的参数 1 是独立的句法对象。编号用 0 或无前导零的十进制数字串表示，长度不受机器整数位数限制。对象系统没有因此得到算术公理或归纳规则。
+`[nat]` 允许名字带一串十进制数字，也允许不带。x1 是一个完整名字，唯一匹配时可自动登记，x01 与 x1 不同。与之相对，Atom(1) 的参数 1 是独立的句法对象。编号用 0 或无前导零的十进制数字串表示，长度不受机器整数位数限制。对象系统没有因此得到算术公理或归纳规则。
 
 nat 可直接作参数类别，也可以用 `Index ::= nat;` 包含它。可写 `expr $i : nat = 1729;`，在模式中直接匹配 0 或用元变量取得编号。[完整翻译示例](examples/language/indices.delta)演示了读取和重新构造。当前模式保留 nat 作为类别名。
 
@@ -135,6 +145,22 @@ print $built;
 - scoped 语言使用限定类别名。其文法块内写本地名，在对应的规则、证明和 expr 中可写本地构造子与本地记号。非 scoped 语言的类别及记号全局共享。
 - `expr $p : Fm = x ∈ y;` 保存已检查的表达式。元变量声明和使用都写 $ 前缀，后接小写字母开头的简单名字。局部形参优先于同名 expr。x 与 $x 可以同时存在。示例中 $q 和 $built 都输出 `Sets.All(@Sets.x, Sets.In(@Sets.x, @Sets.y))`。普通拼接不改名。
 - abbr 按声明的 binder 避开捕获。缩写无环，不能调用程序。
+
+## 混合记号
+
+```delta
+language Commands {
+    Assertion ::= P | Q;
+    Command ::= Skip | "if" Assertion "then" Command "else" Command as If;
+    Claim ::= "[" Assertion "]" Command "[" Assertion "]" as Triple;
+}
+expr $T : Claim = [P] if Q then Skip else Skip [P];
+print $T;
+```
+
+结果为 `Triple(P, If(Q, Skip, Skip), P)`。首记号是单词、单个 Unicode 符号或左方括号。其后交替写参数范畴和带引号的分隔记号，至少有一个分隔记号，可用分隔记号或范畴结束。分隔记号可用单词、单个 Unicode 符号、方括号、逗号或冒号。首记号必须唯一。方括号可兼作分隔与起始，其他分隔记号不能兼作运算符。
+
+每个位置读取一个完整表达式。没有结尾记号时，末项尽量向右读，需要提前结束时给整个结构加圆括号。构造子按位置检查参数，原有构造子调用仍可使用。混合记号不引入绑定规则。见 [Hoare 证明](examples/proofs/hoare-programs.delta)。
 
 ## 公理和规则
 

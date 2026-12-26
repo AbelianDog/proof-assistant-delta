@@ -120,20 +120,48 @@ struct Parser{
         }
         return v;
     }
-    struct Op { string ctor,kind; int power; };
+    struct Op { string ctor,kind; int power; vector<string> after{}; };
     map<string,Op> ops;
     function<const map<string,Op>*(const string&,bool)> sourceOps;
     bool quoted()const{return peek()[0]=='"';}
+    static bool operatorWord(const string& token){
+        return !token.empty()&&isalpha((unsigned char)token[0])&&
+            token.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==string::npos;
+    }
+    static bool unicodeMark(const string& token){
+        if(token.empty())return false;
+        auto c=(unsigned char)token[0];
+        return c>=192&&token.size()==(c<224?2u:c<240?3u:4u);
+    }
     Op production(const string& left,vector<string>& args,string& symbol){
         require(quoted(),"expected quoted operator");
         string q=peek();++pos;
         symbol=q.substr(1,q.size()-2);
         require(!symbol.empty()&&!ops.count(symbol),"duplicate or empty operator "+symbol);
-        bool word=isalpha((unsigned char)symbol[0])&&symbol.find_first_not_of(
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==string::npos;
-        bool unicode=(unsigned char)symbol[0]>=192 &&
-            symbol.size()==((unsigned char)symbol[0]<224?2u:(unsigned char)symbol[0]<240?3u:4u);
-        require(word||unicode||(symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos)
+        bool mark=operatorWord(symbol)||unicodeMark(symbol);
+        for(auto& item:ops)for(auto& sep:item.second.after)
+            require(symbol!=sep||symbol=="[","operator conflicts with separator "+symbol);
+        // A quoted separator after the first hole selects a mixfix production.
+        if(left.empty()&&pos+1<tokens.size()&&tokens.at(pos+1).first.front()=='"'){
+            require(mark||symbol=="[","invalid mixfix opener");
+            vector<string> after;
+            do{
+                args.push_back(name());
+                string sep;
+                if(quoted()){
+                    auto token=peek();++pos;
+                    sep=token.substr(1,token.size()-2);
+                    require(operatorWord(sep)||unicodeMark(sep)||sep=="["||sep=="]"||sep==","||sep==":",
+                            "invalid mixfix separator "+sep);
+                    require((!ops.count(sep)&&sep!=symbol)||sep=="[","separator conflicts with operator "+sep);
+                }
+                after.push_back(sep);
+                if(sep.empty())break;
+            }while(peek()!="as");
+            expect("as");
+            return {name(),"mixfix",0,move(after)};
+        }
+        require(mark||(symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos)
                 ||symbol=="->","unsupported operator "+symbol);
         if(!left.empty())args.push_back(left);
         args.push_back(name());
@@ -158,7 +186,7 @@ struct Parser{
     string metaName(){
         expect("$");
         auto n=name();
-        require(islower((unsigned char)n[0])&&n.find('.')==string::npos,"invalid metavariable $"+n);
+        require(isalpha((unsigned char)n[0])&&n.find('.')==string::npos,"invalid metavariable $"+n);
         return "$"+n;
     }
     Tree primary(){
@@ -203,6 +231,14 @@ struct Parser{
         }
         if(ops.count(peek())){
             auto op=ops.at(peek());++pos;
+            if(op.kind=="mixfix"){
+                vector<Tree> args;
+                for(auto& sep:op.after){
+                    args.push_back(expr());
+                    if(!sep.empty())expect(sep);
+                }
+                return {op.ctor,move(args)};
+            }
             if(op.kind=="prefix")return Tree(op.ctor,{expr(op.power)});
             require(op.kind=="binder","missing left operand");
             vector<Tree> ids;
@@ -239,7 +275,7 @@ struct Parser{
         auto t=primary();int lastNon=-1,chain=0;
         while(ops.count(peek())){
             auto op=ops.at(peek());
-            if(op.kind=="binder"||op.kind=="prefix"||op.power<minimum)break;
+            if(op.kind=="mixfix"||op.kind=="binder"||op.kind=="prefix"||op.power<minimum)break;
             if(++chain>240)throw Limit{};
             require(op.power!=lastNon,"non-associative operator needs parentheses");
             if(op.kind=="non")lastNon=op.power;

@@ -25,7 +25,7 @@ Tree syntax(Tree t,const string& l,const Types& vars){
     if(t.tag[0]=='$')throw runtime_error("unknown metavariable "+t.tag);
     if(t.args.empty()){
         auto name=localOps.count(l)&&t.tag.find('.')==string::npos?l+"."+t.tag:t.tag;
-        if(!category(name).empty())return Tree("@"+name);
+        if(!category(name).empty()||implicitName(l,t.tag))return Tree("@"+name);
     }
     for(auto& a:t.args)a=syntax(move(a),l,vars);
     if(macros.count(t.tag))return expand(t.tag,t.args,vars,false);

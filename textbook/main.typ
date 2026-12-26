@@ -4,7 +4,7 @@
 #show: template
 #show: zh-format
 #set page(paper: "a4", margin: (x: 20mm, y: 18mm),
-  footer: [Delta 0.28.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
+  footer: [Delta 0.29.0 · DML 入门与查阅 #h(1fr) #context counter(page).display()])
 #set text(size: 12pt, lang: "zh", features: ("calt": 0))
 #set par(leading: 0.65em,first-line-indent: 0pt)
 #let code(s,label) = {
@@ -19,7 +19,7 @@
 #center-title[用 DML 写一份证明]
 已知 P 和 P → Q，怎样推出 Q？读完第一课，你就能把这段推理写成一个文件，交给 Delta 检查。后面十八课会用到同一套写法，逐步加入量词、证明模板、侧条件和跨系统翻译。
 
-你需要一个纯文本编辑器和 Delta 0.28.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
+你需要一个纯文本编辑器和 Delta 0.29.0。没有学过编程也可以从第一课开始。箭头 P → Q 在这里读作“如果 P，那么 Q”。
 #block[
   #set text(size: 9.2pt)
   #set par(leading: 0.34em)
@@ -217,7 +217,7 @@ PASS PA.AddComm")
 我们想让命题字母可以用 p、q，也可以用任选的单个大写字母。另有一类人名，允许用大写首字母或 Alice 这样的名字。
 #lesson("10")
 #output("PASS Logic.Example = Imp(@P, Imp(@q, @P))")
-第 2 行列出了 p 和 q，所以可以直接写 q。`ident::BigLetter` 允许登记单个大写字母。第 6 行才选定 P 和 Q，删去 P 就无法核验证明。
+元变量可写 `$A` 或 `$a`，二者不同。第 2 行列出了 p 和 q，所以可以直接写 q。`ident::BigLetter` 允许登记单个大写字母。P 同时符合 Atom 和 Name，所以第 6 行要明确指定。若只有 Atom 接收 P，首次使用就会自动登记。
 
 把第 7 行的 X 换成 P，会报 `overlapping identifier`。第 6 行已将 P 登记为命题字母，不能再用作人名。把它改回 X。
 
@@ -235,9 +235,9 @@ BigWord 也接受单个大写字母，所以原证明仍然能通过。再试着
 希望程序执行完 `y ← x` 后，y 与 x 相等。执行前需要什么条件？
 
 先把目标 y = x 中的 y 换成赋值右边的 x，得到 x = x。这个等式是赋值前要满足的条件。Hoare 逻辑把前置条件、程序、后置条件合写成一个三元组。
-#code("Triple(x = x,y ← x,y = x)","从左到右读作前提、程序、结果")
-现在多做一步。先让 x 增加一，再把它复制给 y。下面是 examples/proofs/hoare-programs.delta 里的第一份证明。
-#code("symbol x, y : Var;\nexpr $any : Assertion = Zero = Zero;\n"+"proof CopyNext in Hoare : Triple($any,Seq(x ← S(x),y ← x),y = x) {\n    1. Triple(S(x) = S(x),x ← S(x),x = x) by Assignment;\n    2. Triple(x = x,y ← x,y = x) by Assignment;\n    3. Triple(S(x) = S(x),Seq(x ← S(x),y ← x),y = x) by Sequence from 1,2;\n    4. $any ⇒ S(x) = S(x) by Refl;\n    5. y = x ⇒ y = x by Id;\n    6. Triple($any,Seq(x ← S(x),y ← x),y = x) by Consequence from 4,3,5;\n}","CopyNext")
+#code("[x = x] y ← x [y = x]","从左到右读作前提、程序、结果")
+方括号里的两项是断言，中间是命令。它与 `Triple(x = x,y ← x,y = x)` 生成同一棵树。现在多做一步。先让 x 增加一，再把它复制给 y。下面是 examples/proofs/hoare-programs.delta 里的第一份证明。
+#code("symbol x, y : Var;\nexpr $any : Assertion = Zero = Zero;\n"+"proof CopyNext in Hoare : [$any] Seq(x ← S(x),y ← x) [y = x] {\n    1. Triple(S(x) = S(x),x ← S(x),x = x) by Assignment;\n    2. [x = x] y ← x [y = x] by Assignment;\n    3. Triple(S(x) = S(x),Seq(x ← S(x),y ← x),y = x) by Sequence from 1,2;\n    4. $any ⇒ S(x) = S(x) by Refl;\n    5. y = x ⇒ y = x by Id;\n    6. [$any] Seq(x ← S(x),y ← x) [y = x] by Consequence from 4,3,5;\n}","CopyNext")
 第 2 行就是上面的赋值。它要求执行前有 x = x。把这个等式作为第 1 行的目标，将两处 x 都换成 S(x)，就得到 S(x) = S(x)。中间的条件相同，所以第 3 行用 Sequence 把两步接起来。
 
 第 4 行用等号自反说明，从恒成立的 0 = 0 就能得到所需的前提。第 5 行保留原结论。第 6 行用 Consequence 换掉前提。

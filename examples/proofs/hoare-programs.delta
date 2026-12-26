@@ -2,13 +2,13 @@ symbol x, y : Var;
 expr $any : Assertion = Zero = Zero;
 
 // Work backwards. After x increases, y copies the new value of x.
-proof CopyNext in Hoare : Triple($any,Seq(x ← S(x),y ← x),y = x) {
+proof CopyNext in Hoare : [$any] Seq(x ← S(x),y ← x) [y = x] {
     1. Triple(S(x) = S(x),x ← S(x),x = x) by Assignment;
-    2. Triple(x = x,y ← x,y = x) by Assignment;
+    2. [x = x] y ← x [y = x] by Assignment;
     3. Triple(S(x) = S(x),Seq(x ← S(x),y ← x),y = x) by Sequence from 1,2;
     4. $any ⇒ S(x) = S(x) by Refl;
     5. y = x ⇒ y = x by Id;
-    6. Triple($any,Seq(x ← S(x),y ← x),y = x) by Consequence from 4,3,5;
+    6. [$any] Seq(x ← S(x),y ← x) [y = x] by Consequence from 4,3,5;
 }
 
 // If x is already zero, skip. Otherwise set it to zero.
