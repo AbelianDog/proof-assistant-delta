@@ -1,6 +1,8 @@
-# Delta 0.37.0
+# Delta 0.38.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.38.0 支持用 `proof ViaField in ZFC := transfer ZFC.Detachment via Piecewise;` 更换解释并重新核验前缀证明。运行 `./delta --brief --fuel=3000000000 theories/samples/q0/trials/short.delta` 对比有序域、WeakSet 和 ZFC 三条路线。[样例与限制](IMPROVE.md)
 
 0.37.0 允许沿 `system ... extends ...` 引用任意层祖先的证明和模板。例如 ZFC 经 ZF 继承 FOL，可以直接写 `proof Example in ZFC : x = y → x = y := proof FOL.Id;`。该例先导入 [Gödel 逻辑库](theories/godel/logic.delta)。祖先的规则集与策略也可以显式调用。
 

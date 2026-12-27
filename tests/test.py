@@ -1314,6 +1314,32 @@ count += 1
 check_q0()
 count += 1
 
+transfer_case="""language Input { A ::= P | Q; }
+system Start using Input { derive A; axiom First:P; }
+language MidSyntax { B ::= U | V; }
+system Middle using MidSyntax { derive B; axiom First:U; }
+language Logic { F ::= X | Y | R(F,F); }
+system Meta using Logic {derive F; axiom Id($a:F):R($a,$a); axiom Only:R(X,X); }
+translation Initial:Start->Meta {fold read: A -> F { P=>X; Q=>X; }}
+expr $a:F=Start[[P]];
+proof Base in Meta : R($a,$a) := Id;
+translation Send:Start->Middle {fold send: A->B {P=>V; Q=>U;}}
+translation Read:Middle->Meta {fold read: B->F {U=>X; V=>Y;}}
+proof New in Meta := transfer Meta.Base via Send;
+proof Expected in Meta : R(Y,Y) := proof Meta.New;
+"""
+run('transfer composes through middle',transfer_case,contains='PASS Meta.Expected')
+mutation('transfer rejects old axiom',transfer_case,':= Id;',':= Only;','mismatch')
+mutation('transfer preserves literal',transfer_case,'R($a,$a)','R($a,X)','mismatch')
+mutation('transfer rejects wrong source',transfer_case,'via Send','via Read','does not match')
+mutation('transfer fixed meta system',transfer_case,'in Meta := transfer','in Middle := transfer','changes the meta')
+trials=root/'theories/samples/q0/trials'
+r=subprocess.run([exe,'--brief','--fuel=3000000000',trials/'short.delta'],capture_output=True,text=True,timeout=60)
+if r.returncode or any('PASS ZFC.'+name not in r.stdout for name in ['ViaField','CheckFirst','CheckSecond']):
+    raise RuntimeError(r.stdout+r.stderr)
+count+=1
+print('ok Q0 transfer through ordered field, WeakSet and ZFC')
+
 import automata
 count+=automata.suite(exe,root)
 print(count,'tests passed')

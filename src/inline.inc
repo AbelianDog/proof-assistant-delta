@@ -191,7 +191,7 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     }
     return result;
 }
-Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="",string target=""){
+Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="",string target="",Tree* origin=nullptr){
     bool used=false;
     p.sourceOps=[&](const string& name,bool quote)->const map<string,Parser::Op>*{
         auto group=inlineGroup(name);
@@ -215,6 +215,7 @@ Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="
         require(ambiguity.empty(),"ambiguous inline translation: "+ambiguity);
         t=chosen->plan;
     }
+    if(origin)*origin=t;
     t=syntax(move(t),lang,vars);
     if(used||!exprTemplates.empty())p.checkHeight(t);
     require(inLanguage(sortOf(t,vars,lang,lang),lang),"expected object expression");

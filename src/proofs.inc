@@ -2,7 +2,7 @@
 using Types=map<string,string>;
 Types domains;
 map<string,Macro> exprTemplates;
-Env expressions, declarations;
+Env expressions, expressionOrigins, declarations;
 map<string,string> conditionLanguages;
 
 string langOf(const string& s)const{
@@ -71,7 +71,11 @@ void expressionDef(Parser& p){
                 "translation target language mismatch");
         t=observe(call);
         sortOf(t,{},l,l);
-    }else t=inlineObject(p,l,{},ty);
+    }else{
+        Tree origin;
+        t=inlineObject(p,l,{},ty,{},&origin);
+        expressionOrigins.emplace(name,move(origin));
+    }
     p.expect(";");p.ops=ops;
     typed(t,ty);expressions[name]=t;
 }

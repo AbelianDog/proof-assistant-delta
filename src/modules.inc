@@ -68,12 +68,14 @@ void loadModules(){
         try{
             if(p.module.empty())load(p);
             else{
-                Env saved;
+                Env saved,origins;
                 map<string,Macro> templates;
                 expressions.swap(saved);
+                expressionOrigins.swap(origins);
                 exprTemplates.swap(templates);
                 load(p);
                 expressions.swap(saved);
+                expressionOrigins.swap(origins);
                 exprTemplates.swap(templates);
                 privateNames.insert(p.hidden.begin(),p.hidden.end());
             }

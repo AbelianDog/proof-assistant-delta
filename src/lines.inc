@@ -11,6 +11,9 @@ struct Line {
 struct Script {
     string system;
     Tree params,goal,record;
+    // Optional pre-expansion goal of a concrete, inferred prefix term.
+    Tree origin;
+    string originModule;
     vector<Line> lines;
     size_t premises=0;
 };
@@ -198,6 +201,7 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
 }
 #include "terms.inc"
 #include "search.inc"
+#include "transfer.inc"
 void proofDef(Parser& p){
     bool schema=p.take("schema");
     auto name=p.name();Script script;
@@ -210,11 +214,22 @@ void proofDef(Parser& p){
     script.system=s;
     auto vars=parameters(script.params,l);
     if(localOps.count(l))p.ops=localOps.at(l);
-    p.expect(":");script.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,script.goal,vars);
+    p.expect(":");
+    Tree origin;
+    bool inferred=p.take("=");
+    if(!inferred){
+        script.goal=inlineObject(p,l,vars,domains[s],s,schema?nullptr:&origin);
+        validateDomain(s,script.goal,vars);
+    }
     vector<size_t> written;
-    if(p.take(":")){
+    if(inferred){
+        require(!schema,"transfer requires a concrete proof");
+        p.expect("transfer");
+        transferProof(p,script);
+        p.expect(";");
+    }else if(p.take(":")){
         p.expect("=");
-        if(!runStrategy(p,script,written,script.goal,key))proofTerm(p,script,vars,written,script.goal);
+        if(!runStrategy(p,script,written,script.goal,key))proofTerm(p,script,vars,written,script.goal,&origin);
         p.expect(";");
     }else{
         p.expect("{");

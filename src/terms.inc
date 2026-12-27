@@ -2,6 +2,7 @@
 struct TermState {
     Env solution;
     size_t next=0;
+    bool explicitBindings=false;
 };
 bool hole(const Tree& t)const{return t.tag.compare(0,6,"#hole:")==0;}
 const Tree& deref(const Tree& t,const Env& solution){
@@ -73,6 +74,7 @@ size_t readTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>&
     auto& goal=src?src->goal:rule->at(4);
     auto arity=src?src->premises:rule->at(2).args.size();
     lineBindings(p,line,params,langOf(s),vars,s);
+    if(!line.given.empty())state.explicitBindings=true;
     require(line.contexts.empty(),"use via context on a numbered rule line");
     for(auto& param:params.args)
         if(!line.given.count(param.tag))
@@ -93,11 +95,8 @@ void goalLeaves(const Tree& t,const Types& vars,map<string,string>& leaves){
     if(t.args.empty())leaves[t.tag]=sortOf(t,vars);
     for(auto& child:t.args)goalLeaves(child,vars,leaves);
 }
-void proofTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& written,const Tree& goal){
-    TermState state;
-    auto start=script.lines.size();
-    readTerm(p,script,vars,written,state,goal);
-    require(script.lines.size()>start,"expected a rule or proof at root");
+void finishTerm(Parser& p,Script& script,const Types& vars,const Tree& goal,
+                size_t start,TermState& state){
     map<string,set<string>> constraints;
     for(size_t i=start;i<script.lines.size();++i){
         auto& line=script.lines[i];
@@ -131,5 +130,18 @@ void proofTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& 
         line.goal=materialize(line.goal,state.solution,line.reason);
         p.checkHeight(line.goal);
         validateDomain(script.system,line.goal,vars);
+    }
+}
+
+void proofTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& written,
+               const Tree& goal,Tree* origin=nullptr){
+    TermState state;
+    auto start=script.lines.size();
+    readTerm(p,script,vars,written,state,goal);
+    require(script.lines.size()>start,"expected a rule or proof at root");
+    finishTerm(p,script,vars,goal,start,state);
+    if(origin&&!state.explicitBindings&&!origin->tag.empty()){
+        script.origin=move(*origin);
+        script.originModule=p.module;
     }
 }

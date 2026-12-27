@@ -1,0 +1,50 @@
+import "ordered.delta";
+import "../weakset/main.delta";
+
+// Next in OrderedField has the two defining equations Fix and Shift.
+translation Piecewise: Q0 -> OrderedField {
+    map formula($p:Succ.Fm)->Ordered.Fm {
+        private variable($v:Succ.Name)->Ordered.Name {
+            match $v { Succ.x => Ordered.x, Succ.y => Ordered.y, Succ.v => Ordered.v }
+        }
+        private term($t:Succ.Term)->Ordered.Term {
+            match $t {
+                Succ.Zero => Ordered.Zero,
+                Succ.Next($a) => Ordered.Next(term($a)),
+                _ => variable($t)
+            }
+        }
+        match $p {
+            Succ.Equal($a,$b) => Ordered.Equal(term($a),term($b)),
+            Succ.Neg($a) => Ordered.Neg(Piecewise.formula($a)),
+            Succ.Implies($a,$b) => Ordered.Implies(Piecewise.formula($a),Piecewise.formula($b)),
+            Succ.All($x,$a) => Ordered.All(variable($x),Piecewise.formula($a))
+        }
+    }
+}
+
+// On the image fragment, use f for the graph of the piecewise shift.
+// Other field operations are deliberately outside this interpretation.
+translation FieldGraph: OrderedField -> ZFC {
+    map fragment($p:Ordered.Fm)->Succ.Fm {
+        private variable($v:Ordered.Name)->Succ.Name {
+            match $v { Ordered.x => Succ.x, Ordered.y => Succ.y, Ordered.v => Succ.v }
+        }
+        private term($t:Ordered.Term)->Succ.Term {
+            match $t {
+                Ordered.Zero => Succ.Zero,
+                Ordered.Next($a) => Succ.Next(term($a)),
+                _ => variable($t)
+            }
+        }
+        match $p {
+            Ordered.Equal($a,$b) => Succ.Equal(term($a),term($b)),
+            Ordered.Neg($a) => Succ.Neg(FieldGraph.fragment($a)),
+            Ordered.Implies($a,$b) => Succ.Implies(FieldGraph.fragment($a),FieldGraph.fragment($b)),
+            Ordered.All($x,$a) => Succ.All(variable($x),FieldGraph.fragment($a))
+        }
+    }
+    map holds($p:Ordered.Fm)->Fm {
+        Satisfaction.holds(FieldGraph.fragment($p))
+    }
+}

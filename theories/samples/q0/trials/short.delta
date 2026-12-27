@@ -1,0 +1,30 @@
+import "shift.delta";
+
+// The original proof uses an implication and its antecedent.
+translation OnGraph: Q0 -> ZFC {
+    map read($p:Succ.Fm)->Fm { Satisfaction.holds($p) }
+}
+proof Detachment in ZFC :
+    Q0[[Next(x) = Next(y) → x = y]] ∧ Q0[[Next(x) = Next(y)]] → Q0[[x = y]]
+    := proof FOL.Under proof FOL.Left proof FOL.Right;
+
+// Read the two defining laws directly in the ordered field.
+proof Below in OrderedField : ∀x, x < Zero → Q0[[Next(x) = x]] := Fix;
+proof Above in OrderedField : ∀x, ¬(x < Zero) → Next(x) = x + One := Shift;
+proof ViaField in ZFC := transfer ZFC.Detachment via Piecewise;
+
+// WeakSet and ZFC share the membership language.
+translation Include: WeakSet -> ZFC {
+    map formula($p:Fm)->Fm { $p }
+}
+proof ViaWeakSet in ZFC := transfer ZFC.Detachment via Singleton;
+
+translation IntoZFC: Q0 -> ZFC {
+    compose formula = Singleton.holds then Include.formula;
+}
+proof Direct in ZFC := transfer ZFC.Detachment via IntoZFC;
+
+// Both paths must give the actual singleton formula, not the original goal.
+expr $same : Fm = ∃u, UnitAt(u,x) ∧ UnitAt(u,y);
+proof CheckFirst in ZFC : ($same → x = y) ∧ $same → x = y := proof ZFC.ViaWeakSet;
+proof CheckSecond in ZFC : ($same → x = y) ∧ $same → x = y := proof ZFC.Direct;
