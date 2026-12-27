@@ -20,8 +20,12 @@ ok derive restricts rules
 ok derive does not restrict premises
 ok proof name qualified
 ok schema needs an argument
-ok no automatic grandparent
+ok ancestor numbered proof
+ok ancestor prefix and search
 ok unrelated proof
+ok no downward proof lookup
+ok no sibling proof
+ok no sibling search
 ok condition denies odd words
 ok no undeclared guard
 ok missing condition implementation
@@ -125,6 +129,7 @@ ok derived proof cannot bypass MP
 ok specialization needs missing term
 ok specialization checks substitution
 ok child supplies its own proofs to parent template
+ok ancestor schema accepts descendant evidence
 ok PA successor addition with nested rewrites
 ok addition commutes within default budget
 ok nested rewrite checks predicate
@@ -660,6 +665,7 @@ ok qualified public proof
 ok qualified class with foreign object
 ok no implicit open
 ok public parent proof
+ok qualified ancestor across module boundary
 ok module cannot re-export by accident
 ok same file by two paths
 ok diamond and relative path
@@ -743,4 +749,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-745 tests passed
+751 tests passed

@@ -56,8 +56,7 @@ Choice readChoice(Parser& p,const string& system,size_t earlier){
         auto name=p.reference();
         require(scripts.count(name),"unknown qualified proof "+name);
         auto& src=scripts.at(name);
-        require(src.system==system||(parent.count(system)&&parent.at(system)==src.system),
-                "not a direct parent proof");
+        requireProofSource(system,src.system);
         return {"proof:"+name,name,src.premises,true};
     }
     p.take("rule");
@@ -73,7 +72,7 @@ vector<Choice> choiceList(Parser& p,const string& system,size_t earlier){
         auto name=p.reference();
         auto it=ruleSets.find(name);
         require(it!=ruleSets.end(),"unknown ruleset "+name);
-        require(it->second.system==system,"wrong ruleset system "+name);
+        require(inheritsFrom(system,it->second.system),"wrong ruleset system "+name);
         for(auto& entry:it->second.entries){
             tick();
             result.push_back(entry);

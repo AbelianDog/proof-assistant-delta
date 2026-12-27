@@ -1,6 +1,8 @@
-# Delta 0.36.0
+# Delta 0.37.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.37.0 允许沿 `system ... extends ...` 引用任意层祖先的证明和模板。例如 ZFC 经 ZF 继承 FOL，可以直接写 `proof Example in ZFC : x = y → x = y := proof FOL.Id;`。该例先导入 [Gödel 逻辑库](theories/godel/logic.delta)。祖先的规则集与策略也可以显式调用。
 
 0.36.0 支持给递归 map 的译文传入目标语言名字。[一阶 Q₀](theories/samples/q0/README.md) 在 ZFC 中用 `Q0[[$omit]](m,f,z)` 指定论域、后继关系和零。
 

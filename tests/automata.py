@@ -34,7 +34,7 @@ def suite(exe, root):
         original = base
         base = Path(tmp) / 'samples' / 'automata'
         base.mkdir(parents=True)
-        for rel in ['godel/logic.delta', 'sets.delta', 'fol.delta', 'checks/sets-conditions.delta', 'zf.delta']:
+        for rel in ['godel/logic.delta', 'sets-logic.delta', 'sets.delta', 'fol.delta', 'checks/sets-conditions.delta', 'zf.delta']:
             target = Path(tmp) / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((root / 'theories' / rel).read_bytes())

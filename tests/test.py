@@ -43,14 +43,28 @@ run('derive restricts rules',two+'rule X() { conclude B; } }',1,'outside derive'
 run('derive does not restrict premises',two+'rule X() { premise B; conclude A; } }')
 mutation('proof name qualified',hilbert,'proof H.Id(Q)','proof Id(Q)','unknown qualified proof')
 mutation('schema needs an argument',hilbert,'proof H.Id(Q)','proof H.Id','proof arity')
-run('no automatic grandparent',inherit+'''
+ancestry=inherit+'''
 system Last extends More {}
-proof Bad in Last : P { 1. P by proof Base.First; }
-''',1,'not a direct parent')
-run('unrelated proof',inherit+'''
-system Other using L {}
-proof Bad in Other : P { 1. P by proof Base.First; }
-''',1,'not a direct parent')
+system Leaf extends Last {}
+ruleset Roots in Base = (proof Base.First);
+tactic StartHere in Base { exact proof Base.First; }
+'''
+run('ancestor numbered proof',ancestry+'''
+proof A in Last : P { 1. P by proof Base.First; }
+''',0,'PASS Last.A')
+run('ancestor prefix and search',ancestry+'''
+proof A in Leaf : Q := Next proof Base.First;
+proof B in Leaf : P := auto using (proof Base.First);
+proof C in Leaf : P := auto using Roots;
+proof D in Leaf : P := tactic StartHere;
+''',0,'PASS Leaf.D')
+for title,body in [
+    ('unrelated proof','system Other using L {} proof Bad in Other : P { 1. P by proof Base.First; }'),
+    ('no downward proof lookup','proof Bad in Base : Q := proof More.Second;'),
+    ('no sibling proof','system Side extends Base {} proof Bad in Side : Q := proof More.Second;'),
+    ('no sibling search','system Side extends Base {} proof Bad in Side : Q := auto using (proof More.Second);'),
+]:
+    run(title,ancestry+body,1,'this system or an ancestor')
 run('condition denies odd words',even.replace('Dot(Dot(End))','Dot(End)'),1,'condition rejected')
 mutation('no undeclared guard',even,'where even','where other','undeclared condition')
 run('missing condition implementation',even.split('implement')[0]+'proof Two'+even.split('proof Two')[1],1,'missing condition implementation')
@@ -297,6 +311,14 @@ system Child extends S { axiom Last: B → C; }
 proof Example in Child : C {
     1. C by proof S.Twice from Start(),First(),Last();
 }''')
+run('ancestor schema accepts descendant evidence',derived.split('proof Result')[0]+'''
+system Middle extends S {}
+system Leaf extends Middle { axiom OnlyHere: B → C; }
+proof Example in Leaf : C {
+    1. C by proof S.Twice from Start(),First(),OnlyHere();
+}
+proof Prefix in Leaf : C := proof S.Twice Start First OnlyHere;
+''',0,'PASS Leaf.Prefix')
 run('PA successor addition with nested rewrites',addition,0,'PASS PA.SuccPlus')
 run('addition commutes within default budget',addition,0,'PASS PA.AddComm')
 run('nested rewrite checks predicate',pa+names+'''
@@ -1260,7 +1282,7 @@ proof Capture in Q0 :
              'Next(x) = Next(y) → x = y', 'Next(x) = Next(y) → x = x', 'mismatch')
 
     weak = '\n'.join(body('weakset/' + name + '.delta')
-                     for name in ('theory', 'logic', 'existence', 'main'))
+                     for name in ('theory', 'existence', 'main'))
     run('WeakSet checks both images and nested singletons', semantic + '\n' + weak + '''
 proof Nest in WeakSet : Q0[[Next(Next(x)) = y]] →
     (∃i, UnitAt(i,x) ∧ UnitAt(y,i)) := proof FOL.Id;

@@ -1,4 +1,4 @@
-import "logic.delta";
+import "theory.delta";
 
 proof ZeroExists in WeakSet : ∃x, EmptyAt(x) := EmptySet;
 

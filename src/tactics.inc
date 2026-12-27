@@ -14,10 +14,10 @@ struct Tactic {
     Tree obligation;
 };
 map<string,Tactic> tactics;
-const Tactic& tacticOf(const string& name,const string& s)const{
+const Tactic& tacticOf(const string& name,const string& s){
     require(tactics.count(name),"unknown tactic "+name);
     auto& t=tactics.at(name);
-    require(t.system==s,"wrong tactic system "+name);
+    require(inheritsFrom(s,t.system),"wrong tactic system "+name);
     require(t.format.empty()||!t.certificate.empty(),"unverified tactic termination "+name);
     return t;
 }

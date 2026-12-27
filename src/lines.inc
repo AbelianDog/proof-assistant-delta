@@ -245,7 +245,7 @@ void proofDef(Parser& p){
             if(line.citation){
                 require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
                 auto& src=scripts.at(line.reason);
-                require(src.system==s||(parent.count(s)&&parent.at(s)==src.system),"not a direct parent proof");
+                requireProofSource(s,src.system);
                 bool explicitArgs=p.peek()=="(";
                 if(explicitArgs){
                     size_t index=0;

@@ -36,7 +36,7 @@ def suite(exe, root):
 
     example("same names in two systems", main, "PASS Right.S.Check = Right.L.Q")
     example("wrong module proof", main.replace("Right.S.Result", "Left.S.Result"),
-            "not a direct parent", True)
+            "this system or an ancestor", True)
     example("private proof", left + "print Left.S.First;", "private or unimported", True)
     example("qualified public proof", left + "print Left.S.Result;", "Left.L.P")
     example("qualified class with foreign object", left + right +
@@ -46,6 +46,11 @@ def suite(exe, root):
         system Child extends Left.S {}
         proof Test in Child : P { 1. P by proof Left.S.Result; }
     """, "PASS Child.Test")
+    example("qualified ancestor across module boundary", left + """
+        system Middle extends Left.S {}
+        system Leaf extends Middle {}
+        proof Test in Leaf : P := proof Left.S.Result;
+    """, "PASS Leaf.Test")
     example("module cannot re-export by accident", 'import "middle.delta"; print Left.S.Result;',
             "private or unimported", True, **{"middle.delta": "module Middle; " + left})
     check("same file by two paths", {**libs, "main.delta": left + left + "print Left.S.Result;"},

@@ -96,6 +96,20 @@ Types parameters(const Tree& pars,const string& l,bool allowBool=false){
     }
     return vars;
 }
+// Only system extends edges count. The base already exists at declaration,
+// so the single-parent chain is acyclic and preserves language and rules.
+bool inheritsFrom(const string& target,const string& source){
+    for(auto current=&target;*current!=source;){
+        auto it=parent.find(*current);
+        if(it==parent.end())return false;
+        tick();
+        current=&it->second;
+    }
+    return true;
+}
+void requireProofSource(const string& target,const string& source){
+    require(inheritsFrom(target,source),"proof must belong to this system or an ancestor");
+}
 string conditionName(string s,const string& name){
     for(;;){
         auto id="#"+s+"."+name;

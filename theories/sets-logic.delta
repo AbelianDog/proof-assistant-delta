@@ -1,7 +1,4 @@
-import "theory.delta";
-
-// Hilbert derivations adapted from godel/logic.delta. Recheck in FOL
-// because ZFC proofs cannot be cited in a weaker object theory.
+// Shared Hilbert derivations for the set language. Load after fol.delta.
 proof schema Id($a:Fm) in FOL : $a → $a := MP (MP S K) K;
 proof schema Compose($a:Fm,$b:Fm,$c:Fm) in FOL :
     ($b → $c) → (($a → $b) → ($a → $c)) := MP (MP S (MP K S)) K;

@@ -66,7 +66,7 @@ size_t readTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>&
     if(line.citation){
         require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
         src=&scripts.at(line.reason);
-        require(src->system==s||(parent.count(s)&&parent.at(s)==src->system),"not a direct parent proof");
+        requireProofSource(s,src->system);
     }
     const auto* rule=src?nullptr:&ruleOf(s,line.reason).args;
     auto& params=src?src->params:rule->at(1);
