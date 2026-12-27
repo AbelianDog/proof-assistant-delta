@@ -1,10 +1,16 @@
 # Delta 开发状态与待决问题
 
-基线为 0.35.2。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+基线为 0.35.3。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+
+## 0.35.3　编译关系实例化
+
+- [x] 合并重复定理。[ViaCompiler](theories/samples/automata/diagonal.delta) 使用带两个自由名字的公式描述翻译关系。
+- [x] 从实际编译生成 [NFA 与 Regex 的输入输出对](theories/samples/automata/graphs.delta)，检查端点并分别复用同一个证明模式。
+- [ ] 在 ZFC 内定义覆盖任意输入的程序求值关系，以便从一次求值的编码对推广到整个编译器的图。
 
 ## 0.35.2　自动机与证明迁移
 
-- [x] [对角语言实验](theories/samples/automata/README.md)实现正则表达式到 NFA 再到 DFA 的编译、二进制编码和自输入。ZFC 核验三个关系形式的对角定理及保语言条件下的反例迁移。
+- [x] [对角语言实验](theories/samples/automata/README.md)实现正则表达式到 NFA 再到 DFA 的编译、二进制编码和自输入。ZFC 核验关系形式的对角定理及保语言条件下的反例迁移。
 - [x] 在 ZFC 中构造自然数和二进制字集，用封闭关系定义图的接受条件，代入 [Automata](theories/samples/automata/main.delta) 的对角证明。
 - [x] 核验单值左逆蕴涵单射、子集初态和后继唯一、局部差异回溯蕴涵运行一致、正则运算保持关系等价。
 - [x] 逐个核对具体编译证书和解码结果，直接从三个输入生成 [ZFC 集合定义](theories/samples/automata/catalogue.delta)。

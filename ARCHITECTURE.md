@@ -1,8 +1,12 @@
-# Delta 0.35.2 实现地图
+# Delta 0.35.3 实现地图
 
 ## 自动机实验的核验范围
 
 [Automata](theories/samples/automata/main.delta) 使用既有的 ZFC 分离、无穷、幂集等规则。[Audit](theories/samples/automata/certify.delta) 在独立对象系统中用侧条件核对给定图和转移表。两者间没有自动导入定理的入口。[Catalogue](theories/samples/automata/catalogue.delta) 翻译出 ZFC 公式后仍由 ZFC 的规则证明分离实例。编译器、解码器和验表程序均在样例里定义。
+
+## 具体证明中的句法范畴缓存
+
+重放一份具体证明并复核最终推导树时，签名固定。[sortOf](src/main.cpp) 仅在变量表、作用域及语言限制都为空时复用成功结果。索引取共享子数组首地址，缓存持有原树并复核整棵树相等，包括根标签。重用时的调用深度不得大于原检查时的深度，扣除相同的 fuel。只缓存至少耗费 8 单位的子树，最多 8192 项。证明结束即清空，规则匹配、侧条件和证明步骤仍逐一执行。
 
 ## 句法树共享
 

@@ -277,8 +277,11 @@ void proofDef(Parser& p){
     require(!script.lines.empty(),"empty proof");
     p.ops=ops;
     if(!schema){
+        checkingProof=true;
         script.record=replay(script,{});
         require(check(s,script.record)==script.goal,"final proof mismatch");
+        checkingProof=false;
+        groundSorts.clear();
         cout<<"PASS "<<key;
         if(!brief)cout<<" = "<<script.goal;
         cout<<"\n";

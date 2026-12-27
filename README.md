@@ -1,6 +1,8 @@
-# Delta 0.35.2
+# Delta 0.35.3
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.35.3 把两个仅有变量名区别的编译对角定理合并为一个。[两个具体实例](theories/samples/automata/instances.delta)分别代入子集构造和正则表达式编译实际生成的编码对。
 
 0.35.2 的[自动机实验](theories/samples/automata/README.md)用 ZFC 核验基于转移图的对角定理，另用 Delta 检查具体编译表、解码和自输入。可先运行 `./delta --brief --fuel=3000000000 theories/samples/automata/catalogue.delta`。
 

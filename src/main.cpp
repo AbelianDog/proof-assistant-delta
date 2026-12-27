@@ -65,7 +65,32 @@ struct Runtime {
     bool inLanguage(const string& type,const string& lang)const{
         return type=="nat"||(sorts.count(type)&&sorts.at(type)==lang);
     }
+    // Only cache ground sorts during one proof, while the signature is fixed.
+    // Holding the tree keeps its child array alive and forces copies on write.
+    struct GroundSort { Tree tree; string type; size_t cost; int depth; };
+    map<const Tree*,GroundSort> groundSorts;
+    bool checkingProof=false;
     string sortOf(const Tree&t,const map<string,string>&vars={},string scope="",string lang=""){
+        if(!checkingProof||!vars.empty()||!scope.empty()||!lang.empty()||t.args.empty())
+            return inferSort(t,vars,scope,lang);
+        const auto key=&t.args.front();
+        auto found=groundSorts.find(key);
+        if(found!=groundSorts.end()){
+            const auto& old=found->second;
+            // The outer constructor need not be shared with the child array.
+            if(depth<=old.depth && old.tree==t){
+                if(fuel<old.cost){fuel=0;throw Limit{};}
+                fuel-=old.cost;
+                return old.type;
+            }
+        }
+        const size_t before=fuel;
+        auto type=inferSort(t,vars,scope,lang);
+        if(groundSorts.size()<8192&&before-fuel>=8)
+            groundSorts.insert_or_assign(key,GroundSort{t,type,before-fuel,depth});
+        return type;
+    }
+    string inferSort(const Tree&t,const map<string,string>&vars,const string& scope,const string& lang){
         Frame frame(depth);tick();
         if(numeral(t))return "nat";
         if(t.args.empty()&&vars.count(t.tag))return vars.at(t.tag);

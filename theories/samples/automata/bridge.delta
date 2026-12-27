@@ -1,4 +1,5 @@
 import "checks.delta";
+import "scheme.delta";
 import "words.delta";
 
 // Use three rotating names for adjacent intervals. Balanced splitting
@@ -46,7 +47,7 @@ expr $codeD : Fm = translate Positions.formula($dc);
 
 // Restrict a set of candidate words to the exact source description.
 // This uses the actual words decoded above, not a declared code relation.
-symbol d : Name;
+
 proof schema SelectCode($p:Fm) in ZFC :
     ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $p {
     1. ∀v, ∃d, ∀i, i ∈ d ↔ i ∈ v ∧ $p by Separation;

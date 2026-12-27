@@ -1,4 +1,4 @@
-# DML 0.35.2 使用手册
+# DML 0.35.3 使用手册
 
 [入门教程](textbook/Delta.pdf) · [示例源码](textbook/lessons)
 
@@ -529,6 +529,8 @@ print $image;
 [自动机实验](theories/samples/automata/run.delta)用 `compose table = Thompson.machine then Subset.table;` 将正则表达式直接编译成 DFA。[自输入示例](theories/samples/automata/binary.delta)分别编码原表达式和目标机器，说明为什么要保留源对象。
 
 如需进一步在 ZFC 中谈论编译结果，见[位置编码](theories/samples/automata/bridge.delta)与[转移表翻译](theories/samples/automata/catalogue.delta)。在这个例子中，`expr $moves : Fm = translate Extract.delta($compiled);` 把已有表变成含自由名字的公式。源码用 i 表示输入字，j 表示读到的位置，p 和 q 表示前后状态。引用时由外层量词绑定这些名字。为和集合论的 In 共存，本例中的入口状态从 In(p) 改名为 Entry(p)，其比特编码保持不变。
+
+[编译关系实例](theories/samples/automata/graphs.delta)用 `expr $nEntry : Fm = translate SubsetGraph.entry($n);` 得到一条输入输出记录的集合论公式。其自由名字 i 指源字，k 指输出字。使用 `∃k, $nEntry ∧ Edge(r,k,i)` 时，k 被量词绑定，i 仍作为机器的输入。多个实际结果可以用析取合成有限关系。每次调用只描述本次翻译的结果。
 
 ### 把系统定义传给翻译
 

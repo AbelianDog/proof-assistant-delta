@@ -1,0 +1,15 @@
+import "diagonal.delta";
+import "graphs.delta";
+
+// Each entry covers one actual compilation. The comparison relation r
+// and the domain o are arbitrary. Choose o within the represented inputs.
+expr $nAccepts : Fm = ∃k, $nEntry ∧ Edge(r,k,i);
+expr $rAccepts : Fm = ∃k, $rEntry ∧ Edge(r,k,i);
+proof FromNFA in ZFC :
+    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$nAccepts) ∧
+              (∀i, i ∈ o → ¬($nAccepts ↔ i ∈ d))
+    := proof ZFC.ViaCompiler;
+proof FromRegex in ZFC :
+    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$rAccepts) ∧
+              (∀i, i ∈ o → ¬($rAccepts ↔ i ∈ d))
+    := proof ZFC.ViaCompiler;

@@ -10,16 +10,18 @@ def suite(exe, root):
     base = root / 'theories/samples/automata'
     count = 0
 
-    def check(title, entry, marker, bad=False):
+    def check(title, entry, marker, bad=False, fuel=3000000000):
         nonlocal count
-        result = subprocess.run([exe, '--brief', '--fuel=3000000000', base / entry],
+        result = subprocess.run([exe, '--brief', f'--fuel={fuel}', base / entry],
                                 capture_output=True, text=True, timeout=600)
         if result.returncode != int(bad) or marker not in result.stdout + result.stderr:
             raise RuntimeError(title + '\n' + result.stdout + result.stderr)
         count += 1
         print('ok', title)
 
-    check('automata three ZFC diagonals', 'diagonal.delta', 'PASS ZFC.RegexDiagonal')
+    check('automata direct and parametric ZFC diagonals', 'diagonal.delta', 'PASS ZFC.CompiledDiagonal')
+    check('ZFC instantiates the two real compiler graphs', 'instances.delta',
+          'PASS ZFC.FromNFA\nPASS ZFC.FromRegex', fuel=20000000000)
     check('automata ZFC counterexample transfer', 'transfer.delta', 'PASS ZFC.Transfer')
     check('automata self-input and epsilon loops', 'examples.delta', 'PASS Execution.ForkA')
     check('ZFC finite words and concrete machine runs', 'main.delta', 'PASS ZFC.Automata')
@@ -30,7 +32,12 @@ def suite(exe, root):
     check('ZFC choice, concatenation and star congruence', 'kleene.delta', 'PASS ZFC.CatPreserved')
     with tempfile.TemporaryDirectory() as tmp:
         original = base
-        base = Path(tmp)
+        base = Path(tmp) / 'samples' / 'automata'
+        base.mkdir(parents=True)
+        for rel in ['godel/logic.delta', 'sets.delta', 'fol.delta', 'checks/sets-conditions.delta', 'zf.delta']:
+            target = Path(tmp) / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((root / 'theories' / rel).read_bytes())
         for f in original.glob('*.delta'):
             (base / f.name).write_bytes(f.read_bytes())
 
@@ -78,6 +85,10 @@ def suite(exe, root):
         reject('decoder cannot change source kind', """
             proof Bad in Codes : Restores(Pattern($endsA),$nd) := Exact;""", "mismatch")
 
+        mutate('graphs.delta', 'GraphCode.code($g)', 'Binary.code(Subset.table($g))')
+        check('NFA binding rejects a compiled input word', 'graphs.delta', 'mismatch', True)
+        mutate('graphs.delta', 'Image.output(Compile.table($e))', 'Image.output(Compile.table(Void))')
+        check('regex binding rejects a different program output', 'graphs.delta', 'mismatch', True)
         mutate('binary.delta', 'GraphCode.code($m),$f', 'Binary.code(Subset.table($m)),$f')
         check('automata cannot replace the input with target code', 'examples.delta', 'condition rejected', True)
         (base / 'binary.delta').write_bytes((original / 'binary.delta').read_bytes())

@@ -1,0 +1,28 @@
+import "catalogue.delta";
+// A graph entry describes *both* words. Positions.formula speaks about
+// i, so bind a local i equal to k when describing the output.
+translation Image: DFA -> ZFC {
+    map output($table:Table)->Fm {
+        Exists(i,And(Eq(i,k),Positions.formula(Binary.code($table))))
+    }
+}
+translation SubsetGraph: NFA -> ZFC {
+    map entry($g:Graph)->Fm {
+        And(Positions.formula(GraphCode.code($g)),Image.output(Subset.table($g)))
+    }
+}
+translation RegexGraph: Regex -> ZFC {
+    map entry($e:Rx)->Fm {
+        And(Positions.formula(PatternCode.code($e)),Image.output(Compile.table($e)))
+    }
+}
+
+expr $nEntry : Fm = translate SubsetGraph.entry($n);
+expr $rEntry : Fm = translate RegexGraph.entry($one);
+
+// Check both endpoints against the independently named objects of the
+// catalogue. An identity proof only applies when the formulas coincide.
+expr $oneOutput : Word = translate Binary.code($oneTable);
+expr $oneOutputCode : Fm = translate Positions.formula($oneOutput);
+proof NFABinding in ZFC : $nEntry → ($codeN ∧ (∃i, i = k ∧ $codeD)) := proof ZFC.Id;
+proof RegexBinding in ZFC : $rEntry → ($oneCode ∧ (∃i, i = k ∧ $oneOutputCode)) := proof ZFC.Id;

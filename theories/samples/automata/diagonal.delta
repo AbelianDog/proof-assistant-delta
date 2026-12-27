@@ -1,15 +1,20 @@
 import "scheme.delta";
 
-// i remains the input word even when the machine is compiled to k.
-expr $dfa : Fm = Edge(r,i,i);
-expr $nfa : Fm = ∃k, Edge(t,i,k) ∧ Edge(r,k,i);
-expr $regex : Fm = ∃k, Edge(u,i,k) ∧ Edge(r,k,i);
+// i is the original word. Only the machine in the first slot changes.
+expr $direct : Fm = Edge(r,i,i);
 proof DFADiagonal in ZFC :
-    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$dfa) ∧ (∀i, i ∈ o → ¬($dfa ↔ i ∈ d))
+    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$direct) ∧ (∀i, i ∈ o → ¬($direct ↔ i ∈ d))
     := Gen proof ZFC.DiagonalLanguage;
-proof NFADiagonal in ZFC :
-    ∀r t o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$nfa) ∧ (∀i, i ∈ o → ¬($nfa ↔ i ∈ d))
-    := Gen Gen proof ZFC.DiagonalLanguage;
-proof RegexDiagonal in ZFC :
-    ∀r u o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$regex) ∧ (∀i, i ∈ o → ¬($regex ↔ i ∈ d))
-    := Gen Gen proof ZFC.DiagonalLanguage;
+
+// A graph is a formula with free names i (source) and k (output).
+// The ordinary set relation Edge(t,i,k) is just one possible instance.
+proof schema ViaCompiler($graph:Fm) in ZFC :
+    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬(∃k, $graph ∧ Edge(r,k,i))) ∧
+              (∀i, i ∈ o → ¬((∃k, $graph ∧ Edge(r,k,i)) ↔ i ∈ d))
+    := Gen proof ZFC.DiagonalLanguage;
+
+expr $compiledAccepts : Fm = ∃k, Edge(t,i,k) ∧ Edge(r,k,i);
+proof CompiledDiagonal in ZFC :
+    ∀t r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$compiledAccepts) ∧
+                (∀i, i ∈ o → ¬($compiledAccepts ↔ i ∈ d))
+    := Gen proof ZFC.ViaCompiler;

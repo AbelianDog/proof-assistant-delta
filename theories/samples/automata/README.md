@@ -25,7 +25,7 @@
 | [kleene](kleene.delta) | 子关系相等可替换到并、关系复合、自反传递闭包中 |
 | [frontier](frontier.delta) | 给定状态全集及字母边、空转边，子集构造的初态与单步结果存在且唯一 |
 | [simulation](simulation.delta) | 若每次状态差异都有更早的差异，所有位置状态相同且终态判断相同 |
-| [diagonal](diagonal.delta) | 给定接受关系和编译图，三个源系统各自的对角定理 |
+| [diagonal](diagonal.delta) | 给定接受关系和编译图，直接对角定理和编译对角定理 |
 | [transfer](transfer.delta) | 保语言的翻译能将同一个语言的反例传回源系统 |
 
 先看 [examples.delta](examples.delta) 的 SourceCode 和 TargetCode。NFA 有两个状态，只接受以 B 开头的字。它的编码以 BA 开头，编译出的 DFA 编码以 A 开头。
@@ -100,15 +100,24 @@ Audit.covers 用独立的深度优先遍历求空转闭包。比较子集时允�
 2. 固定 i ∈ o。若 P(i) ↔ i ∈ d，则由 P(i) 可推出 ¬P(i)，所以 ¬P(i)。于是 i ∈ d，反过来又有 P(i)，矛盾。这个推导是 Disagree。
 3. DiagonalLanguage 对 i 全称概括，并且保留 d 的定义和逐个编码的反例。这使结论比单纯说某个语言不可识别更具体。
 
-[diagonal.delta](diagonal.delta) 将同一个证明模式实例化三次。r 表示 DFA 接受关系，t 表示 NFA 到 DFA 的编译图，u 表示正则表达式经两步编译到 DFA 的复合图。
+[diagonal.delta](diagonal.delta) 只保留两种数学形式。直接运行时 P(i) 是 Edge(r,i,i)。先编译再运行时，证明模式 ViaCompiler 接收带自由名字 i 和 k 的公式 G(i,k)，P(i) 为 ∃k (G(i,k) ∧ Edge(r,k,i))。其中 r 是 DFA 接受关系，k 是目标表编码，最后一个 i 始终是源字。把 G 写成 Edge(t,i,k) 就得到对任意关系 t 成立的 CompiledDiagonal。
 
-| 定理 | P(i) |
-|---|---|
-| DFADiagonal | Edge(r,i,i) |
-| NFADiagonal | ∃k (Edge(t,i,k) ∧ Edge(r,k,i)) |
-| RegexDiagonal | ∃k (Edge(u,i,k) ∧ Edge(r,k,i)) |
+### 两个实例究竟有何区别
 
-后两行的逻辑形式相同。k 是编译结果，最后一个 i 始终是原来的字。变量 r、t、u、o 都在 ZFC 中全称量化。即使给出任意关系，分离与不一致的推导仍成立。每个入口重新构造 d，不需要先假设存在对角语言。
+[graphs.delta](graphs.delta) 计算两个真实的输入输出对。[instances.delta](instances.delta) 把它们分别交给 ViaCompiler。
+
+| 实例 | 源编码 i | 目标编码 k |
+|---|---|---|
+| FromNFA | GraphCode.code($n) | Binary.code(Subset.table($n)) |
+| FromRegex | PatternCode.code($one) | Binary.code(Compile.table($one)) |
+
+这里 $n 是识别首字母 B 的 NFA，$one 是 Lit(A)。Positions.formula 原来以 i 表示被编码的字。Image.output 用 ∃i (i = k ∧ …) 把这个名字局限于输出公式内部，避免改动外层的源输入。NFABinding 和 RegexBinding 使用恒等证明，逐一比较生成的两端与 catalogue 中单独保存的编码。
+
+```sh
+./delta --brief --fuel=20000000000 theories/samples/automata/instances.delta
+```
+
+每个实例只代入一对编码。解释定理时应把 o 限制在所列的源编码内。若把其他字也放入 o，缺少图项会使存在式为假，这些字便会进入对角集。两份实例仍对 r 和 o 全称量化，不能由此推断已在 ZFC 内部构造出任意输入上的编译图。
 
 [transfer.delta](transfer.delta) 解决另一个问题。设 i 编译到 k，源接受关系为 s。若每个字 j 都有 s(i,j) ↔ r(k,j)，而 DFA 在 k 上与 d 不符，那么源对象也不可能在每个输入上都与 d 一致。ZFC.Transfer 将 j 实例化为 k，合并两个等价式即得矛盾。逐个应用于给定编译器的所有输出，就能沿用 DFA 的那个 d。
 
