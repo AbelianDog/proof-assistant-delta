@@ -9,16 +9,16 @@ abbr Hit($m:Name,$f:Name,$z:Name):Fm =
 expr $onto : Fm = ∀z, z ∈ m → Hit(m,f,z);
 expr $finite : Fm = ∀f, Endo(m,f) ∧ OneToOne(m,f) → $onto;
 
-proof Injective in ZFC : $inj → OneToOne(m,f) := proof ZFC.Id;
+proof Injective in ZFC : Q0[[$cancel]](m,f,z) → OneToOne(m,f) := proof ZFC.Id;
 
-proof MissesZero in ZFC : $miss → ¬Hit(m,f,z) {
-    1. $miss → (x ∈ m → ¬Edge(f,x,z)) by Inst with $t := x;
-    2. x ∈ m → (Edge(f,x,z) → ¬$miss)
+proof MissesZero in ZFC : Q0[[$omit]](m,f,z) → ¬Hit(m,f,z) {
+    1. Q0[[$omit]](m,f,z) → (x ∈ m → ¬Edge(f,x,z)) by Inst with $t := x;
+    2. x ∈ m → (Edge(f,x,z) → ¬Q0[[$omit]](m,f,z))
         by (proof ZFC.Chain (MP proof ZFC.Swap 1) proof ZFC.FlipNeg);
-    3. x ∈ m ∧ Edge(f,x,z) → ¬$miss
+    3. x ∈ m ∧ Edge(f,x,z) → ¬Q0[[$omit]](m,f,z)
         by (proof ZFC.Under (proof ZFC.Chain proof ZFC.Left 2) proof ZFC.Right);
-    4. Hit(m,f,z) → ¬$miss by proof ZFC.Eliminate from 3;
-    5. $miss → ¬Hit(m,f,z) by (MP proof ZFC.FlipNeg 4);
+    4. Hit(m,f,z) → ¬Q0[[$omit]](m,f,z) by proof ZFC.Eliminate from 3;
+    5. Q0[[$omit]](m,f,z) → ¬Hit(m,f,z) by (MP proof ZFC.FlipNeg 4);
 }
 
 

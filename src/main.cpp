@@ -580,7 +580,7 @@ struct Runtime {
             functions.emplace(id,move(f));
         }
     }
-    void function(Parser&p,const string& prefix){
+    void function(Parser&p,const string& prefix,const string& source,const string& target){
         string n=prefix+p.name();
         require(!syntaxEncodings.count(n),"duplicate encoding "+n);
         require(!plans.count(n)&&!templateFolds.count(n),"duplicate proof map or template fold");
@@ -589,7 +589,26 @@ struct Runtime {
         require(!macros.count(n)&&!functions.count(n)&&n!="infer"&&n!="eq"&&n!="split"&&n!="reify"&&n!="system_code"&&n!="endpoints","duplicate function "+n);
         auto pars=p.params();
         require(!pars.args.empty()||category(n).empty(),"ambiguous nullary function "+n);
+        if(p.take("(")){
+            require(systems.count(source)&&pars.args.size()==1&&
+                    inLanguage(pars.args[0].args[0].tag,langOf(source)),
+                    "output parameters require one source expression");
+            auto lang=langOf(target);
+            Tree slots("Params");
+            set<string> seen;
+            do{
+                auto id=p.reference();
+                if(localOps.count(lang)&&id.find('.')==string::npos)id=lang+"."+id;
+                auto type=category(id);
+                require(!type.empty()&&inLanguage(type,lang),"expected target identifier "+id);
+                require(seen.insert(id).second,"duplicate output parameter "+id);
+                slots.args.emplace_back("@"+id,vector<Tree>{Tree(type)});
+            }while(p.take(","));
+            p.expect(")");
+            outputSlots.emplace(n,move(slots));
+        }
         p.expect("->");string ty=p.reference();p.expect("{");
+        require(!outputSlots.count(n)||inLanguage(ty,langOf(target)),"expected target expression");
         Tree def("Function",{Tree(n),pars,Tree(ty)});
         mapBody(p,def);
         functions[n]=def;
@@ -732,7 +751,7 @@ struct Runtime {
                     else if(p.take("compose"))route(p,n,s,d,false);
                     else if(p.take("proofmap"))proofMap(p,n,s,d);
                     else if(p.take("fold"))foldMap(p,n,s,d);
-                    else{p.expect("map");function(p,n+".");}
+                    else{p.expect("map");function(p,n+".",s,d);}
                 }
             }else{
                 p.expect("print");

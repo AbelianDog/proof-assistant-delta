@@ -1230,6 +1230,24 @@ def check_q0():
     semantic = '\n'.join([source, godel('logic'), body('semantics.delta')])
     checks = semantic + '\n' + body('checks.delta')
     run('Q0 nested successor, shadowing and instantiation', checks, 0, 'PASS ZFC.Nested', 5000000)
+    run('Q0 simultaneous output substitution avoids capture', checks, 0, 'PASS ZFC.Avoid', 5000000)
+    run('map substitutes only free occurrences and swaps simultaneously', semantic + '''
+translation Scope: Q0 -> ZFC {
+    map swap($p:Succ.Fm)(m,f)->Fm { And(Eq(m,f),Forall(m,Eq(m,f))) }
+}
+abbr Scoped($a:Name,$b:Name):Fm = $a = $b ∧ (∀m, m = $b);
+proof SwapNames in ZFC : Scope.swap($omit)(f,m) → Scoped(f,m) := proof ZFC.Id;
+''', 0, 'PASS ZFC.SwapNames', 5000000)
+    mutation('Q0 model components are ordered', checks,
+             ']](a,b,r)', ']](a,r,b)', 'mismatch')
+    mutation('Q0 model requires three names', checks,
+             ']](a,b,r)', ']](a,b)', 'no matching translation')
+    mutation('Q0 model rejects a formula as domain', checks,
+             ']](a,b,r)', ']](a = a,b,r)', 'no matching translation')
+    mutation('Q0 model rejects duplicate parameters', semantic,
+             '(m,f,z)->Fm', '(m,m,z)->Fm', 'duplicate output parameter')
+    mutation('Q0 output name must belong to ZFC', semantic,
+             '(m,f,z)->Fm', '(m,f,Succ.x)->Fm', 'expected target identifier')
     mutation('Q0 nested term cannot change its input', checks,
              'Next(Next(Next(v)))', 'Next(Next(Next(x)))', 'mismatch')
     run('Q0 rejects capture in universal instantiation', source + '''

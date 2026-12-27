@@ -10,4 +10,15 @@ proof AtZero in Q0 : ¬(Next(Zero) = Zero) {
 expr $nested : Succ.Fm = ∀x, x = Zero → ∀x, x = Next(Next(Next(v)));
 expr $expected : Fm = ∀x, x ∈ m → (x = z → ∀x, x ∈ m →
     ∃i, i ∈ m ∧ ((∃j, j ∈ m ∧ (Edge(f,v,j) ∧ Edge(f,j,i))) ∧ Edge(f,i,x)));
-proof Nested in ZFC : Satisfaction.holds($nested) → $expected := proof ZFC.Id;
+proof Nested in ZFC : Q0[[$nested]](m,f,z) → $expected := proof ZFC.Id;
+
+// A second model and a literal source formula.
+proof Other in ZFC :
+    Q0[[∀x, ¬(Next(x) = Zero)]](a,b,r) → (∀x, x ∈ a → ¬Edge(b,x,r))
+    := proof ZFC.Id;
+
+// The domain x must remain free under the translated universal quantifier.
+abbr Avoids($d:Name,$h:Name,$c:Name):Fm = ∀x, x ∈ $d → ¬Edge($h,x,$c);
+proof Avoid in ZFC :
+    Q0[[$omit]](x,b,r) → Avoids(x,b,r)
+    := proof ZFC.Id;

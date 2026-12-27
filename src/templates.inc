@@ -68,8 +68,9 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
                  const set<string>& avoid,set<string>& used){
     Frame frame(depth);tick();
     if(t.args.empty()){
-        if(args.count(t.tag))return args.at(t.tag);
+        // A binder shadows an output name even when no renaming was needed.
         if(renaming.count(t.tag))return Tree(renaming.at(t.tag));
+        if(args.count(t.tag))return args.at(t.tag);
         return t;
     }
     Tree result(t.tag);

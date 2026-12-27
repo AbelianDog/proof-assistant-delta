@@ -4,6 +4,8 @@ struct TemplateFold {
     map<string,Macro> branches;
 };
 map<string,TemplateFold> templateFolds;
+// Inline-only abstraction over free target names of a unary map result.
+map<string,Tree> outputSlots;
 
 // Plan a whole object expression before running any translation. Keep one
 // witness of ambiguity per alternative, avoiding products of child choices.
@@ -74,6 +76,14 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         bool automatic=quote||name==group;
         string prefix=group+".";
         if(applied){
+            for(auto it=outputSlots.lower_bound(prefix);it!=outputSlots.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
+                tick();
+                if(!automatic&&it->first!=name)continue;
+                auto& f=functions.at(it->first).args;
+                auto ts=types(it->second);
+                ts.insert(ts.begin(),f[1].args[0].args[0].tag);
+                candidate("#inline:"+it->first,f[2].tag,ts);
+            }
             for(auto it=templateFolds.lower_bound(prefix);it!=templateFolds.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
                 tick();
                 if(!automatic&&it->first!=name)continue;
@@ -87,6 +97,7 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         for(auto it=functions.lower_bound(prefix);it!=functions.end()&&it->first.compare(0,prefix.size(),prefix)==0;++it){
             tick();
             if(!automatic&&it->first!=name)continue;
+            if(outputSlots.count(it->first))continue;
             auto& f=it->second.args;
             auto ts=types(f[1]);
             if((automatic&&ts.size()!=1)||!inLanguage(f[2].tag,lang))continue;
@@ -157,7 +168,9 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     }
     auto& def=functions.at(call.tag).args;
     Env env;
-    for(size_t i=0;i<t.args.size();++i){
+    auto slots=outputSlots.find(call.tag);
+    size_t inputs=slots==outputSlots.end()?t.args.size():1;
+    for(size_t i=0;i<inputs;++i){
         auto arg=syntax(t.args[i],src,vars);
         auto actual=sortOf(arg,{},src,src);
         require(accepts(actual,def[1].args[i].args[0].tag),"inline argument mismatch");
@@ -167,6 +180,15 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
     }
     auto result=eval(call,env);
     require(accepts(sortOf(result,{},lang,lang),def[2].tag),"inline result mismatch");
+    if(slots!=outputSlots.end()){
+        vector<Tree> actual;
+        for(size_t i=1;i<t.args.size();++i)actual.push_back(syntax(t.args[i],lang,vars));
+        // The evaluator never receives target arguments. Substitute once,
+        // after recursion, using the same hygiene as a binding abbreviation.
+        Macro output{slots->second,move(result),true,def[2].tag};
+        result=fillTemplate(output,call.tag,actual,vars,false);
+        require(accepts(sortOf(result,vars,lang,lang),def[2].tag),"output parameter result mismatch");
+    }
     return result;
 }
 Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="",string target=""){

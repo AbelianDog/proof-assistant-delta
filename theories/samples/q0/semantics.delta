@@ -3,7 +3,7 @@ import "../../godel/logic.delta";
 
 symbol m, f, v : Name;
 translation Satisfaction: Q0 -> ZFC {
-    map holds($p:Succ.Fm)->Fm {
+    map holds($p:Succ.Fm)(m,f,z)->Fm {
         private variable($n:Succ.Name)->Name {
             match $n { Succ.x => x, Succ.y => y, Succ.v => v }
         }
@@ -40,11 +40,10 @@ translation Satisfaction: Q0 -> ZFC {
         }
     }
 }
-expr $inj : Fm = Satisfaction.holds($cancel);
-expr $miss : Fm = Satisfaction.holds($omit);
 
 abbr Endo($m:Name,$f:Name):Fm =
     ∀x, x ∈ $m → ∃y, (y ∈ $m ∧ Edge($f,x,y)) ∧
         (∀u, u ∈ $m ∧ Edge($f,x,u) → y = u);
 
-expr $model : Fm = (z ∈ m ∧ Endo(m,f)) ∧ ($inj ∧ $miss);
+expr $model : Fm = (z ∈ m ∧ Endo(m,f)) ∧
+    (Q0[[$cancel]](m,f,z) ∧ Q0[[$omit]](m,f,z));

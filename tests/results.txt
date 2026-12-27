@@ -706,6 +706,13 @@ ok replay requires the correct translated axiom
 ok semantic check rejects the wrong branch
 ok Q0 first-order axioms imply Dedekind infinitude in ZFC
 ok Q0 nested successor, shadowing and instantiation
+ok Q0 simultaneous output substitution avoids capture
+ok map substitutes only free occurrences and swaps simultaneously
+ok Q0 model components are ordered
+ok Q0 model requires three names
+ok Q0 model rejects a formula as domain
+ok Q0 model rejects duplicate parameters
+ok Q0 output name must belong to ZFC
 ok Q0 nested term cannot change its input
 ok Q0 rejects capture in universal instantiation
 ok Q0 altered axiom no longer gives injectivity
@@ -730,4 +737,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-732 tests passed
+739 tests passed

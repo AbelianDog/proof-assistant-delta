@@ -50,10 +50,11 @@ m 是论域，z 解释零，f 是用集合表示的后继关系。`Edge(f,x,y)` 
 [checks.delta](checks.delta) 用一个含三层后继的开公式检查自由变量和遮蔽。对开公式，使用者须在 m 中给自由变量赋值。两条公理都是闭句。
 
 ```delta
-expr $inj : Fm = Satisfaction.holds($cancel);
-expr $miss : Fm = Satisfaction.holds($omit);
-expr $model : Fm = (z ∈ m ∧ Endo(m,f)) ∧ ($inj ∧ $miss);
+expr $model : Fm = (z ∈ m ∧ Endo(m,f)) ∧
+    (Q0[[$cancel]](m,f,z) ∧ Q0[[$omit]](m,f,z));
 ```
+
+`map holds($p:Succ.Fm)(m,f,z)->Fm` 将译文里的三个自由名字按论域、后继关系、零的顺序开放给调用者。换一组解释，可以直接写 `Q0[[∀x, ¬(Next(x) = Zero)]](a,b,r)`，结果是 `∀x, x ∈ a → ¬Edge(b,x,r)`。若将论域也命名为 x，展开时会给量词改名。自由的源变量仍由赋值解释。
 
 ## 3　为什么不能有限
 

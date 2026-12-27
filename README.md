@@ -1,6 +1,8 @@
-# Delta 0.35.3
+# Delta 0.36.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.36.0 支持给递归 map 的译文传入目标语言名字。[一阶 Q₀](theories/samples/q0/README.md) 在 ZFC 中用 `Q0[[$omit]](m,f,z)` 指定论域、后继关系和零。
 
 0.35.3 把两个仅有变量名区别的编译对角定理合并为一个。[两个具体实例](theories/samples/automata/instances.delta)分别代入子集构造和正则表达式编译实际生成的编码对。
 
