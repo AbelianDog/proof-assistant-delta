@@ -393,9 +393,9 @@ struct Runtime {
     }
     map<string,string> sorts;
     #include "proofs.inc"
+    #include "syntax.inc"
     void systemDef(Parser&p){
         string s=p.declaration(),base,l;
-        require(s!="Delta.Syntax","reserved syntax endpoint");
         if(p.take("extends")){
             base=p.reference();
             require(systems.count(base),"unknown base "+base);
@@ -582,6 +582,7 @@ struct Runtime {
     }
     void function(Parser&p,const string& prefix,const string& source,const string& target){
         string n=prefix+p.name();
+        require(!syntaxOp(n)&&!syntaxQuote(n),"reserved syntax operation "+n);
         require(!syntaxEncodings.count(n),"duplicate encoding "+n);
         require(!plans.count(n)&&!templateFolds.count(n),"duplicate proof map or template fold");
         require(n.find('.',prefix.size())==string::npos,"expected local map name");
@@ -680,6 +681,7 @@ struct Runtime {
             require(a.size()==1,"split arity");
             return {"Parts",{Tree(a[0].tag),Tree("Children",a[0].args)}};
         }
+        if(syntaxOp(h))return syntaxOperation(h,a);
         if(h=="eq"){require(a.size()==2,"eq arity");return Tree(a[0]==a[1]?"true":"false");}
         if(h=="infer"){
             require(a.size()==2&&a[0].args.empty(),"infer arity");
@@ -739,7 +741,7 @@ struct Runtime {
             else if(p.take("translate"))translateBlock(p);
             else if(p.take("translation")){
                 string n=p.declaration();p.expect(":");string s=p.reference();p.expect("->");string d=p.reference();
-                require((systems.count(s)||s=="Delta.Syntax")&&systems.count(d),"unknown endpoint");
+                require(systems.count(s)&&systems.count(d),"unknown endpoint");
                 require(!endpoints.count(n),"duplicate translation");
                 endpoints[n]=Tree("Endpoints",{Tree(s),Tree(d)});
                 p.expect("{");
@@ -778,6 +780,7 @@ int main(int argc,char**argv){
             r.discover(file);
         }
         require(!r.orderedFiles.empty(),"expected an input file");
+        r.installSyntax();
         r.loadModules();
         r.finishWitnesses();
     }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}

@@ -1,0 +1,40 @@
+language Logic {
+    Name ::= x | y | z;
+    Term ::= Name | Next(Term);
+    Fm ::= Term "=" Term as Equal non 60
+         | "∀" Name Fm as All binder;
+}
+system S using Logic {
+    derive Fm;
+    axiom Refl($t:Term): $t = $t;
+}
+proof Example in S : x = x := Refl;
+
+expr $x:Name = x;
+expr $y:Name = y;
+expr $z:Name = z;
+expr $p:Fm = ∀y, x = y;
+expr $q:Fm = translate Syntax.subst($p,$x,$z);
+expr $r:Fm = ∀x, z = x;
+
+print Syntax.occurs($y,$p);
+print Syntax.fresh($y,$p);
+print Syntax.free($x,$p);
+print Syntax.freeFor($y,$x,$p);
+print Syntax.instance($p,$x,$z,$q);
+print Syntax.alpha($q,$r);
+print $q;
+
+expr $theory:Delta.Tree.Node = translate Syntax.system(S);
+expr $formula:Delta.Tree.Node = S[[∀y, x = y]];
+expr $proof:Delta.Tree.Node = translate Syntax.proof(S.Example);
+
+translation Inspect: Delta.Syntax -> S {
+    map binds($node:Delta.Tree.Node)->Bool {
+        match $node {
+            Delta.Tree.Object($system,Delta.Tree.Bind($op,$name,$body)) => true,
+            _ => false
+        }
+    }
+}
+print Inspect.binds($formula);

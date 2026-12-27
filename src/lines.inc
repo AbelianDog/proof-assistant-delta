@@ -311,6 +311,12 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
         require(proof.params.args.empty(),"instantiate schema first");
         return proof.goal;
     }
+    if(syntaxQuote(t.tag))return quoteSyntax(t);
+    if(syntaxOp(t.tag)){
+        vector<Tree> args;
+        for(auto& child:t.args)args.push_back(observe(child));
+        return syntaxOperation(t.tag,args);
+    }
     if(t.tag=="entry"||t.tag=="program")return programReference(t);
     if(syntaxEncodings.count(t.tag)){
         require(t.args.size()==1,"encoding expects one program");

@@ -106,6 +106,14 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         }
     };
     if(quote){
+        // The canonical image is independent of user translations.
+        if(lang=="Delta.Tree"&&(target.empty()||target=="Delta.Syntax")&&!applied){
+            require(children.size()==1,"syntax quotation expects one object");
+            for(auto& choice:children[0])if(inLanguage(choice.type,src))
+                out.push_back({"Delta.Tree.Node",Tree("#quoted:"+name,{choice.plan}),choice.ambiguity});
+            require(!out.empty(),"no syntax object for "+name);
+            return out;
+        }
         for(auto& entry:endpoints){
             tick();
             if(!visible(entry.first))continue;

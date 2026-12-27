@@ -728,6 +728,26 @@ ok WeakSet requires pairing
 ok WeakSet requires extensionality
 ok WeakSet detects a constant successor
 ok WeakSet detects changed zero
+ok syntax example
+ok syntax self quotation
+ok syntax quotation agrees with inline
+ok syntax captures system changes
+ok syntax rejects counterfeit source
+ok syntax discriminates binders
+ok syntax nested shadowing
+ok syntax simultaneous substitution
+ok syntax refuses capture
+ok syntax refuses nonname
+ok syntax mixed languages
+ok syntax wrong quotation source
+ok syntax position sort
+ok syntax incompatible position
+ok syntax in translation
+ok ordered syntax instance
+ok ordered syntax wrong instance
+ok ordered syntax capture rejected
+ok ordered syntax fresh
+ok ordered syntax not fresh
 ok transfer composes through middle
 ok transfer rejects old axiom
 ok transfer preserves literal
@@ -755,4 +775,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-757 tests passed
+777 tests passed

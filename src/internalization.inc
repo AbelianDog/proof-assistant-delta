@@ -64,7 +64,7 @@ Tree program(const string& entry){
             else if(t.args.empty()&&!category(h[0]=='@'?h.substr(1):h).empty())
                 addType(category(h[0]=='@'?h.substr(1):h));
             else require(h[0]=='$'||numeral(t)||h=="Unit"||h=="true"||h=="false"||
-                         h=="eq"||h=="#lastDigit"||h=="#dropDigit",
+                         syntaxOp(h)||h=="eq"||h=="#lastDigit"||h=="#dropDigit",
                          "unsupported ProgramV1 operation "+h);
             for(auto& a:t.args)todo.push_back(&a);
         }

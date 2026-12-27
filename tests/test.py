@@ -1314,6 +1314,85 @@ count += 1
 check_q0()
 count += 1
 
+# Canonical quotation and the pure name operations.
+syntax_sample=source('examples/syntax.delta')
+run('syntax example',syntax_sample,contains='true\ntrue\ntrue\nfalse\ntrue\ntrue\nAll(@y, Equal(@z, @y))\ntrue')
+syntax_base=syntax_sample.split('print Syntax.occurs')[0]
+run('syntax self quotation','print Syntax.system(Delta.Syntax);',contains='Delta.Tree.Theory')
+run('syntax quotation agrees with inline',syntax_sample+"""
+expr $same:Delta.Tree.Node = translate Syntax.quote(S,$p);
+print Syntax.alpha($same,$formula);
+print Syntax.proof(S.Example);
+""",contains='true\nDelta.Tree.Evidence')
+run('syntax captures system changes',"""
+language Open { N ::= identifier; }
+system S using Open {}
+expr $before:Delta.Tree.Node = translate Syntax.system(S);
+symbol extra:N;
+print Syntax.alpha($before,Syntax.system(S));
+""",contains='false')
+run('syntax rejects counterfeit source',syntax_base+'expr $bad:Delta.Tree.Node = Missing[[x = x]];',1,'unknown source system')
+run('syntax discriminates binders',syntax_sample+'print Inspect.binds(Syntax.quote(S,$x));',contains='All(@y, Equal(@z, @y))\ntrue\nfalse')
+run('syntax nested shadowing',syntax_base+"""
+expr $a:Fm = ∀y y, x = y;
+expr $b:Fm = ∀x, x = y;
+expr $c:Fm = ∀z y, x = z;
+print Syntax.free($x,$a);
+print Syntax.free($y,$a);
+print Syntax.occurs($x,$b);
+print Syntax.freeFor($y,$x,$b);
+print Syntax.instance($b,$x,$y,$b);
+print Syntax.instance($p,$x,$y,$p);
+print Syntax.alpha($a,$c);
+""",contains='true\nfalse\ntrue\ntrue\ntrue\nfalse\nfalse')
+run('syntax simultaneous substitution',syntax_base+"""
+expr $t:Term = Next(x);
+expr $a:Fm = x = x;
+print Syntax.subst($a,$x,$t);
+""",contains='Equal(Next(@x), Next(@x))')
+run('syntax refuses capture',syntax_base+'print Syntax.subst($p,$x,$y);',1,'illegal Syntax.subst')
+run('syntax refuses nonname',syntax_base+'print Syntax.free($p,$x);',1,'expects a name')
+run('syntax mixed languages',syntax_base+"""
+language Other { N ::= w; }
+expr $w:N=w;
+print Syntax.free($w,$p);
+""",1,'mixes languages')
+run('syntax wrong quotation source',syntax_base+"""
+language Other { N ::= w; }
+system T using Other {}
+print Syntax.quote(T,$p);
+""",1,'foreign constructor')
+run('syntax position sort',syntax_base+"""
+expr $t:Term = Next(z);
+print Syntax.freeFor($t,$x,$p);
+""",contains='true')
+run('syntax incompatible position',syntax_base.replace('Equal non 60','Equal non 60 | Atom(Name)')+"""
+expr $t:Term = Next(z);
+expr $a:Fm = Atom(x);
+print Syntax.freeFor($t,$x,$a);
+""",contains='false')
+run('syntax in translation',syntax_base+"""
+translation Replace: S -> S {
+    map apply($f:Fm,$n:Name,$t:Term)->Fm { Syntax.subst($f,$n,$t) }
+}
+print Replace.apply($p,$x,$z);
+print Syntax.code(program(Replace.apply));
+""",contains='All(@y, Equal(@z, @y))\nDelta.Tree.CodeTree')
+ordered=source('theories/samples/q0/theory.delta')+source('theories/samples/q0/trials/ordered.delta').split(';',1)[1]
+field_inst=ordered+"""
+proof AtOne in OrderedField : (∀x, x + One < x × One) → One + One < One × One := Inst with $t := One;
+"""
+run('ordered syntax instance',field_inst,contains='PASS OrderedField.AtOne')
+mutation('ordered syntax wrong instance',field_inst,'One + One <','One + Zero <','condition rejected')
+run('ordered syntax capture rejected',ordered+"""
+proof Bad in OrderedField : (∀x y, x < y) → (∀y, y < y) := Inst with $t := y;
+""",1,'condition rejected')
+field_dist=ordered+"""
+proof Move in OrderedField : (∀x, y < One → x = x) → (y < One → (∀x, x = x)) := Dist;
+"""
+run('ordered syntax fresh',field_dist,contains='PASS OrderedField.Move')
+run('ordered syntax not fresh',field_dist.replace('y < One','x < One'),1,'condition rejected')
+
 transfer_case="""language Input { A ::= P | Q; }
 system Start using Input { derive A; axiom First:P; }
 language MidSyntax { B ::= U | V; }

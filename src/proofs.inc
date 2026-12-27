@@ -11,6 +11,10 @@ string langOf(const string& s)const{
 }
 Tree syntax(Tree t,const string& l,const Types& vars){
     Frame frame(depth);tick();
+    if(t.tag.compare(0,8,"#quoted:")==0){
+        auto s=t.tag.substr(8);
+        return syntaxObject(s,syntax(t.args[0],langOf(s),vars));
+    }
     if(t.tag.compare(0,8,"#inline:")==0)return runInline(move(t),l,vars);
     if(numeral(t))return t;
     if(t.args.empty()){
@@ -63,7 +67,12 @@ void expressionDef(Parser& p){
         return;
     }
     Tree t;
-    if(p.peek()=="translate"&&functions.count(p.qualify(p.tokens.at(p.pos+1).first))){
+    auto next=p.peek()=="translate"?p.qualify(p.tokens.at(p.pos+1).first):"";
+    if(syntaxQuote(next)||syntaxOp(next)){
+        ++p.pos;
+        t=observe(p.expr());
+        sortOf(t,{},l,l);
+    }else if(functions.count(next)){
         ++p.pos;
         auto call=p.expr();
         auto group=call.tag.substr(0,call.tag.rfind('.'));
@@ -154,7 +163,7 @@ void linkBody(Tree& t,const Types& links,const Types& vars,const string& l){
     if(links.count(t.tag))t.tag=links.at(t.tag);
     else if(t.tag[0]=='@'){
         sortOf(t,{},l,l);
-    }else require(t.tag=="eq"||t.tag=="true"||t.tag=="false"||
+    }else require(syntaxOp(t.tag)||t.tag=="eq"||t.tag=="true"||t.tag=="false"||
         (owner.count(t.tag)&&owner.at(t.tag)==l),"invalid condition expression "+t.tag);
     for(auto& child:t.args.edit())linkBody(child,links,vars,l);
 }

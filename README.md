@@ -1,6 +1,8 @@
-# Delta 0.38.0
+# Delta 0.39.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.39.0 内建形式系统 `Delta.Syntax`。用 `expr $p:Delta.Tree.Node = S[[∀y, x = y]];` 取得规范句法树，用 `Syntax.free`、`Syntax.instance` 等直接检查原语言对象。运行 `./delta examples/syntax.delta` 查看[完整示例](examples/syntax.delta)。[有序域](theories/samples/q0/trials/ordered.delta)的两条侧条件各用一行实现。
 
 0.38.0 支持用 `proof ViaField in ZFC := transfer ZFC.Detachment via Piecewise;` 更换解释并重新核验前缀证明。运行 `./delta --brief --fuel=3000000000 theories/samples/q0/trials/short.delta` 对比有序域、WeakSet 和 ZFC 三条路线。[样例与限制](IMPROVE.md)
 

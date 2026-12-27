@@ -306,7 +306,7 @@ struct Parser{
             auto args=list([&]{return expr();});
             // These builtins take a declaration name in their first position.
             // A bare name elsewhere may be a same-spelled object constructor.
-            if((h=="system_code"||h=="endpoints"||h=="infer")&&!args.empty()&&args[0].args.empty())
+            if((h=="Syntax.system"||h=="Syntax.quote"||h=="system_code"||h=="endpoints"||h=="infer")&&!args.empty()&&args[0].args.empty())
                 args[0].tag=checked(qualify(args[0].tag));
             return {h,move(args)};
         }

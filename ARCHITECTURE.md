@@ -1,4 +1,36 @@
-# Delta 0.38.0 实现地图
+# Delta 0.39.0 实现地图
+
+## Delta.Syntax 与规范翻译
+
+启动时 `src/syntax.inc` 通过普通文法与系统检查器注册语言 `Delta.Tree` 和系统 `Delta.Syntax`。推导范畴是 `Delta.Tree.Node`，没有公理和规则。使用者可以构造句法对象，不能凭一个对象取得定理。系统定义与宿主计算分开，`Syntax.*` 中的计算由 Delta 实现。
+
+### 引用边界
+
+| 写法 | 规范对象 |
+|---|---|
+| `Syntax.system(S)` | Theory 包含当前已编译系统、依赖和 SyntaxV1 元数据，补充直接父系统名、保留式导入所需文法和绑定声明 |
+| `S[[...]]` 或 `Syntax.quote(S,$p)` | Object 保存系统名和经源语言检查的具体语法树 |
+| `Syntax.proof(S.P)` | Evidence 保存系统名和已核验的具体证明记录 |
+| `Syntax.code(program(T.f))` | CodeTree 包装原有 Code，沿用相应引用入口的适用范围 |
+
+`S[[...]]` 在目标为 Delta.Syntax 或仅指定 Delta.Tree 语言时优先使用内建规范翻译，无需声明 map。其他目标仍按原有规则选择翻译。显式引用可用于 print、作为外层翻译的输入或经 `expr ... = translate ...` 保存。系统引用按调用时的声明取值。它记录检查器使用的结构，不保留注释、空白和缩写前的排版。证明和程序分别引用。规范翻译是内核操作，不能用作可命名的用户 map 或 proofmap。
+
+### 表示与兼容性
+
+表达式节点为 Name（范畴和名字）、Literal（自然数）、Apply（构造子和孩子）或 Bind（绑定构造子、名字、体）。其他编译树用 Raw（标签和孩子）递归保存，避免将程序里的标签误读为对象语言构造子。所有文字标签都编码为一个自然数，十进制首位为 1，后面顺序拼接每个 UTF-8 字节的三位十进制数。孩子序列以 Empty、Single 和 Join 表示，多元素序列在中点切分，左边取长度的一半向下取整。
+
+`system_code(S)` 与 ProgramV1 的原格式保留。`Syntax.system(S)` 的 Theory 第一项就是前者的逐节点 Raw 编码，第二项记录新增元数据。自行拼装的 Node 仅表示数据，不构成来源证明。当前信任内核的翻译实现，未在对象理论中证明其保真性。
+
+### 名字操作
+
+所有参数先检查为同一语言的具体对象，nat 可共用。侧条件和 map 直接接收原语言对象，按规范翻译相同的节点分类读取源树，省去序列化和解码。显式引用已生成的 Node 本身属于 Delta.Tree，不能把它当作原语言公式传给名字操作。
+
+- `Syntax.occurs(x,p)` 包括绑定声明。`Syntax.free(x,p)` 遇到绑定 x 的节点就跳过该作用域。`Syntax.fresh(x,p)` 取 free 的否定。
+- `Syntax.freeFor(t,x,p)` 检查每个待替换位置的范畴与捕获风险。只有真正遇到自由的 x 才会因外层绑定与 t 的自由名字冲突而拒绝。
+- `Syntax.subst(p,x,t)` 同时替换所有自由出现，不递归处理插入的 t，不自动改名。根是名字本身时允许沿范畴包含关系替换为项。非法替换报错。`Syntax.instance(p,x,t,q)` 在代入非法时返回 false，合法时按严格句法相等检查 q。
+- `Syntax.alpha(p,q)` 比较对应名字最近的绑定层级。自由名字必须相同，绑定名字须同范畴。此操作不改变 eq 或推导核验中的相等性。
+
+这些操作不搜索证明，也不自动赋予任何替换规则。资源耗尽仍报告 Incomplete。
 
 ## 更换解释并重验推导
 
@@ -72,7 +104,7 @@ src/lines.inc 在 Script 中记录前提行数。解析时检查引用方向和�
 
 ## 程序入口与受限编码
 
-Delta.Syntax 是内建源端点，无公理和推导规则。programReference 从当前声明构造 ProgramV1。entry 只选择该包 Dependencies 中的公开方法，返回 Code(EntryV1(限定名),原包)。验证时重新构造同一入口和包，再逐项对照目标编码。
+Delta.Syntax 作为源端点时也兼容旧的 Code 输入。programReference 从当前声明构造 ProgramV1。entry 只选择该包 Dependencies 中的公开方法，返回 Code(EntryV1(限定名),原包)。验证时重新构造同一入口和包，再逐项对照目标编码。
 
 [Study](theories/classical/pa/study.delta) 读取 Cases 构造见证。[两个模板](theories/classical/pa/fold-proofs.delta)仍逐行经过原有核验路径。见证构造器的错误可由 Folds.equation 拒绝。C++ 无 CPL 专用代码。
 
