@@ -1176,6 +1176,24 @@ run('Rosser branches replay in PA',transfer,0,'PASS PA.NegativeImage from Q.Nega
 run('strict bound cannot include the endpoint',transfer.replace('∀x, (∀z, Not(z + S(Zero) = x)) ⇒ x = Zero','∀x, (∀z, Not(z + S(S(Zero)) = x)) ⇒ x = Zero'),1,'StrictNext',5000000)
 run('incorrect diagonal value fails substitution',transfer.replace('$r := Zero, $p := x = Zero','$r := S(Zero), $p := x = Zero'),1,'condition rejected #FOL.instance',5000000)
 run('predecessor must be derived in PA',transfer.replace('Predecessor => PA.Predecessor;', ''),1,'missing proof case Predecessor',5000000)
+def check_cantor():
+    sample = 'theories/samples/cantor/main.delta'
+    checked = subprocess.run([exe, '--brief', '--fuel=2000000000', root/sample],
+                             capture_output=True, text=True, timeout=180)
+    if checked.returncode or 'PASS ZFC.Rows\nPASS ZFC.Reindexed' not in checked.stdout:
+        raise RuntimeError(checked.stdout + checked.stderr)
+    print('ok Cantor rows and relational reindexing in ZFC')
+    scheme = source('theories/samples/automata/scheme.delta').split('\n', 1)[1]
+    body = source(sample).split('\n', 1)[1]
+    bad = body.replace('¬Edge(r,i,i)', '¬Edge(r,i,x)')
+    assert bad != body
+    run('Cantor rejects reading a fixed column instead of the diagonal',
+        godel('logic') + '\n' + scheme + '\n' + bad, 1,
+        'condition rejected #FOL.instance', 2000000000, 180)
+
+check_cantor()
+count += 1
+
 import automata
 count+=automata.suite(exe,root)
 print(count,'tests passed')

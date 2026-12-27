@@ -1,0 +1,47 @@
+import "../automata/scheme.delta";
+
+// The row predicate has free names i and j. Inst checks that replacing
+// j by the row index i really yields the proposed diagonal predicate.
+proof schema Cantor($row:Fm,$diag:Fm) in ZFC :
+    ∀o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧
+            ¬(∃i, i ∈ o ∧ (∀j, $row ↔ j ∈ d)) {
+    1. ∀o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ (∀i, i ∈ o → ¬($diag ↔ i ∈ d))
+        by proof ZFC.DiagonalLanguage($diag);
+    2. (∀o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ (∀i, i ∈ o → ¬($diag ↔ i ∈ d))) →
+       (∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ (∀i, i ∈ o → ¬($diag ↔ i ∈ d)))
+        by Inst with $t := o;
+
+    // A matching row would agree at its own index.
+    3. (∀j, $row ↔ j ∈ d) → ($diag ↔ i ∈ d) by Inst with $t := i;
+    4. (∀i, i ∈ o → ¬($diag ↔ i ∈ d)) → (i ∈ o → ¬($diag ↔ i ∈ d))
+        by Inst with $t := i;
+    5. i ∈ o ∧ (∀j, $row ↔ j ∈ d) → ¬(∀i, i ∈ o → ¬($diag ↔ i ∈ d))
+        by (proof ZFC.Under
+            (proof ZFC.Chain (proof ZFC.Chain proof ZFC.Left (MP proof ZFC.Swap 4)) proof ZFC.FlipNeg)
+            (proof ZFC.Chain proof ZFC.Right 3));
+    6. (∃i, i ∈ o ∧ (∀j, $row ↔ j ∈ d)) → ¬(∀i, i ∈ o → ¬($diag ↔ i ∈ d))
+        by proof ZFC.Eliminate from 5;
+
+    // Keep the very same witness d.
+    7. (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ (∀i, i ∈ o → ¬($diag ↔ i ∈ d)) →
+       (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ ¬(∃i, i ∈ o ∧ (∀j, $row ↔ j ∈ d))
+        by (proof ZFC.Both proof ZFC.Left (proof ZFC.Chain proof ZFC.Right (MP proof ZFC.FlipNeg 6)));
+    8. ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ ¬(∃i, i ∈ o ∧ (∀j, $row ↔ j ∈ d))
+        by (MP (proof ZFC.Eliminate (proof ZFC.Chain 7 proof ZFC.Witness)) (MP 2 1));
+    9. ∀o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$diag) ∧ ¬(∃i, i ∈ o ∧ (∀j, $row ↔ j ∈ d))
+        by Gen from 8;
+}
+
+proof Rows in ZFC :
+    ∀r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬Edge(r,i,i)) ∧
+              ¬(∃i, i ∈ o ∧ (∀j, Edge(r,i,j) ↔ j ∈ d))
+    := Gen proof ZFC.Cantor;
+
+// Pull the rows back along an arbitrary relation t. No function,
+// surjectivity or choice of representatives is required.
+expr $lookup : Fm = ∃k, Edge(t,i,k) ∧ Edge(r,k,j);
+expr $selfLookup : Fm = ∃k, Edge(t,i,k) ∧ Edge(r,k,i);
+proof Reindexed in ZFC :
+    ∀t r o, ∃d, (∀i, i ∈ d ↔ i ∈ o ∧ ¬$selfLookup) ∧
+                ¬(∃i, i ∈ o ∧ (∀j, $lookup ↔ j ∈ d))
+    := Gen Gen proof ZFC.Cantor;
