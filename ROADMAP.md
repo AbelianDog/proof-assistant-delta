@@ -8,7 +8,7 @@
 
 ## 实验　一阶 Q₀ 的模型
 
-[一阶 Q₀](theories/samples/q0/README.md)已从后继和零的公理递归生成语义公式，在 ZFC 中证明论域戴德金无限。向其他一阶理论的迁移待研究。下列早期闭句实验只验证标签层的迁移。
+[一阶 Q₀](theories/samples/q0/README.md)已从后继和零的公理递归生成语义公式，在 ZFC 中证明论域戴德金无限。[WeakSet](theories/samples/q0/weakset/README.md) 已核验两条译像和解释项的存在唯一性，并把两个纯逻辑引理重放到 ZFC。尚需在 ZFC 内从任意 WeakSet 模型构造单元素集的图。下列早期闭句实验只验证标签层的迁移。
 
 ## 实验　沿解释迁移无有限模型的证明
 

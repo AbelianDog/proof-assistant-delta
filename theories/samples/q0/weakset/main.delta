@@ -1,0 +1,31 @@
+import "existence.delta";
+
+// These two open sequents need only logic. They can be replayed with a
+// different binary predicate in place of membership.
+proof Contains in FOL : UnitAt(u,x) → x ∈ u {
+    1. UnitAt(u,x) → (x ∈ u ↔ x = x) by Inst with $t := x;
+    2. UnitAt(u,x) → x ∈ u
+        by (proof FOL.Under (proof FOL.Chain 1 proof FOL.Reverse) (MP K Refl));
+}
+proof CancelAt in FOL : UnitAt(u,x) ∧ UnitAt(u,y) → x = y {
+    1. UnitAt(u,y) → (x ∈ u ↔ x = y) by Inst with $t := x;
+    2. UnitAt(u,x) ∧ UnitAt(u,y) → (x ∈ u → x = y)
+        by (proof FOL.Chain proof FOL.Right (proof FOL.Chain 1 proof FOL.Forward));
+    3. UnitAt(u,x) ∧ UnitAt(u,y) → x = y
+        by (proof FOL.Under 2 (proof FOL.Chain proof FOL.Left proof FOL.Contains));
+}
+proof Apart in FOL : UnitAt(u,x) → ¬EmptyAt(u) {
+    1. EmptyAt(u) → ¬(x ∈ u) by Inst with $t := x;
+    2. UnitAt(u,x) → ¬EmptyAt(u) by (proof FOL.Chain proof FOL.Contains (MP proof FOL.FlipNeg 1));
+}
+
+proof Cancellation in WeakSet : Q0[[$cancel]]
+    := Gen Gen (proof FOL.Eliminate proof FOL.CancelAt);
+
+proof Omission in WeakSet : Q0[[$omit]] {
+    1. UnitAt(u,x) ∧ EmptyAt(u) → ¬EmptyAt(u) by (proof FOL.Chain proof FOL.Left proof FOL.Apart);
+    2. UnitAt(u,x) ∧ EmptyAt(u) → ¬(x = x)
+        by (proof FOL.Under (proof FOL.Chain 1 proof FOL.Explosion) proof FOL.Right);
+    3. (∃u, UnitAt(u,x) ∧ EmptyAt(u)) → ¬(x = x) by proof FOL.Eliminate from 2;
+    4. Q0[[$omit]] by (Gen (MP (MP proof FOL.FlipNeg 3) Refl));
+}

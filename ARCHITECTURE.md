@@ -10,6 +10,8 @@ outputSlots 属于行内调用语法。`reify` 记录原始一元程序，程序
 
 [Q₀](theories/samples/q0/README.md)在独立的一阶签名下声明两条公理。Satisfaction.holds 在 Delta 中递归生成集合论公式，ZFC 核验戴德金无限性。公理清单和变量对应表显式提供，核验范围不包括一般满足关系的正确性证明。
 
+[WeakSet 实验](theories/samples/q0/weakset/README.md)分开核验定义的存在唯一性、Q₀ 公理的译像和成员关系替换。Graph.replay 只重放两个不使用集合论公理的 FOL 推导。ZFC.SingletonInfinity 要求给出空集和单元素集操作的模型见证。
+
 ## 同论域模型转换的核验范围
 
 [后继与右子操作](theories/samples/reduct/README.md)把 Q0.Laws 经 Embed.replay 转为 Tree.Image，再经 Sound.lift 转为 ZFC.Preserved。两个输出均须通过各自系统的规则核验。源和目标公理的集合论解释由样例显式给出，ZFC.Reduct 证明给定的模型转换。内核没有模型、有限性或公理清单完备性的专用判断。

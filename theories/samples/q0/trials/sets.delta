@@ -1,0 +1,46 @@
+import "../weakset/replay.delta";
+import "transfer.delta";
+
+// Use the actual translations of the two defining predicates.
+// r encodes membership. f supplies the singleton operation on m.
+expr $empty : Fm = Graph.formula(EmptyAt(z));
+expr $sx : Fm = Graph.formula(UnitAt(u,x));
+expr $sy : Fm = Graph.formula(UnitAt(u,y));
+expr $sz : Fm = Graph.formula(UnitAt(z,x));
+expr $pairs : Fm = ∀x u, Edge(f,x,u) → $sx;
+expr $sets : Fm = $empty ∧ $pairs;
+
+proof SingleX in ZFC : $pairs → (∀u, Edge(f,x,u) → $sx) {
+    1. $pairs → (∀u, Edge(f,x,u) → $sx) by Inst with $t := x;
+}
+
+proof SetCancel in ZFC : $sets ∧ $collision → x = y {
+    1. $pairs → (∀u, Edge(f,y,u) → $sy) by Inst with $t := y;
+    2. (∀u, Edge(f,y,u) → $sy) → (Edge(f,y,u) → $sy) by Inst with $t := u;
+    3. (∀u, Edge(f,x,u) → $sx) → (Edge(f,x,u) → $sx) by Inst with $t := u;
+    4. $sets ∧ $collision → $pairs by (proof ZFC.Chain proof ZFC.Left proof ZFC.Right);
+    5. $sets ∧ $collision → $sx
+        by (proof ZFC.Under (proof ZFC.Chain 4 (proof ZFC.Chain proof ZFC.SingleX 3))
+            (proof ZFC.Chain proof ZFC.Right proof ZFC.Left));
+    6. $sets ∧ $collision → $sy
+        by (proof ZFC.Under (proof ZFC.Chain 4 (proof ZFC.Chain 1 2))
+            (proof ZFC.Chain proof ZFC.Right proof ZFC.Right));
+    7. $sets ∧ $collision → x = y by (proof ZFC.Chain (proof ZFC.Both 5 6) proof ZFC.CancelGraph);
+}
+
+proof SetOmit in ZFC : $sets → ¬Edge(f,x,z) {
+    1. ∀u, $sx → ¬Graph.formula(EmptyAt(u)) by (Gen proof ZFC.ApartGraph);
+    2. (∀u, $sx → ¬Graph.formula(EmptyAt(u))) → ($sz → ¬$empty) by Inst with $t := z;
+    3. $empty → ¬$sz by (MP proof ZFC.FlipNeg (MP 2 1));
+    4. (∀u, Edge(f,x,u) → $sx) → (Edge(f,x,z) → $sz) by Inst with $t := z;
+    5. $sets → (Edge(f,x,z) → $sz)
+        by (proof ZFC.Chain proof ZFC.Right (proof ZFC.Chain proof ZFC.SingleX 4));
+    6. $sets → ¬Edge(f,x,z)
+        by (proof ZFC.Under (proof ZFC.Chain 5 proof ZFC.Contra) (proof ZFC.Chain proof ZFC.Left 3));
+}
+
+proof SetReduct in ZFC : $carrier ∧ $sets → $model
+    := proof ZFC.Reduce proof ZFC.SetCancel proof ZFC.SetOmit;
+
+proof SingletonInfinity in ZFC : ∀m z f r, $carrier ∧ $sets → ¬$finite
+    := Gen Gen Gen Gen (proof ZFC.Chain proof ZFC.SetReduct proof ZFC.InfiniteQ);

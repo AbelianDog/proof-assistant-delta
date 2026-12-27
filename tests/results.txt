@@ -704,6 +704,7 @@ ok Cantor rejects reading a fixed column instead of the diagonal
 ok reduct transfers the obstruction to finite models in ZFC
 ok replay requires the correct translated axiom
 ok semantic check rejects the wrong branch
+ok WeakSet logical derivations replay in ZFC and feed the Q0 theorem
 ok Q0 first-order axioms imply Dedekind infinitude in ZFC
 ok Q0 nested successor, shadowing and instantiation
 ok Q0 simultaneous output substitution avoids capture
@@ -716,6 +717,11 @@ ok Q0 output name must belong to ZFC
 ok Q0 nested term cannot change its input
 ok Q0 rejects capture in universal instantiation
 ok Q0 altered axiom no longer gives injectivity
+ok WeakSet checks both images and nested singletons
+ok WeakSet requires pairing
+ok WeakSet requires extensionality
+ok WeakSet detects a constant successor
+ok WeakSet detects changed zero
 ok automata direct and parametric ZFC diagonals
 ok ZFC instantiates the two real compiler graphs
 ok automata ZFC counterexample transfer
@@ -737,4 +743,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-739 tests passed
+745 tests passed

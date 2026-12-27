@@ -1,0 +1,70 @@
+import "logic.delta";
+
+proof ZeroExists in WeakSet : ∃x, EmptyAt(x) := EmptySet;
+
+// The only use of pairing is at (x,x).
+proof schema Collapse($p:Fm) in WeakSet : $p ∨ $p → $p {
+    1. (¬$p → $p) → (¬$p → ¬¬$p) by (MP proof FOL.Compose proof FOL.DNI);
+    2. $p ∨ $p → $p by (proof FOL.Chain OrOut
+        (proof FOL.Chain 1 (proof FOL.Chain proof FOL.Reject proof FOL.DNE)));
+}
+proof schema DiagonalPair($p:Fm,$q:Fm) in WeakSet :
+    ($p ↔ $q ∨ $q) → ($p ↔ $q) {
+    1. ($p ↔ $q ∨ $q) → ($p → $q)
+        by (proof FOL.Chain proof FOL.Forward (MP proof FOL.Compose proof WeakSet.Collapse));
+    2. $q → $q ∨ $q by (proof FOL.Chain K OrIn);
+    3. ($p ↔ $q ∨ $q) → ($q → $p)
+        by (proof FOL.Chain proof FOL.Reverse (MP (MP proof FOL.Swap proof FOL.Compose) 2));
+    4. ($p ↔ $q ∨ $q) → ($p ↔ $q) by (proof FOL.Chain (proof FOL.Both 1 3) IffIn);
+}
+
+expr $double : Fm = ∀w, w ∈ z ↔ w = x ∨ w = x;
+proof UnitExists in WeakSet : ∀x, ∃z, UnitAt(z,x) {
+    1. ∀y, ∃z, ∀w, w ∈ z ↔ w = x ∨ w = y by proof FOL.Specialize from Pair() with $t := x;
+    2. ∃z, $double by proof FOL.Specialize from 1 with $t := x;
+    3. $double → (w ∈ z ↔ w = x ∨ w = x) by Inst with $t := w;
+    4. $double → UnitAt(z,x) by (proof FOL.Generalize (proof FOL.Chain 3 proof WeakSet.DiagonalPair));
+    5. (∃z, $double) → (∃z, UnitAt(z,x))
+        by (proof FOL.Eliminate (proof FOL.Chain 4 proof FOL.Witness));
+    6. ∀x, ∃z, UnitAt(z,x) by (Gen (MP 5 2));
+}
+
+proof ExtAt in WeakSet : (∀z, z ∈ x ↔ z ∈ y) → x = y {
+    1. ∀y, (∀z, z ∈ x ↔ z ∈ y) → x = y by proof FOL.Specialize from Ext() with $t := x;
+    2. (∀z, z ∈ x ↔ z ∈ y) → x = y by proof FOL.Specialize from 1 with $t := y;
+}
+
+proof ZeroUnique in WeakSet : ∀x y, EmptyAt(x) ∧ EmptyAt(y) → x = y {
+    1. EmptyAt(x) → ¬(z ∈ x) by Inst with $t := z;
+    2. EmptyAt(y) → ¬(z ∈ y) by Inst with $t := z;
+    3. EmptyAt(x) ∧ EmptyAt(y) → (z ∈ x → z ∈ y)
+        by (proof FOL.Chain proof FOL.Left (proof FOL.Chain 1 proof FOL.Explosion));
+    4. EmptyAt(x) ∧ EmptyAt(y) → (z ∈ y → z ∈ x)
+        by (proof FOL.Chain proof FOL.Right (proof FOL.Chain 2 proof FOL.Explosion));
+    5. EmptyAt(x) ∧ EmptyAt(y) → (∀z, z ∈ x ↔ z ∈ y)
+        by (proof FOL.Generalize (proof FOL.Chain (proof FOL.Both 3 4) IffIn));
+    6. ∀x y, EmptyAt(x) ∧ EmptyAt(y) → x = y by (Gen Gen (proof FOL.Chain 5 proof WeakSet.ExtAt));
+}
+
+proof schema CommonTest($p:Fm,$q:Fm,$r:Fm) in WeakSet :
+    ($p ↔ $r) ∧ ($q ↔ $r) → ($p → $q) {
+    1. ($p ↔ $r) ∧ ($q ↔ $r) → ($p → $r)
+        by (proof FOL.Chain proof FOL.Left proof FOL.Forward);
+    2. ($p ↔ $r) ∧ ($q ↔ $r) → ($r → $q)
+        by (proof FOL.Chain proof FOL.Right proof FOL.Reverse);
+    3. ($p ↔ $r) ∧ ($q ↔ $r) → ($p → $q)
+        by (proof FOL.Under (proof FOL.Chain 2 proof FOL.Compose) 1);
+}
+
+expr $twoUnits : Fm = UnitAt(x,a) ∧ UnitAt(y,a);
+proof UnitUnique in WeakSet : ∀a x y, $twoUnits → x = y {
+    1. UnitAt(x,a) → (z ∈ x ↔ z = a) by Inst with $t := z;
+    2. UnitAt(y,a) → (z ∈ y ↔ z = a) by Inst with $t := z;
+    3. $twoUnits → (z ∈ x ↔ z = a) by (proof FOL.Chain proof FOL.Left 1);
+    4. $twoUnits → (z ∈ y ↔ z = a) by (proof FOL.Chain proof FOL.Right 2);
+    5. $twoUnits → (z ∈ x → z ∈ y) by (proof FOL.Chain (proof FOL.Both 3 4) proof WeakSet.CommonTest);
+    6. $twoUnits → (z ∈ y → z ∈ x) by (proof FOL.Chain (proof FOL.Both 4 3) proof WeakSet.CommonTest);
+    7. $twoUnits → (∀z, z ∈ x ↔ z ∈ y)
+        by (proof FOL.Generalize (proof FOL.Chain (proof FOL.Both 5 6) IffIn));
+    8. ∀a x y, $twoUnits → x = y by (Gen Gen Gen (proof FOL.Chain 7 proof WeakSet.ExtAt));
+}

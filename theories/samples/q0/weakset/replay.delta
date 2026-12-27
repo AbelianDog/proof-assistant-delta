@@ -1,0 +1,76 @@
+import "main.delta";
+import "../main.delta";
+
+// Replay logical steps in ZFC after replacing membership by a coded relation.
+proof schema AxK($a:Fm,$b:Fm) in ZFC : $a → ($b → $a) := K;
+proof schema AxS($a:Fm,$b:Fm,$c:Fm) in ZFC :
+    ($a → ($b → $c)) → (($a → $b) → ($a → $c)) := S;
+proof schema AxC($a:Fm,$b:Fm) in ZFC : (¬$a → ¬$b) → ($b → $a) := Classical;
+proof schema Detach($a:Fm,$b:Fm) in ZFC : $b {
+    1. premise $a → $b;
+    2. premise $a;
+    3. $b by MP from 1,2;
+}
+proof schema Close($x:Name,$p:Fm) in ZFC : ∀$x, $p {
+    1. premise $p;
+    2. ∀$x, $p by Gen from 1;
+}
+proof schema At($x:Name,$t:Term,$p:Fm,$q:Fm) in ZFC : (∀$x, $p) → $q {
+    1. (∀$x, $p) → $q by Inst with $t := $t;
+}
+proof schema Distribute($x:Name,$p:Fm,$q:Fm) in ZFC :
+    (∀$x, $p → $q) → ($p → (∀$x, $q)) := Dist;
+proof schema Reflexive($t:Term) in ZFC : $t = $t := Refl;
+proof schema Substitute($x:Name,$a:Term,$b:Term,$p:Fm,$u:Fm,$v:Fm) in ZFC :
+    $a = $b → ($u → $v) {
+    1. $a = $b → ($u → $v) by Leibniz with $x := $x, $p := $p;
+}
+proof schema OutAnd($a:Fm,$b:Fm) in ZFC : $a ∧ $b → ¬($a → ¬$b) := AndOut;
+proof schema InAnd($a:Fm,$b:Fm) in ZFC : ¬($a → ¬$b) → $a ∧ $b := AndIn;
+proof schema OutOr($a:Fm,$b:Fm) in ZFC : $a ∨ $b → (¬$a → $b) := OrOut;
+proof schema InOr($a:Fm,$b:Fm) in ZFC : (¬$a → $b) → $a ∨ $b := OrIn;
+proof schema OutIff($a:Fm,$b:Fm) in ZFC : ($a ↔ $b) → ($a → $b) ∧ ($b → $a) := IffOut;
+proof schema InIff($a:Fm,$b:Fm) in ZFC : ($a → $b) ∧ ($b → $a) → ($a ↔ $b) := IffIn;
+proof schema OutEx($x:Name,$p:Fm) in ZFC : (∃$x, $p) → ¬(∀$x, ¬$p) := ExistsOut;
+proof schema InEx($x:Name,$p:Fm) in ZFC : ¬(∀$x, ¬$p) → (∃$x, $p) := ExistsIn;
+
+// Only for the two open logical lemmas below. No relativization of
+// quantifiers: r is the normalized membership graph with no outside edges.
+translation Graph: FOL -> ZFC {
+    map formula($p:Fm)->Fm {
+        match $p {
+            In($a,$b) => Edge(r,$a,$b),
+            Eq($a,$b) => Eq($a,$b),
+            Not($a) => Not(Graph.formula($a)),
+            Imp($a,$b) => Imp(Graph.formula($a),Graph.formula($b)),
+            And($a,$b) => And(Graph.formula($a),Graph.formula($b)),
+            Or($a,$b) => Or(Graph.formula($a),Graph.formula($b)),
+            Iff($a,$b) => Iff(Graph.formula($a),Graph.formula($b)),
+            Forall($n,$a) => Forall($n,Graph.formula($a)),
+            Exists($n,$a) => Exists($n,Graph.formula($a))
+        }
+    }
+    proofmap replay via formula {
+        K => ZFC.AxK;
+        S => ZFC.AxS;
+        Classical => ZFC.AxC;
+        MP => ZFC.Detach;
+        Gen => ZFC.Close;
+        Inst => ZFC.At with $t := $t;
+        Dist => ZFC.Distribute;
+        Refl => ZFC.Reflexive;
+        Leibniz => ZFC.Substitute with $x := $x, $p := formula($p);
+        AndOut => ZFC.OutAnd;
+        AndIn => ZFC.InAnd;
+        OrOut => ZFC.OutOr;
+        OrIn => ZFC.InOr;
+        IffOut => ZFC.OutIff;
+        IffIn => ZFC.InIff;
+        ExistsOut => ZFC.OutEx;
+        ExistsIn => ZFC.InEx;
+    }
+}
+translate Graph {
+    proof CancelGraph = replay(FOL.CancelAt);
+    proof ApartGraph = replay(FOL.Apart);
+}

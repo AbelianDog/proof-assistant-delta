@@ -1,0 +1,26 @@
+import "../main.delta";
+
+// f is a graph containing only the edges of the chosen operation.
+// The two obligations use arbitrary inputs x,y and a common output u.
+expr $collision : Fm = Edge(f,x,u) ∧ Edge(f,y,u);
+expr $carrier : Fm = z ∈ m ∧ Endo(m,f);
+
+proof schema CancelAll($h:Fm) in ZFC : $h → Q0[[$cancel]](m,f,z) {
+    1. premise $h ∧ $collision → x = y;
+    2. $collision → ($h → x = y) by (MP proof ZFC.Swap (proof ZFC.Curry 1));
+    3. u ∈ m ∧ $collision → ($h → x = y) by (proof ZFC.Chain proof ZFC.Right 2);
+    4. (∃u, u ∈ m ∧ $collision) → ($h → x = y) by proof ZFC.Eliminate from 3;
+    5. $h → ((∃u, u ∈ m ∧ $collision) → x = y) by (MP proof ZFC.Swap 4);
+    6. $h → (∀y, y ∈ m → ((∃u, u ∈ m ∧ $collision) → x = y))
+        by (proof ZFC.Generalize (proof ZFC.Chain 5 K));
+    7. $h → Q0[[$cancel]](m,f,z) by (proof ZFC.Generalize (proof ZFC.Chain 6 K));
+}
+
+proof schema Reduce($h:Fm) in ZFC : $carrier ∧ $h → $model {
+    1. premise $h ∧ $collision → x = y;
+    2. premise $h → ¬Edge(f,x,z);
+    3. $h → Q0[[$cancel]](m,f,z) by proof ZFC.CancelAll from 1;
+    4. $h → Q0[[$omit]](m,f,z) by (proof ZFC.Generalize (proof ZFC.Chain 2 K));
+    5. $carrier ∧ $h → $model
+        by (proof ZFC.Both proof ZFC.Left (proof ZFC.Chain proof ZFC.Right (proof ZFC.Both 3 4)));
+}

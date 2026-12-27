@@ -1259,6 +1259,36 @@ proof Capture in Q0 :
     mutation('Q0 altered axiom no longer gives injectivity', semantic + '\n' + body('main.delta'),
              'Next(x) = Next(y) → x = y', 'Next(x) = Next(y) → x = x', 'mismatch')
 
+    weak = '\n'.join(body('weakset/' + name + '.delta')
+                     for name in ('theory', 'logic', 'existence', 'main'))
+    run('WeakSet checks both images and nested singletons', semantic + '\n' + weak + '''
+proof Nest in WeakSet : Q0[[Next(Next(x)) = y]] →
+    (∃i, UnitAt(i,x) ∧ UnitAt(y,i)) := proof FOL.Id;
+''', 0, 'PASS WeakSet.Nest', 300000000, 60)
+    for label, old, new, error in [
+        ('requires pairing', '    axiom Pair:', '    //', 'Pair'),
+        ('requires extensionality', '    axiom Ext:', '    //', 'Ext'),
+        ('detects a constant successor', 'UnitAt($out,nameOf($a))', 'UnitAt($out,x)', 'mismatch'),
+        ('detects changed zero', 'Succ.Zero => EmptyAt($out)', 'Succ.Zero => UnitAt($out,x)', 'mismatch'),
+    ]:
+        assert weak.count(old) == 1
+        run('WeakSet ' + label, semantic + '\n' + weak.replace(old, new), 1, error, 300000000, 60)
+
+def check_singletons():
+    entry = root / 'theories/samples/q0/trials/sets.delta'
+    result = subprocess.run([exe, '--brief', '--fuel=3000000000', entry],
+                            capture_output=True, text=True, timeout=300)
+    for marker in ('PASS WeakSet.ZeroUnique', 'PASS WeakSet.UnitUnique',
+                   'PASS WeakSet.Cancellation', 'PASS WeakSet.Omission',
+                   'PASS ZFC.CancelGraph from FOL.CancelAt', 'PASS ZFC.ApartGraph from FOL.Apart',
+                   'PASS ZFC.SingletonInfinity'):
+        if result.returncode or marker not in result.stdout:
+            raise RuntimeError(result.stdout + result.stderr)
+    print('ok WeakSet logical derivations replay in ZFC and feed the Q0 theorem')
+
+check_singletons()
+count += 1
+
 check_q0()
 count += 1
 

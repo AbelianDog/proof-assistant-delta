@@ -40,7 +40,7 @@ Delta 用于定义形式语言和推导规则，核验有限证明，研究系�
 | 想做什么 | 打开这里 |
 |---|---|
 | 跑第一份证明 | [编译和运行](#编译和运行) · [教材](textbook/README.md) |
-| 看一个短小的数学项目 | [Q₀ 的一阶语义与无有限模型证明](theories/samples/q0/README.md) · [自动机与对角语言](theories/samples/automata/README.md) · [四个翻译实验](theories/samples/README.md) · [双重否定](theories/glivenko/README.md) |
+| 看一个短小的数学项目 | [Q₀ 的一阶语义与无有限模型证明](theories/samples/q0/README.md) · [用单元素集解释后继](theories/samples/q0/weakset/README.md) · [自动机与对角语言](theories/samples/automata/README.md) · [四个翻译实验](theories/samples/README.md) · [双重否定](theories/glivenko/README.md) |
 | 找一门逻辑和它的例子 | [理论库](theories/README.md) · [按用途找示例](examples/README.md) |
 | 理解 Delta 怎样读取程序 | [逐行教程](docs/translation/SYNTAX_GUIDE.md) · [可运行的开关示例](examples/translation/syntax-guide.delta) |
 | 研究命题逻辑 | [一阶逻辑中的条件证明](theories/classical/README.md) · [PA 中的进度](theories/classical/pa/README.md) |

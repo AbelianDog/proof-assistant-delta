@@ -1,0 +1,53 @@
+import "../semantics.delta";
+system WeakSet extends FOL {
+    axiom Ext: ∀x y, (∀z, z ∈ x ↔ z ∈ y) → x = y;
+    axiom EmptySet: ∃x, ∀w, ¬(w ∈ x);
+    axiom Pair: ∀x y, ∃z, ∀w, w ∈ z ↔ w = x ∨ w = y;
+}
+
+abbr EmptyAt($s:Name):Fm = ∀w, ¬(w ∈ $s);
+abbr UnitAt($s:Name,$a:Name):Fm = ∀w, w ∈ $s ↔ w = $a;
+
+// Interpret a compound term by the formula saying that u is its value.
+translation Singleton: Q0 -> WeakSet {
+    map holds($p:Succ.Fm)->Fm {
+        private nameOf($n:Succ.Term)->Name {
+            match $n { Succ.x => x, Succ.y => y, Succ.v => v }
+        }
+        private spare($n:Name)->Name { match $n { i => j, _ => i } }
+        private value($t:Succ.Term,$out:Name,$tmp:Name)->Fm {
+            match $t {
+                Succ.Zero => EmptyAt($out),
+                Succ.Next(Succ.Zero) => Exists($tmp,And(EmptyAt($tmp),UnitAt($out,$tmp))),
+                Succ.Next(Succ.Next($a)) => Exists($tmp,And(
+                    value(Succ.Next($a),$tmp,spare($tmp)),UnitAt($out,$tmp))),
+                Succ.Next($a) => UnitAt($out,nameOf($a)),
+                _ => Eq(nameOf($t),$out)
+            }
+        }
+        private defined($a:Succ.Term)->Bool {
+            match $a { Succ.Next(_) => true, Succ.Zero => true, _ => false }
+        }
+        private compare($a:Succ.Term,$b:Succ.Term)->Fm {
+            match defined($b) {
+                false => value($a,nameOf($b),i),
+                true => Exists(u,And(value($a,u,i),value($b,u,i)))
+            }
+        }
+        private compareName($a:Succ.Term,$b:Succ.Term)->Fm {
+            match defined($b) {
+                false => Eq(nameOf($a),nameOf($b)),
+                true => value($b,nameOf($a),i)
+            }
+        }
+        private same($a:Succ.Term,$b:Succ.Term)->Fm {
+            match defined($a) { false => compareName($a,$b), true => compare($a,$b) }
+        }
+        match $p {
+            Succ.Equal($a,$b) => same($a,$b),
+            Succ.Neg($a) => Not(Singleton.holds($a)),
+            Succ.Implies($a,$b) => Imp(Singleton.holds($a),Singleton.holds($b)),
+            Succ.All($n,$a) => Forall(nameOf($n),Singleton.holds($a))
+        }
+    }
+}
