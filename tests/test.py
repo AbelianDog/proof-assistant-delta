@@ -1215,6 +1215,35 @@ def check_reduct():
 check_reduct()
 count += 1
 
+def check_q0():
+    folder = root / 'theories/samples/q0'
+    result = subprocess.run([exe, '--brief', '--fuel=3000000000', folder/'main.delta'],
+                            capture_output=True, text=True, timeout=180)
+    if result.returncode or 'PASS ZFC.NoFiniteQ' not in result.stdout:
+        raise RuntimeError(result.stdout + result.stderr)
+    print('ok Q0 first-order axioms imply Dedekind infinitude in ZFC')
+
+    def body(name):
+        return '\n'.join(line for line in (folder/name).read_text().splitlines()
+                         if not line.startswith('import '))
+    source = body('theory.delta')
+    semantic = '\n'.join([source, godel('logic'), body('semantics.delta')])
+    checks = semantic + '\n' + body('checks.delta')
+    run('Q0 nested successor, shadowing and instantiation', checks, 0, 'PASS ZFC.Nested', 5000000)
+    mutation('Q0 nested term cannot change its input', checks,
+             'Next(Next(Next(v)))', 'Next(Next(Next(x)))', 'mismatch')
+    run('Q0 rejects capture in universal instantiation', source + '''
+proof Capture in Q0 :
+    (∀x y, x = y) → (∀y, y = y) {
+    1. (∀x y, x = y) → (∀y, y = y) by Inst with $t := y;
+}
+''', 1, 'condition rejected #SuccFOL.instance')
+    mutation('Q0 altered axiom no longer gives injectivity', semantic + '\n' + body('main.delta'),
+             'Next(x) = Next(y) → x = y', 'Next(x) = Next(y) → x = x', 'mismatch')
+
+check_q0()
+count += 1
+
 import automata
 count+=automata.suite(exe,root)
 print(count,'tests passed')

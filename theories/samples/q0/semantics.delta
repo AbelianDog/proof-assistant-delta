@@ -1,0 +1,50 @@
+import "theory.delta";
+import "../../godel/logic.delta";
+
+symbol m, f, v : Name;
+translation Satisfaction: Q0 -> ZFC {
+    map holds($p:Succ.Fm)->Fm {
+        private variable($n:Succ.Name)->Name {
+            match $n { Succ.x => x, Succ.y => y, Succ.v => v }
+        }
+        private leaf($t:Succ.Term)->Name {
+            match $t { Succ.Zero => z, _ => variable($t) }
+        }
+        private edge($a:Name,$b:Name)->Fm { Edge(f,$a,$b) }
+        private spare($n:Name)->Name { match $n { i => j, _ => i } }
+        // i and j alternate below a nested successor. Never bind the
+        // original output name when it denotes a source variable or zero.
+        private value($t:Succ.Term,$out:Name,$tmp:Name)->Fm {
+            match $t {
+                Succ.Next(Succ.Next($a)) => Exists($tmp,And(In($tmp,m),
+                    And(value(Succ.Next($a),$tmp,spare($tmp)),edge($tmp,$out)))),
+                Succ.Next($a) => edge(leaf($a),$out)
+            }
+        }
+        // Two compound terms agree iff they have a common value in m.
+        // For a leaf on either side we already know the proposed value.
+        private same($a:Succ.Term,$b:Succ.Term)->Fm {
+            match Succ.Equal($a,$b) {
+                Succ.Equal(Succ.Next(_),Succ.Next(_)) =>
+                    Exists(u,And(In(u,m),And(value($a,u,i),value($b,u,i)))),
+                Succ.Equal(Succ.Next(_),_) => value($a,leaf($b),i),
+                Succ.Equal(_,Succ.Next(_)) => value($b,leaf($a),i),
+                _ => Eq(leaf($a),leaf($b))
+            }
+        }
+        match $p {
+            Succ.Equal($a,$b) => same($a,$b),
+            Succ.Neg($a) => Not(Satisfaction.holds($a)),
+            Succ.Implies($a,$b) => Imp(Satisfaction.holds($a),Satisfaction.holds($b)),
+            Succ.All($n,$a) => Forall(variable($n),Imp(In(variable($n),m),Satisfaction.holds($a)))
+        }
+    }
+}
+expr $inj : Fm = Satisfaction.holds($cancel);
+expr $miss : Fm = Satisfaction.holds($omit);
+
+abbr Endo($m:Name,$f:Name):Fm =
+    ∀x, x ∈ $m → ∃y, (y ∈ $m ∧ Edge($f,x,y)) ∧
+        (∀u, u ∈ $m ∧ Edge($f,x,u) → y = u);
+
+expr $model : Fm = (z ∈ m ∧ Endo(m,f)) ∧ ($inj ∧ $miss);

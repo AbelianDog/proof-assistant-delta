@@ -1,0 +1,50 @@
+import "semantics.delta";
+
+// Dedekind finiteness is defined independently of the source axioms.
+abbr OneToOne($m:Name,$f:Name):Fm =
+    ∀x, x ∈ $m → ∀y, y ∈ $m →
+        ((∃u, u ∈ $m ∧ (Edge($f,x,u) ∧ Edge($f,y,u))) → x = y);
+abbr Hit($m:Name,$f:Name,$z:Name):Fm =
+    ∃x, x ∈ $m ∧ Edge($f,x,$z);
+expr $onto : Fm = ∀z, z ∈ m → Hit(m,f,z);
+expr $finite : Fm = ∀f, Endo(m,f) ∧ OneToOne(m,f) → $onto;
+
+proof Injective in ZFC : $inj → OneToOne(m,f) := proof ZFC.Id;
+
+proof MissesZero in ZFC : $miss → ¬Hit(m,f,z) {
+    1. $miss → (x ∈ m → ¬Edge(f,x,z)) by Inst with $t := x;
+    2. x ∈ m → (Edge(f,x,z) → ¬$miss)
+        by (proof ZFC.Chain (MP proof ZFC.Swap 1) proof ZFC.FlipNeg);
+    3. x ∈ m ∧ Edge(f,x,z) → ¬$miss
+        by (proof ZFC.Under (proof ZFC.Chain proof ZFC.Left 2) proof ZFC.Right);
+    4. Hit(m,f,z) → ¬$miss by proof ZFC.Eliminate from 3;
+    5. $miss → ¬Hit(m,f,z) by (MP proof ZFC.FlipNeg 4);
+}
+
+
+// An injective endomap on a Dedekind-finite set hits every element.
+proof Pigeonhole in ZFC :
+    $finite → (Endo(m,f) ∧ OneToOne(m,f) → $onto) {
+    1. $finite → (Endo(m,f) ∧ OneToOne(m,f) → $onto) by Inst with $t := f;
+}
+
+proof InfiniteQ in ZFC : $model → ¬$finite {
+    1. $model → z ∈ m by (proof ZFC.Chain proof ZFC.Left proof ZFC.Left);
+    2. $model → Endo(m,f) by (proof ZFC.Chain proof ZFC.Left proof ZFC.Right);
+    3. $model → OneToOne(m,f)
+        by (proof ZFC.Chain (proof ZFC.Chain proof ZFC.Right proof ZFC.Left) proof ZFC.Injective);
+    4. $model → ¬Hit(m,f,z)
+        by (proof ZFC.Chain (proof ZFC.Chain proof ZFC.Right proof ZFC.Right) proof ZFC.MissesZero);
+
+    5. $onto → (z ∈ m → Hit(m,f,z)) by Inst with $t := z;
+    6. $model → ¬$onto
+        by (proof ZFC.Under
+            (proof ZFC.Chain (proof ZFC.Chain 1 (MP proof ZFC.Swap 5)) proof ZFC.Contra)
+            4);
+    7. $model → ($finite → $onto)
+        by (proof ZFC.Chain (proof ZFC.Both 2 3) (MP proof ZFC.Swap proof ZFC.Pigeonhole));
+    8. $model → ¬$finite by (proof ZFC.Under (proof ZFC.Chain 7 proof ZFC.Contra) 6);
+}
+
+proof NoFiniteQ in ZFC : ∀m z f, $model → ¬$finite
+    := Gen Gen Gen proof ZFC.InfiniteQ;

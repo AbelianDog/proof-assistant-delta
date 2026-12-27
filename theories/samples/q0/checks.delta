@@ -1,0 +1,13 @@
+import "semantics.delta";
+
+// An actual instantiation in the source calculus.
+proof AtZero in Q0 : ¬(Next(Zero) = Zero) {
+    1. $omit → ¬(Next(Zero) = Zero) by Inst with $t := Zero;
+    2. ¬(Next(Zero) = Zero) by (MP 1 Nonzero);
+}
+
+// The inner x shadows the outer x. The argument of Next remains v.
+expr $nested : Succ.Fm = ∀x, x = Zero → ∀x, x = Next(Next(Next(v)));
+expr $expected : Fm = ∀x, x ∈ m → (x = z → ∀x, x ∈ m →
+    ∃i, i ∈ m ∧ ((∃j, j ∈ m ∧ (Edge(f,v,j) ∧ Edge(f,j,i))) ∧ Edge(f,i,x)));
+proof Nested in ZFC : Satisfaction.holds($nested) → $expected := proof ZFC.Id;

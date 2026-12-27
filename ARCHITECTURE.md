@@ -1,5 +1,9 @@
 # Delta 0.35.3 实现地图
 
+## 一阶 Q₀ 的语义翻译
+
+[Q₀](theories/samples/q0/README.md)在独立的一阶签名下声明两条公理。Satisfaction.holds 在 Delta 中递归生成集合论公式，ZFC 核验戴德金无限性。公理清单和变量对应表显式提供，核验范围不包括一般满足关系的正确性证明。
+
 ## 同论域模型转换的核验范围
 
 [后继与右子操作](theories/samples/reduct/README.md)把 Q0.Laws 经 Embed.replay 转为 Tree.Image，再经 Sound.lift 转为 ZFC.Preserved。两个输出均须通过各自系统的规则核验。源和目标公理的集合论解释由样例显式给出，ZFC.Reduct 证明给定的模型转换。内核没有模型、有限性或公理清单完备性的专用判断。

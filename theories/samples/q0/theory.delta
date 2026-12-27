@@ -1,0 +1,112 @@
+// First-order equality over the signature {0, successor}.
+language Succ scoped {
+    Name ::= identifier;
+    Term ::= Name | Zero | Next(Term);
+    Fm ::= Term "=" Term as Equal non 60
+         | "¬" Fm as Neg prefix 50
+         | Fm "→" Fm as Implies right 20
+         | "∀" Name Fm as All binder;
+}
+symbol x, y, v : Succ.Name;
+
+system SuccFOL using Succ {
+    derive Succ.Fm;
+    condition fresh($x:Succ.Name,$p:Succ.Fm);
+    condition instance($x:Succ.Name,$t:Succ.Term,$p:Succ.Fm,$q:Succ.Fm);
+
+    axiom K($a:Succ.Fm,$b:Succ.Fm): $a → ($b → $a);
+    axiom S($a:Succ.Fm,$b:Succ.Fm,$c:Succ.Fm):
+        ($a → ($b → $c)) → (($a → $b) → ($a → $c));
+    axiom Classical($a:Succ.Fm,$b:Succ.Fm): (¬$a → ¬$b) → ($b → $a);
+    rule MP($a:Succ.Fm,$b:Succ.Fm) {
+        premise $a → $b;
+        premise $a;
+        conclude $b;
+    }
+
+    rule Gen($x:Succ.Name,$p:Succ.Fm) {
+        premise $p;
+        conclude ∀$x, $p;
+    }
+    rule Inst($x:Succ.Name,$t:Succ.Term,$p:Succ.Fm,$q:Succ.Fm) {
+        where instance($x,$t,$p,$q);
+        conclude (∀$x, $p) → $q;
+    }
+    rule Dist($x:Succ.Name,$p:Succ.Fm,$q:Succ.Fm) {
+        where fresh($x,$p);
+        conclude (∀$x, $p → $q) → ($p → (∀$x, $q));
+    }
+
+    axiom Refl($t:Succ.Term): $t = $t;
+    rule Leibniz($x:Succ.Name,$a:Succ.Term,$b:Succ.Term,$p:Succ.Fm,$u:Succ.Fm,$v:Succ.Fm) {
+        where instance($x,$a,$p,$u);
+        where instance($x,$b,$p,$v);
+        conclude $a = $b → ($u → $v);
+    }
+}
+
+// shadowing terminates the walk for that name.
+implement SuccFOL.fresh {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private absent($n:Succ.Name,$r:Succ.Term)->Bool {
+        match $r {
+            Succ.Zero => true,
+            Succ.Next($a) => absent($n,$a),
+            _ => eq(eq($n,$r),false)
+        }
+    }
+    private below($n:Succ.Name,$m:Succ.Name,$r:Succ.Fm)->Bool {
+        match eq($n,$m) { true => true, false => fresh($n,$r) }
+    }
+    match $p {
+        Succ.Neg($a) => fresh($x,$a),
+        Succ.Equal($a,$b) => both(absent($x,$a),absent($x,$b)),
+        Succ.Implies($a,$b) => both(fresh($x,$a),fresh($x,$b)),
+        Succ.All($m,$r) => below($x,$m,$r)
+    }
+}
+
+// Check q = p[x := t]. Under a conflicting binder we may keep the body
+// unchanged only if x has no free occurrence there.
+implement SuccFOL.instance {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private leaf($n:Succ.Name,$u:Succ.Term,$r:Succ.Term)->Succ.Term {
+        match eq($n,$r) { true => $u, false => $r }
+    }
+    private sub($n:Succ.Name,$u:Succ.Term,$r:Succ.Term)->Succ.Term {
+        match $r {
+            Succ.Zero => Succ.Zero,
+            Succ.Next($a) => Succ.Next(sub($n,$u,$a)),
+            _ => leaf($n,$u,$r)
+        }
+    }
+    private safe($n:Succ.Name,$u:Succ.Term,$m:Succ.Name,$a:Succ.Fm,$b:Succ.Fm)->Bool {
+        // Replacing m by Succ.Next(m) leaves a finite term unchanged iff m is absent.
+        match eq(sub($m,Succ.Next($m),$u),$u) {
+            true => instance($n,$u,$a,$b),
+            false => both(instance($n,Succ.Next($n),$a,$a),eq($a,$b))
+        }
+    }
+    private under($n:Succ.Name,$u:Succ.Term,$m:Succ.Name,$a:Succ.Fm,$b:Succ.Fm)->Bool {
+        match eq($n,$m) { true => eq($a,$b), false => safe($n,$u,$m,$a,$b) }
+    }
+    match Succ.Implies($p,$q) {
+        Succ.Implies(Succ.Neg($a),Succ.Neg($b)) => instance($x,$t,$a,$b),
+        Succ.Implies(Succ.Equal($a,$b),$r) => eq(Succ.Equal(sub($x,$t,$a),sub($x,$t,$b)),$r),
+        Succ.Implies(Succ.All($m,$a),Succ.All($m,$b)) => under($x,$t,$m,$a,$b),
+        Succ.Implies(Succ.Implies($a,$b),Succ.Implies($c,$d)) =>
+            both(instance($x,$t,$a,$c),instance($x,$t,$b,$d)),
+        _ => false
+    }
+}
+
+expr $cancel : Succ.Fm = ∀x y, Next(x) = Next(y) → x = y;
+expr $omit : Succ.Fm = ∀x, ¬(Next(x) = Zero);
+
+system Q0 extends SuccFOL {
+    axiom Injective: $cancel;
+    axiom Nonzero: $omit;
+}
+
+proof Cancellation in Q0 : $cancel := Injective;
+proof Omission in Q0 : $omit := Nonzero;

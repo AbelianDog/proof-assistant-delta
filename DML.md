@@ -453,6 +453,8 @@ proof Check in Lamp : Shows(Panel[[On]]) {
 - `ambiguous inline translation` 会列出冲突入口，请指定其中一个。若翻译名与构造子重名也可写限定入口。出现 `no matching inline` 时核对输入和结果类别。选定后求值失败不会改试别的入口。超出预算报告 Incomplete。
 - 展开只生成目标对象。上例仍须用 Ready 证明目标。多次使用相同译文时可先用 expr 保存，避免重复求值。原有 translate 块仍可用于查看对照、保存输出与转换证明。
 
+[一阶 Q₀ 示例](theories/samples/q0/semantics.delta)用递归 map 翻译等号两侧的项和量词的辖域。`Satisfaction.holds($cancel)` 接收一条源公式，得到一条以论域、零和后继关系为参数的 ZFC 公式。
+
 ### 译文带参数
 
 在[第十八课](textbook/lessons/18.delta)里，P、Q 属于源系统 CPL。目标系统 Study 用 Val 表示赋值，用 AtP(V) 表示 P 在赋值 V 下成立。要表达蕴含在同一赋值下成立，可以这样定义翻译。
