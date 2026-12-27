@@ -1194,6 +1194,27 @@ def check_cantor():
 check_cantor()
 count += 1
 
+def check_reduct():
+    sample = root / 'theories/samples/reduct'
+    checked = subprocess.run([exe, '--brief', '--fuel=3000000000', sample/'main.delta'],
+                             capture_output=True, text=True, timeout=240)
+    for mark in ('PASS Tree.Image from Q0.Laws', 'PASS ZFC.Preserved from Tree.Image',
+                 'PASS ZFC.NoFiniteQ', 'PASS ZFC.NoFiniteTree'):
+        if checked.returncode or mark not in checked.stdout:
+            raise RuntimeError(checked.stdout + checked.stderr)
+    print('ok reduct transfers the obstruction to finite models in ZFC')
+    signatures = (sample/'signatures.delta').read_text()
+    models = (sample/'models.delta').read_text().splitlines()
+    theory = '\n'.join([signatures, godel('logic')] +
+                       [line for line in models if not line.startswith('import ')])
+    mutation('replay requires the correct translated axiom', signatures,
+             'Fresh => Tree.Omit;', 'Fresh => Tree.Cancel;', 'mismatch')
+    mutation('semantic check rejects the wrong branch', theory,
+             'RightMissesRoot => ¬Hit(m,f,z);', 'RightMissesRoot => ¬Hit(m,g,z);', 'mismatch')
+
+check_reduct()
+count += 1
+
 import automata
 count+=automata.suite(exe,root)
 print(count,'tests passed')

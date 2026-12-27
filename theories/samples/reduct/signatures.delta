@@ -1,0 +1,55 @@
+// Only closed laws and their conjunctions are needed here.
+language Successor {
+    Law ::= CancelNext | OmitZero | Both(Law,Law);
+}
+system Q0 using Successor {
+    derive Law;
+    axiom Injective: CancelNext;
+    axiom Fresh: OmitZero;
+    rule Join($p:Law,$q:Law) {
+        premise $p; premise $q; conclude Both($p,$q);
+    }
+}
+proof Laws in Q0 : Both(CancelNext,OmitZero) := Join Injective Fresh;
+
+language Branches {
+    Sentence ::= CancelLeft | CancelRight | LeftMissesRoot | RightMissesRoot
+               | Together(Sentence,Sentence);
+}
+system Tree using Branches {
+    derive Sentence;
+    axiom LeftBranch: Together(CancelLeft,LeftMissesRoot);
+    axiom RightBranch: Together(CancelRight,RightMissesRoot);
+    rule First($p:Sentence,$q:Sentence) {
+        premise Together($p,$q); conclude $p;
+    }
+    rule Second($p:Sentence,$q:Sentence) {
+        premise Together($p,$q); conclude $q;
+    }
+    rule Pair($p:Sentence,$q:Sentence) {
+        premise $p; premise $q; conclude Together($p,$q);
+    }
+}
+proof Cancel in Tree : CancelRight := First RightBranch;
+proof Omit in Tree : RightMissesRoot := Second RightBranch;
+proof schema Conjoin($p:Sentence,$q:Sentence) in Tree : Together($p,$q) {
+    1. premise $p;
+    2. premise $q;
+    3. Together($p,$q) by Pair from 1,2;
+}
+
+translation Embed: Q0 -> Tree {
+    fold law: Law -> Sentence {
+        CancelNext => CancelRight;
+        OmitZero => RightMissesRoot;
+        Both($p,$q) => Together($p,$q);
+    }
+    proofmap replay via law {
+        Injective => Tree.Cancel;
+        Fresh => Tree.Omit;
+        Join => Tree.Conjoin;
+    }
+}
+translate Embed {
+    proof Image = replay(Q0.Laws);
+}

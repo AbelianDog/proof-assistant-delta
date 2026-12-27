@@ -1,0 +1,38 @@
+import "sound.delta";
+
+// An injective endomap on a Dedekind-finite set hits every element.
+proof Pigeonhole in ZFC :
+    $finite → (Endo(m,f) ∧ OneToOne(m,f) → $onto) {
+    1. $finite → (Endo(m,f) ∧ OneToOne(m,f) → $onto) by Inst with $t := f;
+}
+
+proof InfiniteQ in ZFC : $qModel → ¬$finite {
+    1. $qModel → z ∈ m by (proof ZFC.Chain proof ZFC.Left proof ZFC.Left);
+    2. $qModel → Endo(m,f) by (proof ZFC.Chain proof ZFC.Left proof ZFC.Right);
+    3. $qModel → OneToOne(m,f) by (proof ZFC.Chain proof ZFC.Right proof ZFC.Left);
+    4. $qModel → ¬Hit(m,f,z) by (proof ZFC.Chain proof ZFC.Right proof ZFC.Right);
+
+    5. $onto → (z ∈ m → Hit(m,f,z)) by Inst with $t := z;
+    6. $qModel → ¬$onto
+        by (proof ZFC.Under
+            (proof ZFC.Chain (proof ZFC.Chain 1 (MP proof ZFC.Swap 5)) proof ZFC.Contra)
+            4);
+    7. $qModel → ($finite → $onto)
+        by (proof ZFC.Chain (proof ZFC.Both 2 3) (MP proof ZFC.Swap proof ZFC.Pigeonhole));
+    8. $qModel → ¬$finite by (proof ZFC.Under (proof ZFC.Chain 7 proof ZFC.Contra) 6);
+}
+
+proof NoFiniteQ in ZFC : ∀m z f, $qModel → ¬$finite
+    := Gen Gen Gen proof ZFC.InfiniteQ;
+
+// Forget the left operation g. The carrier m and the point z do not move.
+proof Reduct in ZFC : $treeModel → $qModel {
+    1. $treeModel → (z ∈ m ∧ Endo(m,f))
+        by (proof ZFC.Chain proof ZFC.Left proof ZFC.Left);
+    2. $treeModel → $imageTruth by (proof ZFC.Chain proof ZFC.Right proof ZFC.ImageHolds);
+    3. $treeModel → $qTruth by (proof ZFC.Chain 2 proof ZFC.Commutes);
+    4. $treeModel → $qModel by (proof ZFC.Both 1 3);
+}
+
+proof NoFiniteTree in ZFC : ∀m z f g, $treeModel → ¬$finite
+    := Gen Gen Gen Gen (proof ZFC.Chain proof ZFC.Reduct proof ZFC.InfiniteQ);

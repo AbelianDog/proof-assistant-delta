@@ -1,0 +1,35 @@
+import "models.delta";
+
+// Check each step of the translated derivation under the Tree axioms.
+proof GroundLeft in ZFC : $treeTruth → (OneToOne(m,g) ∧ ¬Hit(m,g,z))
+    := proof ZFC.Left;
+proof GroundRight in ZFC : $treeTruth → (OneToOne(m,f) ∧ ¬Hit(m,f,z))
+    := proof ZFC.Right;
+
+proof schema ProjectFirst($h:Fm,$p:Fm,$q:Fm) in ZFC : $h → $p {
+    1. premise $h → $p ∧ $q;
+    2. $h → $p by (proof ZFC.Chain 1 proof ZFC.Left);
+}
+proof schema ProjectSecond($h:Fm,$p:Fm,$q:Fm) in ZFC : $h → $q {
+    1. premise $h → $p ∧ $q;
+    2. $h → $q by (proof ZFC.Chain 1 proof ZFC.Right);
+}
+
+translation Sound: Tree -> ZFC {
+    map valid($p:Sentence)->Fm {
+        Imp(Evaluate.holds(Together(Together(CancelLeft,LeftMissesRoot),
+                                     Together(CancelRight,RightMissesRoot))),
+            Evaluate.holds($p))
+    }
+    proofmap lift via valid {
+        LeftBranch => ZFC.GroundLeft;
+        RightBranch => ZFC.GroundRight;
+        First => ZFC.ProjectFirst;
+        Second => ZFC.ProjectSecond;
+        Pair => ZFC.Both;
+    }
+}
+translate Sound {
+    proof Preserved = lift(Tree.Image);
+}
+proof ImageHolds in ZFC : $treeTruth → $imageTruth := proof ZFC.Preserved;

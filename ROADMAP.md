@@ -2,6 +2,10 @@
 
 基线为 0.35.3。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
 
+## 实验　沿解释迁移无有限模型的证明
+
+[后继与右子操作](theories/samples/reduct/README.md)已核验闭句合取片段的两次推导重放和 ZFC 中的同论域模型转换。采用戴德金有限定义。自动提取完整公理清单、从任意解释构造模型转换仍属未决问题。
+
 ## 0.35.3　编译关系实例化
 
 - [x] 合并重复定理。[ViaCompiler](theories/samples/automata/diagonal.delta) 使用带两个自由名字的公式描述翻译关系。

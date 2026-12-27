@@ -665,6 +665,8 @@ translate Glivenko {
 
 输入必须是源系统的具体证明。输出登记为 IPC.AutoEM，可用 by proof IPC.AutoEM 引用。执行时检查每步的目标证明与指定译文，失败时不会登记该证明。用 print reify(Glivenko.lift) 查看翻译表及相关定义。在 [Q 到 PA 的翻译](theories/godel/pa.delta)中，公式保持原样，前驱公理改用 PA 的归纳证明，Universal 和 Replace 显式转交代入参数。运行命令和预算见 [Glivenko 实验](theories/glivenko/README.md)。[第十一课](textbook/lessons/11.delta) 可独立运行。
 
+[模型迁移示例](theories/samples/reduct/README.md)把第一份 proofmap 的输出 Tree.Image 交给第二份 proofmap，生成 ZFC.Preserved。两次重放分别由 Tree 和 ZFC 核验，模型之间的联系另在 ZFC 中证明。
+
 ### 把源规则的参数传给证明模板
 
 [完整示例](examples/translation/witness.delta)中，Give 的结论 Item(7) 译成 Exists。这个目标不包含 7，但目标模板要先证明 Mark(7)。在显式分支末尾写

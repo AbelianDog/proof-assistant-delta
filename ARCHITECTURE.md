@@ -1,5 +1,9 @@
 # Delta 0.35.3 实现地图
 
+## 同论域模型转换的核验范围
+
+[后继与右子操作](theories/samples/reduct/README.md)把 Q0.Laws 经 Embed.replay 转为 Tree.Image，再经 Sound.lift 转为 ZFC.Preserved。两个输出均须通过各自系统的规则核验。源和目标公理的集合论解释由样例显式给出，ZFC.Reduct 证明给定的模型转换。内核没有模型、有限性或公理清单完备性的专用判断。
+
 ## 自动机实验的核验范围
 
 [Automata](theories/samples/automata/main.delta) 使用既有的 ZFC 分离、无穷、幂集等规则。[Audit](theories/samples/automata/certify.delta) 在独立对象系统中用侧条件核对给定图和转移表。两者间没有自动导入定理的入口。[Catalogue](theories/samples/automata/catalogue.delta) 翻译出 ZFC 公式后仍由 ZFC 的规则证明分离实例。编译器、解码器和验表程序均在样例里定义。

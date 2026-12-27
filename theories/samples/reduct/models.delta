@@ -1,0 +1,51 @@
+import "signatures.delta";
+import "../../godel/logic.delta";
+
+symbol m, f, g : Name;
+
+// Interpret the graph only on m × m. Ignore pairs outside that square.
+abbr Endo($m:Name,$f:Name):Fm =
+    ∀x, x ∈ $m → ∃y, (y ∈ $m ∧ Edge($f,x,y)) ∧
+        (∀u, u ∈ $m ∧ Edge($f,x,u) → y = u);
+abbr OneToOne($m:Name,$f:Name):Fm =
+    ∀x y u, ((x ∈ $m ∧ y ∈ $m) ∧ u ∈ $m) ∧
+        (Edge($f,x,u) ∧ Edge($f,y,u)) → x = y;
+abbr Hit($m:Name,$f:Name,$z:Name):Fm =
+    ∃x, x ∈ $m ∧ Edge($f,x,$z);
+
+translation Interpret: Q0 -> ZFC {
+    fold holds: Law -> Fm {
+        CancelNext => OneToOne(m,f);
+        OmitZero => ¬Hit(m,f,z);
+        Both($p,$q) => $p ∧ $q;
+    }
+}
+translation Evaluate: Tree -> ZFC {
+    fold holds: Sentence -> Fm {
+        CancelLeft => OneToOne(m,g);
+        LeftMissesRoot => ¬Hit(m,g,z);
+        CancelRight => OneToOne(m,f);
+        RightMissesRoot => ¬Hit(m,f,z);
+        Together($p,$q) => $p ∧ $q;
+    }
+}
+
+expr $laws : Law = Both(CancelNext,OmitZero);
+expr $image : Sentence = Embed.law($laws);
+expr $qTruth : Fm = Interpret.holds($laws);
+expr $treeLaws : Sentence = Together(Together(CancelLeft,LeftMissesRoot),
+                                     Together(CancelRight,RightMissesRoot));
+proof CheckSource in Q0 : $laws := proof Q0.Laws;
+proof CheckImage in Tree : $image := proof Tree.Image;
+proof CheckTarget in Tree : $treeLaws := Pair LeftBranch RightBranch;
+
+expr $imageTruth : Fm = Evaluate.holds($image);
+expr $treeTruth : Fm = Evaluate.holds($treeLaws);
+
+expr $qModel : Fm = (z ∈ m ∧ Endo(m,f)) ∧ $qTruth;
+expr $treeModel : Fm = ((z ∈ m ∧ Endo(m,f)) ∧ Endo(m,g)) ∧ $treeTruth;
+
+expr $onto : Fm = ∀z, z ∈ m → Hit(m,f,z);
+expr $finite : Fm = ∀f, Endo(m,f) ∧ OneToOne(m,f) → $onto;
+
+proof Commutes in ZFC : $imageTruth → $qTruth := proof ZFC.Id;
