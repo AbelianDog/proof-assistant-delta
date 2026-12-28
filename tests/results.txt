@@ -758,10 +758,28 @@ ok ordered syntax capture rejected
 ok ordered syntax fresh
 ok ordered syntax not fresh
 ok transfer composes through middle
-ok transfer rejects old axiom
+ok transfer cannot reuse old axiom
 ok transfer preserves literal
 ok transfer rejects wrong source
 ok transfer fixed meta system
+ok complete repaired transfer
+ok two coupled goals
+ok later premise constrains earlier goal
+ok numbered proof exposes checked premises
+ok unfinished numbered proof
+ok unfinished proof rejects invalid prefix
+ok no self reference in open theorem
+ok transfer requests just the unmatched child
+ok transfer two outstanding children
+ok transfer partial repair
+ok transfer repairs both children
+ok invalid repair
+ok invalid transfer step
+ok duplicate transfer step
+ok unused repair
+ok guard failure creates a transfer obligation
+ok repair failed guard
+ok bad replacement guard is checked
 ok Q0 transfer through ordered field, WeakSet and ZFC
 ok automata direct and parametric ZFC diagonals
 ok ZFC instantiates the two real compiler graphs
@@ -784,4 +802,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-786 tests passed
+804 tests passed

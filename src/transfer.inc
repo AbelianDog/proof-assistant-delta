@@ -56,23 +56,66 @@ void transferProof(Parser& p,Script& dest){
     require(inLanguage(sortOf(dest.goal,{},lang,lang),lang),"invalid transfer goal");
     validateDomain(dest.system,dest.goal,{});
     TermState state;
-    for(auto& old:src.lines){
-        tick();
+    // A repair replaces one source subtree. Node numbers are the original
+    // postorder line indices, so solving one cannot renumber its siblings.
+    map<size_t,vector<pair<string,int>>> repairs;
+    int row=p.tokens.at(p.pos-1).second;
+    if(p.take("solving")){
+        p.expect("{");
+        while(!p.take("}")){
+            auto id=number(p);
+            require(id>0&&id<=src.lines.size()&&!repairs.count(id),"invalid transfer step");
+            p.expect(".");
+            auto first=p.pos;
+            while(p.peek()!=";"&&p.peek()!="}"&&p.peek()!="<end>")++p.pos;
+            require(first!=p.pos,"missing transfer repair");
+            repairs[id].assign(p.tokens.begin()+first,p.tokens.begin()+p.pos);
+            repairs[id].emplace_back("<end>",p.tokens[p.pos].second);
+            p.expect(";");
+        }
+    }
+    std::function<size_t(size_t,const Tree&)> rebuild=[&](size_t index,const Tree& wanted)->size_t{
+        Frame guard(depth);tick();
+        auto& old=src.lines.at(index);
+        auto id=index+1;
+        if(repairs.count(id)){
+            Parser term;
+            term.file=p.file;term.module=p.module;term.locals=p.locals;
+            term.abbreviations=p.abbreviations;term.accessible=p.accessible;term.ops=p.ops;
+            term.tokens=move(repairs.at(id));
+            repairs.erase(id);
+            auto result=readTerm(term,dest,{}, {},state,wanted);
+            require(term.peek()=="<end>","unexpected input in transfer repair");
+            return result;
+        }
         Line line;
-        line.at=p.location();line.reason=old.reason;
-        line.citation=old.citation;line.refs=old.refs;
+        line.at=p.file+":"+to_string(row);line.reason=old.reason;
+        line.citation=old.citation;line.transferStep=id;
         const Script* lemma=line.citation?&scripts.at(line.reason):nullptr;
         auto rule=lemma?nullptr:&ruleOf(dest.system,line.reason).args;
         auto& params=lemma?lemma->params:rule->at(1);
         for(auto& param:params.args)
             line.given.emplace(param.tag,Tree("#hole:"+to_string(state.next++)));
         line.goal=replace_vars(lemma?lemma->goal:rule->at(4),line.given);
-        for(size_t i=0;i<line.refs.size();++i){
+        // Unify from the new root down. A mismatching branch cannot
+        // contribute any partial substitution to the next sibling.
+        auto trial=state.solution;
+        try{unify(line.goal,wanted,trial,line.reason);}
+        catch(const runtime_error& e){
+            state.pending.push_back({row,wanted,"transfer step "+to_string(id)+" ("+e.what()+")"});
+            return dest.lines.size();
+        }
+        state.solution=move(trial);
+        for(size_t i=0;i<old.refs.size();++i){
             auto& premise=lemma?lemma->lines.at(i).goal:rule->at(2).args.at(i);
-            unify(dest.lines.at(line.refs[i]).goal,replace_vars(premise,line.given),state.solution,line.reason);
+            line.refs.push_back(rebuild(old.refs[i],replace_vars(premise,line.given)));
         }
         dest.lines.push_back(move(line));
-    }
-    unify(dest.lines.back().goal,dest.goal,state.solution,name);
+        return dest.lines.size()-1;
+    };
+    rebuild(src.lines.size()-1,dest.goal);
+    require(repairs.empty(),"unused transfer repair");
+    if(!state.pending.empty())showGoals(p,dest,{},0,state);
     finishTerm(p,dest,{},dest.goal,0,state);
+    if(state.explicitBindings)dest.origin=Tree();
 }

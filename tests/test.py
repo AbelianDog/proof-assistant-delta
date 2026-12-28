@@ -1454,10 +1454,40 @@ proof New in Meta := transfer Meta.Base via Send;
 proof Expected in Meta : R(Y,Y) := proof Meta.New;
 """
 run('transfer composes through middle',transfer_case,contains='PASS Meta.Expected')
-mutation('transfer rejects old axiom',transfer_case,':= Id;',':= Only;','mismatch')
-mutation('transfer preserves literal',transfer_case,'R($a,$a)','R($a,X)','mismatch')
+run('transfer cannot reuse old axiom',transfer_case.replace(':= Id;',':= Only;'),2,'proof term mismatch at Only')
+run('transfer preserves literal',transfer_case.replace('R($a,$a) := Id','R($a,X) := Id'),2,'proof term mismatch at Id')
 mutation('transfer rejects wrong source',transfer_case,'via Send','via Read','does not match')
 mutation('transfer fixed meta system',transfer_case,'in Meta := transfer','in Middle := transfer','changes the meta')
+goals=source("examples/proofs/goals.delta")
+run('complete repaired transfer',goals,contains='PASS Target.Check')
+run('two coupled goals',goals.replace("MP Link Given;","MP ? ?;"),2,
+    "Goal 1 |- ?0 → Q\nGoal 2 |- ?0")
+run('later premise constrains earlier goal',goals.replace("MP Link Given;","MP ? Given;"),2,
+    "Goal 1 |- P → Q")
+run('numbered proof exposes checked premises',goals.replace("(MP 1 2)","(MP 1 ?)"),2,
+    "1. P → Q\n2. P\nGoal 1 |- P")
+run('unfinished numbered proof',goals.split('    3. Q')[0],2,'Goal 1 |- Q')
+run('unfinished proof rejects invalid prefix',goals.replace("P by Given;","P by Link;").replace("(MP 1 2)","?"),
+    1,"conclusion mismatch")
+run('no self reference in open theorem',goals.replace("MP Link Given;","proof Logic.Direct;"),
+    1,"unknown qualified proof")
+without=goals.replace(" solving {\n    1. NewFact;\n}","")
+run('transfer requests just the unmatched child',without,2,'transfer step 1 (proof term mismatch at OldFact) |- New')
+run('transfer two outstanding children',without.replace('Letter]],Old','Letter]],Source[[Letter]]'),2,
+    "transfer step 2 (proof term mismatch at OldFact) |- New")
+run('transfer partial repair',goals.replace('Letter]],Old','Letter]],Source[[Letter]]'),2,'transfer step 2')
+run('transfer repairs both children',goals.replace('Letter]],Old','Letter]],Source[[Letter]]')
+    .replace('1. NewFact;', '1. NewFact; 2. NewFact;').replace('Both(New,Old)','Both(New,New)'),contains='PASS Target.Check')
+mutation('invalid repair',goals,'1. NewFact;', '1. OldFact;', 'proof term mismatch')
+mutation('invalid transfer step',goals,'1. NewFact;', '4. NewFact;', 'invalid transfer step')
+mutation('duplicate transfer step',goals,'1. NewFact;', '1. NewFact; 1. NewFact;', 'invalid transfer step')
+mutation('unused repair',goals,'1. NewFact;', '1. NewFact; 3. Join NewFact OldFact;', 'unused transfer repair')
+guarded=without.replace("axiom OldFact: Old;", """axiom OldFact: Old;
+    condition old($a:Fact) { eq($a,Old) }
+    rule Guard($a:Fact) { where old($a); conclude $a; }""").replace("Join OldFact OldFact","Join Guard OldFact")
+run('guard failure creates a transfer obligation',guarded,2,'transfer step 1 (Guard, condition rejected')
+run('repair failed guard',guarded.replace("via After;","via After solving { 1. NewFact; };"),contains='PASS Target.Check')
+run('bad replacement guard is checked',guarded.replace("via After;","via After solving { 1. Guard; };"),1,'condition rejected')
 trials=root/'theories/samples/q0/trials'
 r=subprocess.run([exe,'--brief','--fuel=3000000000',trials/'short.delta'],capture_output=True,text=True,timeout=60)
 if r.returncode or any('PASS ZFC.'+name not in r.stdout for name in ['ViaField','CheckFirst','CheckSecond']):

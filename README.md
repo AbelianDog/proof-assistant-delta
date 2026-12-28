@@ -1,6 +1,8 @@
-# Delta 0.42.0
+# Delta 0.43.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.43.0 支持在具体证明的前缀项中写 `?` 查看子目标。编号证明可以写 `by ?;` 或 `by (MP 1 ?);`。迁移时用 `solving` 按原推导节点补证。运行 `./delta examples/proofs/goals.delta`，再按[交互示例](docs/INTERACTIVE.md#第三阶段证明状态与子目标)删去一步试试。未完成的证明返回 Incomplete，不登记定理。
 
 0.42.0 的 [LSP 服务](docs/INTERACTIVE.md)会保留最近两个入口的核验环境。编辑证明时复用未改动的声明前缀，悬停在通过核验的具体证明或编号行上可以查看结论。修改依赖后自动重验。运行 `python -B tests/lsp.py ./delta.exe` 对比会话和冷启动结果。
 

@@ -76,6 +76,12 @@ ostream& operator<<(ostream& o,const Tree& t){
 void require(bool ok,string msg){if(!ok)throw runtime_error(msg);}
 using Env=map<string,Tree>;
 struct Limit{};
+struct ConditionRejected : runtime_error { using runtime_error::runtime_error; };
+// A draft is never evidence. Unwind out of elaboration before registration.
+struct OpenGoals {
+    string file,message;
+    map<int,string> views;
+};
 struct Frame {
     int& depth;
     Frame(int& d):depth(d){if(++depth>256)throw Limit{};}

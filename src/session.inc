@@ -84,6 +84,10 @@ struct EditorSession {
                 ++checked;
                 save(*r,p,p.pos-(p.tokens.size()-previous.size()));
             }
+        }catch(const OpenGoals& draft){
+            lines=points.back().environment->verifiedLines;
+            if(draft.file==p.file)for(auto& view:draft.views)lines[view.first]=view.second;
+            throw;
         }catch(const runtime_error& e){
             lines=points.back().environment->verifiedLines;
             throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());
@@ -114,6 +118,7 @@ int editorSession(istream& input){
         int status=0;
         string error;
         try{session.update(request);}
+        catch(const OpenGoals& draft){status=2;error=draft.message;}
         catch(const Limit&){status=2;error="Incomplete: resource limit";}
         catch(const exception& e){status=1;error="Failed: "+string(e.what());}
         cout.rdbuf(channel);

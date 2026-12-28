@@ -77,6 +77,30 @@ def test(root, exe):
         assert not entry.exists() and lib.read_text(encoding="utf-8") == original
         update(entry, 5, 'import "../outside.delta";')
         assert "workspace" in result(entry, 5)[0]["message"]
+        source = (Path(__file__).resolve().parents[1] / "examples/proofs/goals.delta").read_text(encoding="utf-8")
+
+        def inspect(version, draft, marker, expected):
+            update(entry, version, draft)
+            issue, = result(entry, version)
+            assert issue["severity"] == 2 and expected in issue["message"], issue
+            row = next(i for i, line in enumerate(draft.split("\n")) if marker in line)
+            assert issue["range"]["start"]["line"] == row, issue
+            hover["position"]["line"] = row
+            send("textDocument/hover", hover, id=version)
+            value = receive()["result"]["contents"]["value"]
+            assert expected in value, value
+            return value
+
+        prefix = source.split("    3. Q")[0].rstrip()
+        assert "2. P" in inspect(6, prefix, "2. P by Given", "Goal 1 |- Q")
+        draft = source.replace("(MP 1 2)", "(MP 1 ?)")
+        assert "1. P → Q" in inspect(7, draft, "MP 1 ?", "Goal 1 |- P")
+        transfer = source.replace(" solving {\n    1. NewFact;\n}", "")
+        assert "transfer step 1" in inspect(8, transfer, "via After", "|- New")
+        update(entry, 9, source)
+        assert not result(entry, 9)
+        send("textDocument/hover", hover, id=10)
+        assert receive()["result"]["contents"]["value"] == "Target.Changed : Both(New, Old)"
         send("shutdown", id=2)
         assert receive()["id"] == 2
         send("exit")
@@ -106,8 +130,8 @@ def incremental(root, exe):
             packet += buffer(lib, overlay)
         status, message, lines, restored, ran = worker.request(packet)
         cold = run([exe, "--editor"], input=packet, cwd=root, capture_output=True, timeout=10)
-        assert (status, message) == (cold.returncode, cold.stderr.decode().rstrip()), (message, cold.stderr)
-        assert status == (0 if valid else 1), message
+        assert (status, message) == (cold.returncode, cold.stderr.decode().replace("\r\n", "\n").rstrip()), (message, cold.stderr)
+        assert status == (2 if valid is None else 0 if valid else 1), message
         if reuse is not None:
             assert restored == reuse, (restored, reuse)
         if checked is not None:
@@ -160,6 +184,9 @@ proof Here in T : A + A := X;"""
 }
 """
         assert check(numbered, True, 0, 3)[3] == "S.Again #1 by X : A"
+        draft = numbered.replace("by X;", "by ?;")
+        check(draft, None, 2, 0)
+        check(prefix + "proof Fake in S : A := proof S.Again;", False, 2, 0)
         assert not check(numbered.replace("A by X", "B by X"), False, 2, 0)
         assert check(numbered, True, 2, 1)[2] == "S.Again : A"
         # A failed declaration must not contribute its implicit names or rules.

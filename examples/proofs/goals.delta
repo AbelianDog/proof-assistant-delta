@@ -1,0 +1,48 @@
+// Replace Given by ? to see the missing premise of MP.
+language Prop {
+    Fm ::= P | Q | Fm "→" Fm as Imp right 20;
+}
+system Logic using Prop {
+    derive Fm;
+    axiom Given: P;
+    axiom Link: P → Q;
+    rule MP($a:Fm,$b:Fm) {
+        premise $a → $b;
+        premise $a;
+        conclude $b;
+    }
+}
+proof Direct in Logic : Q := MP Link Given;
+proof Steps in Logic : Q {
+    1. P → Q by Link;
+    2. P by Given;
+    3. Q by (MP 1 2);
+}
+
+// Two readings of a source letter in a theory with two atomic axioms.
+language Letters { Atom ::= Letter; }
+system Source using Letters {}
+language Facts { Fact ::= Old | New | Both(Fact,Fact); }
+system Target using Facts {
+    derive Fact;
+    axiom OldFact: Old;
+    axiom NewFact: New;
+    rule Join($a:Fact,$b:Fact) {
+        premise $a;
+        premise $b;
+        conclude Both($a,$b);
+    }
+}
+translation Before: Source -> Target {
+    fold read: Atom -> Fact { Letter => Old; }
+}
+proof Pair in Target : Both(Source[[Letter]],Old) := Join OldFact OldFact;
+translation After: Source -> Target {
+    fold read: Atom -> Fact { Letter => New; }
+}
+// Remove the solving block to inspect the transfer obligation.
+// Only the first child changes. The second Old is a literal.
+proof Changed in Target := transfer Target.Pair via After solving {
+    1. NewFact;
+};
+proof Check in Target : Both(New,Old) := proof Target.Changed;

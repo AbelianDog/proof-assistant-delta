@@ -172,6 +172,11 @@ class Server:
                 # Keep only the two most recently edited entries warm.
                 if worker and (index >= 2 or worker.process.poll() is not None):
                     self.workers.pop(path).stop()
+                # The parser's EOF sentinel can be one row past a file
+                # without a final newline. Keep its goal under the cursor.
+                last = text.count("\n")
+                if last + 1 in lines:
+                    lines[last] = lines.pop(last + 1)
                 self.hovers[uri] = lines
                 self.publish(uri, version, problems)
 

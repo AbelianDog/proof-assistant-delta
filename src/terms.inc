@@ -1,8 +1,14 @@
 // Only fresh holes are flexible. Enclosing schema parameters are rigid.
+struct Pending {
+    int row;
+    Tree goal;
+    string reason;
+};
 struct TermState {
     Env solution;
     size_t next=0;
     bool explicitBindings=false;
+    vector<Pending> pending;
 };
 bool hole(const Tree& t)const{return t.tag.compare(0,6,"#hole:")==0;}
 const Tree& deref(const Tree& t,const Env& solution){
@@ -42,10 +48,53 @@ Tree materialize(const Tree& t,const Env& solution,const string& why){
     for(auto& child:u.args)out.args.push_back(materialize(child,solution,why));
     return out;
 }
+Tree previewGoal(const Tree& t,const Env& env){
+    Frame guard(depth);tick();
+    auto& u=deref(t,env);
+    if(hole(u))return Tree("?"+u.tag.substr(6));
+    Tree result(u.tag);
+    for(auto& child:u.args)result.args.push_back(previewGoal(child,env));
+    return result;
+}
+// Only expose facts from a fully checked prefix. The unfinished suffix is
+// discarded, including any temporary line indices created by readTerm.
+[[noreturn]] void showGoals(Parser& p,Script& script,const vector<size_t>& written,
+                           size_t start,const TermState& state){
+    script.lines.resize(start);
+    CheckedLines checked;
+    if(start)extendChecked(checked,script,{},{},"");
+    auto row=state.pending.front().row;
+    OpenGoals draft{p.file,"Incomplete: "+p.file+":"+to_string(row)+": ",{}};
+    string context="Target in "+script.system+": "+surface(script.goal);
+    for(size_t i=0;i<written.size();++i){
+        auto& line=script.lines.at(written[i]);
+        auto fact=to_string(i+1)+". "+surface(checked.goals.at(written[i]));
+        context+="\n"+fact;
+        if(line.at.rfind(p.file+":",0)==0)
+            draft.views[stoi(line.at.substr(p.file.size()+1))]="Checked in "+script.system+"\n"+fact;
+    }
+    draft.message+=context;
+    size_t n=0;
+    for(auto& pending:state.pending){
+        string label=pending.reason.empty()?"Goal "+to_string(++n):pending.reason;
+        auto goal="\n"+label+" |- "+surface(previewGoal(pending.goal,state.solution));
+        draft.message+=goal;
+        auto& view=draft.views[pending.row];
+        if(view.empty())view=context;
+        view+=goal;
+    }
+    throw draft;
+}
 // Read the number of children from the declared premises, not the formula parameters.
 size_t readTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& written,
                 TermState& state,const Tree& wanted){
     Frame guard(depth);tick();
+    if(p.peek()=="?"||(!p.file.empty()&&p.peek()=="<end>")){
+        require(vars.empty(),"open goals require a concrete proof");
+        state.pending.push_back({p.tokens.at(p.pos).second,wanted,{}});
+        p.take("?");
+        return script.lines.size(); // never dereferenced, showGoals discards the suffix
+    }
     if(p.take("(")){
         auto i=readTerm(p,script,vars,written,state,wanted);
         p.expect(")");
@@ -138,6 +187,7 @@ void proofTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& 
     TermState state;
     auto start=script.lines.size();
     readTerm(p,script,vars,written,state,goal);
+    if(!state.pending.empty())showGoals(p,script,written,start,state);
     require(script.lines.size()>start,"expected a rule or proof at root");
     finishTerm(p,script,vars,goal,start,state);
     if(origin&&!state.explicitBindings&&!origin->tag.empty()){

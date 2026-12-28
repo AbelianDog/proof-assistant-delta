@@ -536,7 +536,8 @@ struct Runtime : WitnessIO {
             }
             for(auto&c:r.args[3].args){
                 require(functions.count(c.tag),"missing condition implementation "+c.tag);
-                require(eval(c,restricted?original:env)==Tree("true"),"condition rejected "+c.tag);
+                if(!(eval(c,restricted?original:env)==Tree("true")))
+                    throw ConditionRejected("condition rejected "+c.tag);
             }
             return replace_vars(r.args[4],env);
         }
@@ -833,6 +834,7 @@ int main(int argc,char**argv){
         r.installSyntax();
         r.loadModules();
         r.finishWitnesses();
-    }catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
+    }catch(const OpenGoals& draft){cerr<<draft.message<<"\n";return 2;}
+    catch(const Limit&){cerr<<"Incomplete: resource limit\n";return 2;}
     catch(const exception&e){cerr<<"Failed: "<<e.what()<<"\n";return 1;}
 }

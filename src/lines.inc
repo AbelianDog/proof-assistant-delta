@@ -1,6 +1,7 @@
 // A schema stores checked syntax. Only a successful concrete replay supplies evidence.
 struct Line {
     string at,reason;
+    size_t transferStep=0;
     Tree goal;
     vector<size_t> refs;
     vector<Tree> actual;
@@ -142,7 +143,18 @@ void extendChecked(CheckedLines& checked,const Script& script,const Env& args,
             }
 
             records.push_back(move(record));goals.push_back(move(goal));
-        }catch(const runtime_error& e){throw runtime_error(line.at+" "+e.what());}
+        }catch(const ConditionRejected& e){
+            if(line.transferStep){
+                auto pos=line.at.rfind(':');
+                int row=stoi(line.at.substr(pos+1));
+                string message="transfer step "+to_string(line.transferStep)+" ("+line.reason+
+                    ", "+e.what()+")\n"+s+" |- "+surface(line.goal);
+                throw OpenGoals{line.at.substr(0,pos),"Incomplete: "+line.at+": "+message,{{row,message}}};
+            }
+            throw ConditionRejected(line.at+" "+e.what());
+        }catch(const runtime_error& e){
+            throw runtime_error(line.at+" "+e.what());
+        }
     }
 }
 Tree replay(const Script& script,const Env& args,const vector<const Tree*>& supplied={},
@@ -248,6 +260,11 @@ void proofDef(Parser& p){
     }else{
         p.expect("{");
         while(!p.take("}")){
+            if(!schema&&(p.peek()=="<end>"||p.peek()=="?")){
+                TermState state;
+                state.pending.push_back({p.tokens.at(p.pos).second,script.goal,{}});
+                showGoals(p,script,written,script.lines.size(),state);
+            }
             Line line;line.at=p.location();
             require(number(p)==written.size()+1,"expected consecutive proof lines");
             p.expect(".");
@@ -262,7 +279,7 @@ void proofDef(Parser& p){
             line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
             p.expect("by");
             bool solved=runStrategy(p,script,written,line.goal,key);
-            if(solved||p.peek()=="("){
+            if(solved||p.peek()=="("||p.peek()=="?"||p.peek()=="<end>"){
                 if(!solved)proofTerm(p,script,vars,written,line.goal);
                 p.expect(";");
                 written.push_back(script.lines.size()-1);
