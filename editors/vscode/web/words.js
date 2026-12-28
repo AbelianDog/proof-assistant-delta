@@ -20,19 +20,30 @@ function inference(entry) {
     }
   }
   if(!bottom) return
-  const top=premises.join('    '),side=conditions.join(', ')
-  const width=Math.max(top.length,bottom.length)+2
+  const display=s=>s.replace(/\$(?=[A-Za-z_])/g,'')
+  const top=display(premises.join('    ')),side=display(conditions.join(', '))
+  const conclusion=display(bottom)
+  const width=Math.max(top.length,conclusion.length)+2
   const center=s=>' '.repeat(Math.floor((width-s.length)/2))+s
-  const plain=(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(bottom)
+  const plain=(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(conclusion)
   // Only generated commands enter KaTeX. Object-language symbols are data.
   const commands={'→':'to','∀':'forall','∃':'exists','¬':'neg','∧':'land','∨':'lor','↔':'leftrightarrow',
     '⊥':'bot','⊤':'top','∈':'in','⊢':'vdash','⇒':'Rightarrow','≤':'le','≥':'ge','≠':'ne'}
-  const literal=s=>'\\text{'+s.replace(/[\\{}$%#&_~^→∀∃¬∧∨↔⊥⊤∈⊢⇒≤≥≠]/g,c=>
-    commands[c]?'}\\'+commands[c]+' \\text{':
-    ({'\\':'\\textbackslash{}','~':'\\textasciitilde{}','^':'\\textasciicircum{}'}[c] || '\\'+c))+'}'
+  const literal=s=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
+    if(t==='->') return '\\to '
+    if(t==='=>') return '\\Rightarrow '
+    if(/^[A-Za-z_$]/.test(t) && t!=='$') {
+      const name=display(t).replace(/_/g,'\\_')
+      if(name.length===1) return name
+      return (t.startsWith('$')?'\\mathit{':'\\mathrm{')+name+'}'
+    }
+    if(commands[t]) return '\\'+commands[t]+' '
+    if(/[{}$%#&]/.test(t)) return '\\'+t
+    return ({'\\':'\\text{\\textbackslash{}}','~':'\\sim ','^':'\\text{\\textasciicircum{}}'}[t] || t)
+  })
   const tex='\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
-    (side?'\\quad '+literal(side):'')
-  return {tex,plain,premises:top,conclusion:bottom,conditions:side}
+    (side?'\\quad '+conditions.map(literal).join(', '):'')
+  return {tex,plain,premises:top,conclusion,conditions:side}
 }
 
 // A source index for display only. Never infer proof validity from a match.
