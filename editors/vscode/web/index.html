@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-NONCE'; script-src 'nonce-NONCE'; connect-src 'self'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta · 证明状态</title>
+<style nonce="NONCE">
+*{box-sizing:border-box}
+body{margin:0;background:var(--vscode-editor-background,#101923);color:var(--vscode-editor-foreground,#e0e9ef);font:14px/1.6 var(--vscode-font-family,system-ui)}
+header,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{padding:14px 20px;border-bottom:1px solid #8499aa44}
+b{letter-spacing:.1em;color:var(--vscode-textLink-foreground,#6cdeca)}
+#status{margin-left:auto}
+[data-type=ok]{color:var(--vscode-testing-iconPassed,#62dabe)}
+[data-type=warn]{color:var(--vscode-editorWarning-foreground,#ffc574)}
+[data-type=bad]{color:var(--vscode-errorForeground,#ff8989)}
+main.local{display:grid;grid-template-columns:3fr 2fr}
+aside,section{padding:20px;min-width:0}
+textarea,pre{font:14px/1.65 var(--vscode-editor-font-family,Consolas,monospace);color:inherit}
+textarea{display:block;width:100%;height:calc(100vh - 155px);resize:vertical;background:#8499aa09;border:1px solid #8499aa55;padding:14px;tab-size:4}
+button{background:#8499aa18;color:inherit;border:1px solid #8499aa66;border-radius:5px;padding:5px 10px;cursor:pointer}
+button:hover{background:#8499aa35}
+nav{margin-bottom:12px}
+small,h2{opacity:.8;font-size:13px}
+h2{margin:0 0 8px;letter-spacing:.05em}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;padding:12px 15px;border-left:3px solid var(--vscode-textLink-foreground,#6cdeca);background:#8499aa11}
+pre.goal{border-color:var(--vscode-editorWarning-foreground,#ffc574)}
+@media(max-width:760px){main.local{display:block}textarea{height:38vh}}
+</style>
+</head>
+<body>
+<header><b>Δ DELTA</b><span id="name"></span><span id="status" role="status"></span></header>
+<main>
+<section hidden><nav><button id="reset">从磁盘重读</button><small>临时编辑 · 不写回文件</small></nav>
+<textarea spellcheck="false" aria-label="Delta 源码" wrap="off"></textarea></section>
+<aside><nav id="links"></nav><div id="info"></div></aside>
+</main>
+<script nonce="NONCE" src="ASSET/panel.js"></script>
+</body>
+</html>

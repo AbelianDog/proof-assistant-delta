@@ -1,4 +1,10 @@
-# Delta 0.43.0 实现地图
+# Delta 0.44.0 实现地图
+
+## 证明状态的两种入口
+
+`editors/vscode/client.js` 在初始化时设置 `initializationOptions.proofStates = true`。只有主动订阅的客户端会在诊断之后收到 `delta/proofState` 通知，其中 `uri`、`version`、`diagnostics` 与诊断一致，`lines` 将从零起算的行号映射到悬停文本。扩展丢弃版本不匹配的结果。光标移动只选择已有行，不启动核验。
+
+`src/panel.py` 在回环地址提供单文件临时编辑。带随机路径的同源请求只能提交文本或重读启动时指定的文件。请求串行进入 `src/lsp.py` 的会话调度器，页面按编辑序号丢弃过期响应。两种入口复用 `editors/vscode/web`，按核验器文本分组展示，诊断决定状态。前端无法登记定理或提交核验结果。
 
 ## 编辑器核验
 

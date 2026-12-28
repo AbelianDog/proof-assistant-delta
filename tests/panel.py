@@ -1,0 +1,49 @@
+"""Exercise the local HTTP panel against a real Delta session."""
+from pathlib import Path
+import json
+import subprocess
+import sys
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+root = Path(__file__).resolve().parents[1]
+source = root / "examples/proofs/goals.delta"
+before = source.read_bytes()
+proc = subprocess.Popen([sys.executable, "-B", root/"src/panel.py", source,
+                         "--delta", Path(sys.argv[1]).resolve()], stdout=subprocess.PIPE,
+                        cwd=root, text=True)
+try:
+    url = proc.stdout.readline().strip()
+    assert url.startswith("http://127.0.0.1:")
+    origin = url.rsplit("/", 2)[0]
+
+    def check(item, site=origin):
+        request = Request(url+"check", data=json.dumps(item).encode(),
+                          headers={"Content-Type": "application/json", "Origin": site})
+        with urlopen(request, timeout=15) as response:
+            return json.load(response)
+
+    with urlopen(url, timeout=5) as page:
+        html = page.read().decode()
+        assert "NONCE" not in html and 'src="panel.js"' in html
+    with urlopen(url+"panel.js", timeout=5) as script:
+        assert b"acquireVsCodeApi" in script.read()
+    try:
+        check({}, "https://example.invalid")
+        raise AssertionError("accepted cross-origin request")
+    except HTTPError as error:
+        assert error.code == 403
+    initial = check({})
+    assert not initial["state"]["diagnostics"]
+    text = initial["text"]
+    draft = check({"text": text.replace("MP Link Given", "MP Link ?")})["state"]
+    assert draft["diagnostics"][0]["severity"] == 2
+    assert any("Goal 1 |- P" in view for view in draft["lines"].values())
+    bad = check({"text": text.replace("MP Link Given", "MP Link Link")})["state"]
+    assert bad["diagnostics"][0]["severity"] == 1
+    assert not check({"text": text})["state"]["diagnostics"]
+    assert source.read_bytes() == before
+    print("Browser panel HTTP integration passed")
+finally:
+    proc.terminate()
+    proc.wait(timeout=5)

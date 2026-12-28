@@ -14,7 +14,12 @@ def path_of(uri):
     url = urlsplit(uri)
     if url.scheme != "file" or url.netloc not in ("", "localhost"):
         raise ValueError("expected a local file URI")
-    path = Path(url2pathname(url.path))
+    # VS Code encodes the drive colon. Some Windows Python versions
+    # identify the drive before decoding percent escapes.
+    raw = url.path
+    if sys.platform == "win32":
+        raw = re.sub(r"^/([a-zA-Z])%3[aA]/", r"/\1:/", raw)
+    path = Path(url2pathname(raw))
     if not path.is_absolute() or any(c in str(path) for c in "\r\n\0"):
         raise ValueError("invalid local path")
     return path.resolve()
@@ -101,6 +106,7 @@ class Server:
         self.timer = self.active = None
         self.workers = {}
         self.hovers = {}
+        self.proof_states = False
         self.shutdown = False
 
     def publish(self, uri, version, diagnostics):
@@ -108,6 +114,9 @@ class Server:
         if version is not None:
             params["version"] = version
         send(method="textDocument/publishDiagnostics", params=params)
+        if self.proof_states and version is not None:
+            send(method="delta/proofState", params=dict(
+                **params, lines=self.hovers.get(uri, {})))
 
     def invalidate(self):
         self.generation += 1
@@ -211,6 +220,8 @@ class Server:
             if not uri:
                 raise ValueError("open a local workspace folder")
             self.root = path_of(uri)
+            options = params.get("initializationOptions")
+            self.proof_states = isinstance(options, dict) and options.get("proofStates") is True
             send(id=msg["id"], result=dict(
                 capabilities=dict(hoverProvider=True, textDocumentSync=dict(openClose=True, change=1,
                                                         save=dict(includeText=False))),

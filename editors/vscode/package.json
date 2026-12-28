@@ -1,0 +1,28 @@
+{
+  "name": "delta-proofs",
+  "displayName": "Delta Proofs",
+  "publisher": "delta-local",
+  "version": "0.44.0",
+  "description": "Interactive proof states for Delta",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:delta"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "languages": [{ "id": "delta", "aliases": ["Delta"], "extensions": [".delta"] }],
+    "commands": [{ "command": "delta.showProof", "title": "Delta: Show Proof State" }],
+    "menus": { "editor/title": [
+      { "command": "delta.showProof", "when": "resourceLangId == delta", "group": "navigation" }
+    ] },
+    "configuration": {
+      "title": "Delta",
+      "properties": {
+        "delta.python": { "type": "string", "default": "python", "scope": "machine", "description": "Python 3.10+ executable. Reload window after changing." },
+        "delta.executable": { "type": "string", "default": "", "scope": "machine", "description": "Absolute path to Delta. Defaults to delta in the workspace root. Reload window after changing." }
+      }
+    }
+  }
+}
