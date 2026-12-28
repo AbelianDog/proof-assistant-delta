@@ -65,16 +65,18 @@ translation Study: Delta.Syntax -> Folds {
                 Found(false,true) => v
             }
         }
-        private image($body:Ast)->Output {
+        private image($body:Ast,$l:Ast,$r:Ast)->Output {
             match $body {
-                Body(Zero,_,_) => O,
-                Body(S($a),$l,$r) => Up(image(Body($a,$l,$r))),
-                Body(Add($a,$b),$l,$r) => Plus(image(Body($a,$l,$r)),image(Body($b,$l,$r))),
-                Body(Mul($a,$b),$l,$r) => Times(image(Body($a,$l,$r)),image(Body($b,$l,$r))),
-                Body(Code.letter($i),$l,$r) => child($i,$l,$r),
-                Body(Code.formula($a),$l,$r) => child($a,$l,$r)
+                Zero => O,
+                S($a) => Up(image($a,$l,$r)),
+                Add($a,$b) => Plus(image($a,$l,$r),image($b,$l,$r)),
+                Mul($a,$b) => Times(image($a,$l,$r),image($b,$l,$r)),
+                Code.letter($i) => child($i,$l,$r),
+                Code.formula($a) => child($a,$l,$r)
             }
         }
-        image(select(branchesOf($p),$row))
+        match select(branchesOf($p),$row) {
+            Body($body,$l,$r) => image($body,$l,$r)
+        }
     }
 }

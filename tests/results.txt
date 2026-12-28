@@ -30,7 +30,7 @@ ok condition denies odd words
 ok no undeclared guard
 ok missing condition implementation
 ok condition implemented once
-ok unbounded condition is incomplete
+ok unbounded condition rejected
 ok explicit expr sigil
 ok explicit parameter sigil
 ok unknown meta
@@ -306,7 +306,14 @@ ok private return checked
 ok duplicate private name
 ok missing branch still fails through composition
 ok recursive decimal traversal reaches zero
-ok divergent branch remains incomplete
+ok mutual recursion descends through helper
+ok unused mutual loop rejected
+ok rebuilding parent rejected
+ok match subject cannot call itself
+ok unguarded digit drop rejected
+ok cross translation loop rejected
+ok alternating resets cannot fake descent
+ok divergent branch rejected
 ok composed expression and proof agree with sequential path
 ok composition retains unused constructor image
 ok right identity on expression and proof
@@ -644,7 +651,7 @@ ok conditional template replay
 ok conditional template tampered
 ok guard rechecked at instance
 ok recursive budget
-ok relative proof still uses fuel
+ok certificate cannot bypass structural descent
 ok pending tactic unavailable through use
 ok wrap required
 ok template rejects false closer
@@ -777,4 +784,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-779 tests passed
+786 tests passed

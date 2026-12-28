@@ -69,7 +69,7 @@ run('condition denies odd words',even.replace('Dot(Dot(End))','Dot(End)'),1,'con
 mutation('no undeclared guard',even,'where even','where other','undeclared condition')
 run('missing condition implementation',even.split('implement')[0]+'proof Two'+even.split('proof Two')[1],1,'missing condition implementation')
 run('condition implemented once',even+'implement Pairs.even { true }',1,'implemented condition')
-run('unbounded condition is incomplete',even.replace('even(tail($rest))','even($w)'),2,'Incomplete',fuel=300)
+run('unbounded condition rejected',even.replace('even(tail($rest))','even($w)'),1,'non-structural recursion',fuel=300)
 mutation('explicit expr sigil',names,'expr $x','expr x','expected $')
 mutation('explicit parameter sigil',first,'$a:Fm','a:Fm','expected $')
 mutation('unknown meta',names,'∀x, $p','∀x, $z','unknown metavariable')
@@ -681,7 +681,43 @@ mutation('duplicate private name',parity,'private choose','private even','duplic
 mutation('missing branch still fails through composition',parity,', 8 => true,\n                _ => false',', 8 => true','no matching case')
 recursive=parity.replace('match lastDigit($i)', 'match $i').replace('_ => false','_ => even(dropDigit($i))')
 run('recursive decimal traversal reaches zero',recursive,0,'Ticket(1729) ↦ Red')
-run('divergent branch remains incomplete',recursive.replace('dropDigit($i)','$i'),2,'Incomplete',fuel=200)
+# Check the full call graph before any program invocation.
+structural="""language Lists { L ::= Nil | Cons(L); }
+system S using Lists {}
+translation Strip: S -> S {
+    map peel($x:L)->L {
+        private again($y:L)->L { Strip.peel($y) }
+        match $x { Nil => Nil, Cons($tail) => again($tail) }
+    }
+}
+"""
+run('mutual recursion descends through helper',structural+"""
+expr $two:L = Cons(Cons(Nil));
+print Strip.peel($two);
+""",contains='Nil')
+mutation('unused mutual loop rejected',structural,'again($tail)','again($x)','non-structural recursion')
+mutation('rebuilding parent rejected',structural,'again($tail)','again(Cons($tail))','non-structural recursion')
+mutation('match subject cannot call itself',structural,'match $x','match Strip.peel($x)','non-structural recursion')
+mutation('unguarded digit drop rejected',recursive,'0 => true,','0 => even(dropDigit($i)),','non-structural recursion')
+run('cross translation loop rejected',"""
+language L { F ::= X; }
+system S using L {}
+translation First: S -> S { map f($x:F)->F { Second.g($x) } }
+translation Second: S -> S { map g($y:F)->F { First.f($y) } }
+""",1,'non-structural recursion')
+run('alternating resets cannot fake descent',"""
+language L { F ::= X | N(F); }
+system S using L {}
+translation Bad: S -> S {
+    map f($x:F,$y:F)->F {
+        match Pair($x,$y) {
+            Pair(N($a),X) => Bad.f($a,N(X)),
+            Pair(X,N($b)) => Bad.f(N(X),$b)
+        }
+    }
+}
+""",1,'non-structural recursion')
+run('divergent branch rejected',recursive.replace('dropDigit($i)','$i'),1,'non-structural recursion',fuel=200)
 compose=source('examples/translation/compose.delta')
 run('composed expression and proof agree with sequential path',compose,0,'PASS End.Compare = Red')
 run('composition retains unused constructor image',compose+"""
@@ -752,7 +788,7 @@ run('capture nested private dependency',parity+'print program(Direct.color);',0,
 run('reject unsupported proof map',compose+'print program(Direct.send);',1,'does not support proof maps')
 run('reject implicit reflection',tiny+numbering+'print program(Number.mp);',1,'unsupported ProgramV1 operation')
 run('reject unresolved calls',lesson14.replace('compose twice = Flip.once then Flip.once;', 'map twice($x:State)->State { Flip.unknown($x) }'),1,'unsupported ProgramV1 operation')
-run('no need to run the program',lesson14.replace('compose twice = Flip.once then Flip.once;', 'map twice($x:State)->State { Flip.twice($x) }'),0,'VERIFIED')
+run('no need to run the program',lesson14.replace('compose twice = Flip.once then Flip.once;', 'map twice($x:State)->State { match $x { Off => On } }'),0,'VERIFIED')
 archive=lesson14[lesson14.index('language Words'):lesson14.index('internalize')]
 small="""language L { State ::= On | Off; Name ::= identifier; }
 system S using L {
@@ -825,7 +861,7 @@ verify $run = Bits(Flip.twice($on));
 run('trace keeps failure',lesson15.replace('compose twice = Flip.once then Flip.once;',
     'map twice($x:State)->State { match $x { Off => On } }'),1,'no matching case')
 run('trace keeps budget exhaustion',lesson15.replace('compose twice = Flip.once then Flip.once;',
-    'map twice($x:State)->State { Flip.twice($x) }'),2,'Incomplete')
+    'map twice($x:State)->State { Flip.twice($x) }'),1,'non-structural recursion')
 mutation('structural label must take nat',lesson15,'Raw(nat,Data)','Raw(Data,Data)','sort mismatch')
 mutation('duplicate direct case',lesson15,'case "Off"','case "On"','duplicate structural case')
 mutation('direct constructors are exclusive',lesson15,'= Dark;','= Light;','ambiguous structural constructor')
@@ -924,7 +960,7 @@ loop=cpl_pa.split('    fold formula:')[0]+'''
 }
 '''
 total_test('self call on unchanged input cannot pass as a child call',loop+fold_logic+total,
-    'condition rejected #Folds.equation')
+    'non-structural recursion')
 mode=[]
 # Delta.Syntax: selecting a dependency keeps the outer program intact.
 lesson16=source('textbook/lessons/16.delta')
@@ -952,7 +988,7 @@ new=cpl_pa+library+study
 total_test('derive five witnesses from one package',new)
 total_test('derive changed letter witness',new.replace('Next($j) => S(S($j))','Next($j) => $j'))
 total_test('reject a forged derived witness',new.replace('$atom,$image) from','$atom,$zero) from'),'condition rejected #Folds.equation')
-total_test('reject a recursive call on the parent in witness construction',loop+library+study,'no matching case in #map.Study.witness.child')
+total_test('reject a recursive call on the parent in witness construction',loop+library+study,'non-structural recursion')
 names=['program','zero','next','falseImage','atom','image']
 values=internalization.output(exe,new+''.join('print $'+n+';' for n in names),2000000)[-len(names):]
 assert values[0]==formula_book, 'nested encoding changed the original structural representation'
@@ -1074,7 +1110,7 @@ translation Self: Panel -> Panel {
 translation Signal:''').replace('Signal(On)','Signal(Self(On))'),1,'ambiguous inline')
 run('inline resource exhaustion',lesson17.replace('fold color:', '''
     map loop($s:State)->Color { Signal.loop($s) }
-    fold color:''').replace('Signal.color(On)','Signal.loop(On)'),2,'Incomplete',fuel=150)
+    fold color:''').replace('Signal.color(On)','Signal.loop(On)'),1,'non-structural recursion',fuel=150)
 scopes='''language A scoped { F ::= X | F "+" F as Pair left 50; }
 language B scoped { F ::= X | F "+" F as Pair right 50; }
 language C scoped { F ::= X | F "+" F as Pair left 50; }

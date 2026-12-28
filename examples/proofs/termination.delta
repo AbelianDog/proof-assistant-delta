@@ -1,8 +1,8 @@
-// Same size, different phase. The only recursive edge is Cold(x) -> Hot(x).
+// An optional certificate records a structural call Cold(Hot(x)) -> Hot(x).
 language Work { Item ::= A | Cold(Item) | Hot(Item); }
 system S using Work {
     axiom Done($x:Item): Hot($x);
-    rule Heat($x:Item) { premise Hot($x); conclude Cold($x); }
+    rule Heat($x:Item) { premise Hot($x); conclude Cold(Hot($x)); }
 }
 
 // The meaning of WF belongs to this user theory. Edges are read as calls.
@@ -11,7 +11,7 @@ language Measures {
            | Decreases(Data) | WF(Data);
 }
 system Phase using Measures {
-    axiom Drop($x:Data): Decreases(Edge(Before($x),After($x)));
+    axiom Drop($x:Data): Decreases(Edge(Before(After($x)),After($x)));
     rule SingleEdge($e:Data) { premise Decreases($e); conclude WF(One($e)); }
 }
 representation Calls in Phase : Data {
@@ -28,4 +28,4 @@ tactic Solve in S requires $termination via Calls {
 }
 proof PhaseDrop in Phase : $termination := SingleEdge Drop;
 verify tactic Solve by proof Phase.PhaseDrop;
-proof Result in S : Cold(A) := tactic Solve;
+proof Result in S : Cold(Hot(A)) := tactic Solve;

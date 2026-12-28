@@ -34,14 +34,16 @@ translation Subset: NFA -> DFA {
                 Pair(_,Arc(_,_,_,$rest)) => scan($xs,$l,$rest,$out)
             }
         }
-        private close($xs:States,$es:Edges)->States {
-            match Pair($xs,scan($xs,Skip,$es,$xs)) {
-                Pair($s,$s) => $s,
-                Pair(_,$next) => close($next,$es)
+        // A changing scan adds a previously absent arc target.
+        private close($xs:States,$es:Edges,$left:Edges)->States {
+            match Pair($left,Pair($xs,scan($xs,Skip,$es,$xs))) {
+                Pair(End,_) => $xs,
+                Pair(_,Pair($s,$s)) => $s,
+                Pair(Arc(_,_,_,$tail),Pair(_,$next)) => close($next,$es,$tail)
             }
         }
         private move($xs:States,$b:Bit,$es:Edges)->States {
-            close(scan($xs,On($b),$es,Nil),$es)
+            close(scan($xs,On($b),$es,Nil),$es,$es)
         }
         private seen($xs:States,$rows:Rows)->Bool {
             match Pair($xs,$rows) {
@@ -50,22 +52,43 @@ translation Subset: NFA -> DFA {
                 Pair(_,Row(_,_,_,_,$rest)) => seen($xs,$rest)
             }
         }
-        // Register the row before following either edge. Nil is a real
-        // rejecting sink when reachable, even if the NFA has no arcs.
-        private visit($xs:States,$f:States,$es:Edges,$rows:Rows)->Rows {
-            match seen($xs,$rows) {
-                true => $rows,
-                false => follow($xs,move($xs,A,$es),move($xs,B,$es),$f,$es,$rows)
+        // Pop one DFS task. Register a new row before visiting A then B.
+        private push($s:States,$a:States,$b:States,$f:States,$todo:Pending,$rows:Rows)->Work {
+            Stack(Push($a,Push($b,$todo)),Row($s,final($s,$f),$a,$b,$rows))
+        }
+        private visit($s:States,$todo:Pending,$rows:Rows,$es:Edges,$f:States)->Work {
+            match seen($s,$rows) {
+                true => Stack($todo,$rows),
+                false => push($s,move($s,A,$es),move($s,B,$es),$f,$todo,$rows)
             }
         }
-        private follow($s:States,$a:States,$b:States,$f:States,$es:Edges,$rows:Rows)->Rows {
-            visit($b,$f,$es,visit($a,$f,$es,Row($s,final($s,$f),$a,$b,$rows)))
+        private step($w:Work,$es:Edges,$f:States)->Work {
+            match $w {
+                Stack(Stop,_) => $w,
+                Stack(Push($s,$todo),$rows) => visit($s,$todo,$rows,$es,$f)
+            }
+        }
+        // For m arcs there are at most 2^m selections of active arcs,
+        // plus the initial row. Each new row pushes two tasks.
+        // 3 + 2 * 2^m steps suffice, and an empty stack stops immediately.
+        private walk($left:Edges,$w:Work,$es:Edges,$f:States)->Work {
+            match Pair($left,$w) {
+                Pair(_,Stack(Stop,_)) => $w,
+                Pair(Arc(_,_,_,$tail),_) =>
+                    walk($tail,walk($tail,$w,$es,$f),$es,$f),
+                Pair(End,_) => step(step($w,$es,$f),$es,$f)
+            }
+        }
+        private start($s:States,$es:Edges,$f:States)->Work {
+            step(step(step(Stack(Push($s,Stop),Done),$es,$f),$es,$f),$es,$f)
         }
         private build($s:States,$f:States,$es:Edges)->Table {
-            Det($s,visit($s,$f,$es,Done))
+            match walk($es,start($s,$es,$f),$es,$f) {
+                Stack(Stop,$rows) => Det($s,$rows)
+            }
         }
         match $machine {
-            Nondet($q,$f,$es) => build(close(Cons($q,Nil),$es),$f,$es)
+            Nondet($q,$f,$es) => build(close(Cons($q,Nil),$es,$es),$f,$es)
         }
     }
 }

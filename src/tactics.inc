@@ -111,9 +111,8 @@ void tacticDef(Parser& p){
                 }
                 auto child=p.reference();
                 if(child==name){
-                    if(t.format.empty())
-                        require(structuralCall(result,premise),"recursive call needs a termination proof");
-                    else calls.args.emplace_back("#Call",vector<Tree>{result,premise});
+                    require(structuralCall(result,premise),"non-structural recursion in tactic "+name);
+                    if(!t.format.empty())calls.args.emplace_back("#Call",vector<Tree>{result,premise});
                 }else tacticOf(child,t.system);
                 require(boundPattern(premise,vars),"apply needs a goal-determined premise");
                 b.children.push_back(child);

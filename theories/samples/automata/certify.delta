@@ -66,16 +66,29 @@ implement Audit.covers {
         match $ok { true => Cons($q,$tail), false => $tail }
     }
     // DFS from the frontier, independent of the compiler's repeated scans.
-    private reach($todo:States,$seen:States,$es:Edges)->States {
-        match $todo {
-            Nil => $seen,
-            Cons($q,$tail) => expand(has($q,$seen),$q,$tail,$seen,$es)
+    // Pop every initial task and at most one task per epsilon edge:
+    // a state expands its outgoing arcs only on the first visit.
+    private bound($es:Edges,$todo:States)->States {
+        match $es {
+            End => $todo,
+            Arc(_,Skip,$q,$tail) => Cons($q,bound($tail,$todo)),
+            Arc(_,_,_,$tail) => bound($tail,$todo)
         }
     }
-    private expand($old:Bool,$q:State,$tail:States,$seen:States,$es:Edges)->States {
+    private reach($todo:States,$es:Edges)->States {
+        dfs(bound($es,$todo),$todo,Nil,$es)
+    }
+    private dfs($left:States,$todo:States,$seen:States,$es:Edges)->States {
+        match Frontier($left,$todo) {
+            Frontier(_,Nil) => $seen,
+            Frontier(Cons(_,$rest),Cons($q,$tail)) =>
+                expand($rest,has($q,$seen),$q,$tail,$seen,$es)
+        }
+    }
+    private expand($left:States,$old:Bool,$q:State,$tail:States,$seen:States,$es:Edges)->States {
         match $old {
-            true => reach($tail,$seen,$es),
-            false => reach(arcs($q,Skip,$es,$tail),Cons($q,$seen),$es)
+            true => dfs($left,$tail,$seen,$es),
+            false => dfs($left,arcs($q,Skip,$es,$tail),Cons($q,$seen),$es)
         }
     }
     private next($xs:States,$bit:Bit,$es:Edges)->States {
@@ -94,7 +107,7 @@ implement Audit.covers {
         match $hit { true => true, false => present($s,$tail) }
     }
     private step($x:States,$bit:Bit,$y:States,$es:Edges,$all:Rows)->Bool {
-        both(present($y,$all),same($y,reach(next($x,$bit,$es),Nil,$es)))
+        both(present($y,$all),same($y,reach(next($x,$bit,$es),$es)))
     }
     private rows($rs:Rows,$all:Rows,$es:Edges,$f:States)->Bool {
         match $rs {
@@ -110,7 +123,7 @@ implement Audit.covers {
         match $m {
             Det($start,$all) =>
                 both(present($start,$all),
-                both(same($start,reach(Cons($q,Nil),Nil,$es)),rows($all,$all,$es,$f)))
+                both(same($start,reach(Cons($q,Nil),$es)),rows($all,$all,$es,$f)))
         }
     }
     match $g { Nondet($q,$f,$es) => verify($d,$q,$f,$es) }
@@ -119,8 +132,8 @@ implement Audit.covers {
 // Consume a fragment in preorder. Repeated path variables enforce that
 // both exits, loops and connector edges touch exactly the right ports.
 implement Audit.layout {
-    private consume($part:Fragment)->Edges {
-        match $part {
+    private consume($expr:Rx,$path:Path,$edges:Edges)->Edges {
+        match Piece($expr,$path,$edges) {
             Piece(Void,_,$es) => $es,
             Piece(Eps,$p,Arc(Entry($p),Skip,Out($p),$es)) => $es,
             Piece(Lit($b),$p,Arc(Entry($p),On($b),Out($p),$es)) => $es,
@@ -129,22 +142,22 @@ implement Audit.layout {
                 Arc(Entry($p),Skip,Entry(R($p)),
                 Arc(Out(L($p)),Skip,Out($p),
                 Arc(Out(R($p)),Skip,Out($p),$es))))) =>
-                    consume(Piece($y,R($p),consume(Piece($x,L($p),$es)))),
+                    consume($y,R($p),consume($x,L($p),$es)),
             Piece(Cat($x,$y),$p,
                 Arc(Entry($p),Skip,Entry(L($p)),
                 Arc(Out(L($p)),Skip,Entry(R($p)),
                 Arc(Out(R($p)),Skip,Out($p),$es)))) =>
-                    consume(Piece($y,R($p),consume(Piece($x,L($p),$es)))),
+                    consume($y,R($p),consume($x,L($p),$es)),
             Piece(Star($x),$p,
                 Arc(Entry($p),Skip,Out($p),
                 Arc(Entry($p),Skip,Entry(L($p)),
                 Arc(Out(L($p)),Skip,Entry(L($p)),
                 Arc(Out(L($p)),Skip,Out($p),$es))))) =>
-                    consume(Piece($x,L($p),$es))
+                    consume($x,L($p),$es)
         }
     }
     match $g {
-        Nondet(Entry(Root),Cons(Out(Root),Nil),$es) => eq(consume(Piece($r,Root,$es)),End),
+        Nondet(Entry(Root),Cons(Out(Root),Nil),$es) => eq(consume($r,Root,$es),End),
         _ => false
     }
 }

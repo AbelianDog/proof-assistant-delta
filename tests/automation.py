@@ -59,14 +59,14 @@ proof Closed in PA : (x + Zero) + Zero = x := proof PA.Plus;
         replay("relative termination", calls, "PASS S.Result")
         run("missing certificate", calls.replace("verify tactic Solve by proof Phase.PhaseDrop;", ""),
             1, "unverified tactic termination")
-        run("wrong certificate", calls.replace(": $termination",": WF(One(Edge(Before(After(V)),After(After(V)))))"),
+        run("wrong certificate", calls.replace(": $termination",": WF(One(Edge(Before(After(After(V))),After(After(V)))))"),
             1, "wrong termination certificate")
         run("recursive fallback included", calls.replace("exact Done;", "exact Done; apply Heat { Solve; }"),
             1, "missing structural case")
-        run("modified recursive edge", calls.replace("premise Hot($x)", "premise Cold($x)"),
-            1, "mismatch")
-        run("no structural decrease", calls.replace(" requires $termination via Calls",""),
-            1, "termination proof")
+        run("modified recursive edge", calls.replace("premise Hot($x)", "premise Cold(Hot($x))"),
+            1, "non-structural recursion")
+        run("no structural decrease", calls.replace(" requires $termination via Calls","").replace("conclude Cold(Hot($x))","conclude Cold($x)"),
+            1, "non-structural recursion")
         run("cyclic certification", calls.replace("proof PhaseDrop", "proof Attack in S: Cold(A) := tactic Solve; proof PhaseDrop"),
             1, "unverified tactic termination")
 
@@ -97,7 +97,7 @@ tactic Solve in S {
             1, "disallowed witness step", "--check-prf="+str(witness))
         run("missing right subtree", base+tree.replace("B,A","B,C"), 1, "no successful")
         run("wrong child count", base.replace("Solve; Solve;","Solve;"), 1, "expected identifier")
-        run("self loop", base+"tactic Bad in S { apply Loop { Bad; } }", 1, "termination proof")
+        run("self loop", base+"tactic Bad in S { apply Loop { Bad; } }", 1, "non-structural recursion")
         run("unknown intermediate", base+"tactic Bad in S { apply MP { Solve; Solve; } }",
             1, "goal-determined premise")
         steps = """tactic Chain in S { apply MP { 1; Solve; } }
@@ -125,9 +125,9 @@ proof Test in Pairs:Dot(Dot(End)) := proof Pairs.Maybe;
         run("guard rechecked at instance",conditional_guard.replace(":Dot(Dot(End))",":Dot(End)"),
             1,"condition rejected")
         run("recursive budget",base+tree,2,"Incomplete","--fuel=12")
-        circular = calls.replace("premise Hot($x)", "premise Cold($x)").replace(
-            "Edge(Before($x),After($x))", "Edge(Before($x),Before($x))")
-        run("relative proof still uses fuel", circular, 2, "Incomplete", "--fuel=1600")
+        circular = calls.replace("premise Hot($x)", "premise Cold(Hot($x))").replace(
+            "Edge(Before(After($x)),After($x))", "Edge(Before(After($x)),Before(After($x)))")
+        run("certificate cannot bypass structural descent", circular, 1, "non-structural recursion")
         run("pending tactic unavailable through use", calls.replace("proof PhaseDrop",
             "tactic Other in S {use Solve;} proof PhaseDrop"), 1, "unverified tactic termination")
         run("wrap required", calls.replace("wrap($edges) = WF($edges);",""),

@@ -30,15 +30,18 @@ translation Positions: Codes -> ZFC {
         private skip($s:Word,$tail:Word)->Word {
             match $s { Read(_,$rest) => drop($rest,$tail) }
         }
-        private segment($s:Word,$x:Name,$y:Name,$k:Name)->Fm {
-            match $s {
-                Empty => Eq($x,$y),
-                Read($b,Empty) => And(next($x,$y),bit($b,$x)),
-                _ => Exists($k,And(segment(take($s,$s),$x,$k,$y),segment(drop($s,$s),$k,$y,$x)))
+        // Each split shortens both intervals. Keep the original spine as a depth bound.
+        private segment($left:Word,$s:Word,$x:Name,$y:Name,$k:Name)->Fm {
+            match Pair($left,$s) {
+                Pair(_,Empty) => Eq($x,$y),
+                Pair(_,Read($b,Empty)) => And(next($x,$y),bit($b,$x)),
+                Pair(Read(_,$tail),_) => Exists($k,And(
+                    segment($tail,take($s,$s),$x,$k,$y),
+                    segment($tail,drop($s,$s),$k,$y,$x)))
             }
         }
         Exists(n,Exists(m,And(Forall(z,Not(In(z,n))),
-            And(segment($word,n,m,l),And(In(m,i),Forall(l,Imp(In(l,i),Or(In(l,m),Eq(l,m)))))))))
+            And(segment($word,$word,n,m,l),And(In(m,i),Forall(l,Imp(In(l,i),Or(In(l,m),Eq(l,m)))))))))
     }
 }
 expr $codeR : Fm = translate Positions.formula($rc);

@@ -203,6 +203,7 @@ void implement(Parser& p,string name){
         auto key=a[0].tag;functions[key]=move(f);
     }
     p.ops=saved;
+    validateRecursion();
 }
 
 #include "lines.inc"

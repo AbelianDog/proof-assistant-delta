@@ -659,7 +659,9 @@ struct Runtime {
         }
         p.expect("}");
     }
+    #include "recursion.inc"
     Tree eval(const Tree&t,const Env&env,Tree* trace=nullptr){
+        validateRecursion();
         Frame frame(depth);tick();
         if(numeral(t))return t;
         string h=t.tag;
@@ -756,7 +758,7 @@ struct Runtime {
             else if(p.take("tactic"))tacticDef(p);
             else if(p.take("ruleset"))ruleSetDef(p);
             else if(p.take("proof"))proofDef(p);
-            else if(p.take("implement"))implement(p,p.reference());
+            else if(p.take("implement")){implement(p,p.reference());validateRecursion();}
             else if(p.take("translate"))translateBlock(p);
             else if(p.take("translation")){
                 string n=p.declaration();p.expect(":");string s=p.reference();p.expect("->");string d=p.reference();
@@ -774,6 +776,7 @@ struct Runtime {
                     else if(p.take("fold"))foldMap(p,n,s,d);
                     else{p.expect("map");function(p,n+".",s,d);}
                 }
+                validateRecursion();
             }else{
                 p.expect("print");
                 auto t=p.expr();p.expect(";");

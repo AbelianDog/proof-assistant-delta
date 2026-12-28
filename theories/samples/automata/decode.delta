@@ -1,6 +1,7 @@
 import "binary.delta";
 
 // Parsing consumes a prefix and returns both the value and the suffix.
+// A parallel word spine bounds recursive depth even after a helper parses a prefix.
 // No encoder is called. At top level only an empty suffix is accepted.
 system Codes using Automata {
     derive Recovery;
@@ -36,77 +37,86 @@ translation Decode: Codes -> Codes {
         private endpoint($b:Bit,$x:Path)->State {
             match $b { A => Entry($x), B => Out($x) }
         }
-        private states($w:Word)->Parsed {
-            match $w { Read(A,$s) => ListAt(Nil,$s), Read(B,$s) => head(state($s)) }
+        private states($w:Word,$limit:Word)->Parsed {
+            match Pair($limit,$w) {
+                Pair(_,Read(A,$s)) => ListAt(Nil,$s),
+                Pair(Read(_,$less),Read(B,$s)) => head($less,state($s))
+            }
         }
-        private head($p:Parsed)->Parsed {
-            match $p { StateAt($q,$s) => attach($q,states($s)) }
+        private head($left:Word,$p:Parsed)->Parsed {
+            match $p { StateAt($q,$s) => attach($q,states($s,$left)) }
         }
         private attach($q:State,$p:Parsed)->Parsed {
             match $p { ListAt($xs,$s) => ListAt(Cons($q,$xs),$s) }
         }
 
-        private rows($w:Word)->Parsed {
-            match $w { Read(A,$s) => RowsAt(Done,$s), Read(B,$s) => key(states($s)) }
+        private rows($w:Word,$limit:Word)->Parsed {
+            match Pair($limit,$w) {
+                Pair(_,Read(A,$s)) => RowsAt(Done,$s),
+                Pair(Read(_,$less),Read(B,$s)) => key($less,states($s,$s))
+            }
         }
         private flag($b:Bit)->Flag { match $b { A => No, B => Yes } }
-        private key($p:Parsed)->Parsed {
-            match $p { ListAt($q,Read($b,$s)) => first($q,flag($b),states($s)) }
+        private key($left:Word,$p:Parsed)->Parsed {
+            match $p { ListAt($q,Read($b,$s)) => first($left,$q,flag($b),states($s,$s)) }
         }
-        private first($q:States,$f:Flag,$p:Parsed)->Parsed {
-            match $p { ListAt($a,$s) => second($q,$f,$a,states($s)) }
+        private first($left:Word,$q:States,$f:Flag,$p:Parsed)->Parsed {
+            match $p { ListAt($a,$s) => second($left,$q,$f,$a,states($s,$s)) }
         }
-        private second($q:States,$f:Flag,$a:States,$p:Parsed)->Parsed {
-            match $p { ListAt($b,$s) => row($q,$f,$a,$b,rows($s)) }
+        private second($left:Word,$q:States,$f:Flag,$a:States,$p:Parsed)->Parsed {
+            match $p { ListAt($b,$s) => row($q,$f,$a,$b,rows($s,$left)) }
         }
         private row($q:States,$f:Flag,$a:States,$b:States,$p:Parsed)->Parsed {
             match $p { RowsAt($r,$s) => RowsAt(Row($q,$f,$a,$b,$r),$s) }
         }
         private table($p:Parsed)->Description {
-            match $p { ListAt($q,$s) => finish($q,rows($s)) }
+            match $p { ListAt($q,$s) => finish($q,rows($s,$s)) }
         }
         private finish($q:States,$p:Parsed)->Description {
             match $p { RowsAt($r,Empty) => Program(Det($q,$r)) }
         }
 
-        private arcs($w:Word)->Parsed {
-            match $w { Read(A,$s) => ArcsAt(End,$s), Read(B,$s) => label(state($s)) }
-        }
-        private label($p:Parsed)->Parsed {
-            match $p {
-                StateAt($q,Read(A,$s)) => dest($q,Skip,state($s)),
-                StateAt($q,Read(B,Read($b,$s))) => dest($q,On($b),state($s))
+        private arcs($w:Word,$limit:Word)->Parsed {
+            match Pair($limit,$w) {
+                Pair(_,Read(A,$s)) => ArcsAt(End,$s),
+                Pair(Read(_,$less),Read(B,$s)) => label($less,state($s))
             }
         }
-        private dest($q:State,$l:Label,$p:Parsed)->Parsed {
-            match $p { StateAt($r,$s) => arc($q,$l,$r,arcs($s)) }
+        private label($left:Word,$p:Parsed)->Parsed {
+            match $p {
+                StateAt($q,Read(A,$s)) => dest($left,$q,Skip,state($s)),
+                StateAt($q,Read(B,Read($b,$s))) => dest($left,$q,On($b),state($s))
+            }
+        }
+        private dest($left:Word,$q:State,$l:Label,$p:Parsed)->Parsed {
+            match $p { StateAt($r,$s) => arc($q,$l,$r,arcs($s,$left)) }
         }
         private arc($q:State,$l:Label,$r:State,$p:Parsed)->Parsed {
             match $p { ArcsAt($es,$s) => ArcsAt(Arc($q,$l,$r,$es),$s) }
         }
         private graph($p:Parsed)->Description {
-            match $p { StateAt($q,$s) => finals($q,states($s)) }
+            match $p { StateAt($q,$s) => finals($q,states($s,$s)) }
         }
         private finals($q:State,$p:Parsed)->Description {
-            match $p { ListAt($xs,$s) => machine($q,$xs,arcs($s)) }
+            match $p { ListAt($xs,$s) => machine($q,$xs,arcs($s,$s)) }
         }
         private machine($q:State,$xs:States,$p:Parsed)->Description {
             match $p { ArcsAt($es,Empty) => Machine(Nondet($q,$xs,$es)) }
         }
-        private tree($w:Word)->Parsed {
-            match $w {
-                Read(A,Read(A,Read(A,$s))) => TreeAt(Void,$s),
-                Read(A,Read(A,Read(B,$s))) => TreeAt(Eps,$s),
-                Read(A,Read(B,Read($b,$s))) => TreeAt(Lit($b),$s),
-                Read(B,Read(A,Read($b,$s))) => left($b,tree($s)),
-                Read(B,Read(B,Read(A,$s))) => star(tree($s))
+        private tree($w:Word,$limit:Word)->Parsed {
+            match Pair($limit,$w) {
+                Pair(Read(_,$less),Read(A,Read(A,Read(A,$s)))) => TreeAt(Void,$s),
+                Pair(Read(_,$less),Read(A,Read(A,Read(B,$s)))) => TreeAt(Eps,$s),
+                Pair(Read(_,$less),Read(A,Read(B,Read($b,$s)))) => TreeAt(Lit($b),$s),
+                Pair(Read(_,$less),Read(B,Read(A,Read($b,$s)))) => left($less,$b,tree($s,$less)),
+                Pair(Read(_,$less),Read(B,Read(B,Read(A,$s)))) => star(tree($s,$less))
             }
         }
         private star($p:Parsed)->Parsed {
             match $p { TreeAt($x,$s) => TreeAt(Star($x),$s) }
         }
-        private left($b:Bit,$p:Parsed)->Parsed {
-            match $p { TreeAt($x,$s) => right($b,$x,tree($s)) }
+        private left($left:Word,$b:Bit,$p:Parsed)->Parsed {
+            match $p { TreeAt($x,$s) => right($b,$x,tree($s,$left)) }
         }
         private right($b:Bit,$x:Rx,$p:Parsed)->Parsed {
             match $p { TreeAt($y,$s) => TreeAt(node($b,$x,$y),$s) }
@@ -118,9 +128,9 @@ translation Decode: Codes -> Codes {
             match $p { TreeAt($x,Empty) => Pattern($x) }
         }
         match $word {
-            Read(A,$s) => table(states($s)),
+            Read(A,$s) => table(states($s,$s)),
             Read(B,Read(A,$s)) => graph(state($s)),
-            Read(B,Read(B,$s)) => pattern(tree($s))
+            Read(B,Read(B,$s)) => pattern(tree($s,$s))
         }
     }
 }

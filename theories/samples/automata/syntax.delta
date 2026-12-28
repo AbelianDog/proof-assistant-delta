@@ -12,6 +12,8 @@ language Automata {
     Flag ::= Yes | No;
     Rows ::= Done | Row(States,Flag,States,States,Rows);
     Table ::= Det(States,Rows);
+    Pending ::= Stop | Push(States,Pending);
+    Work ::= Stack(Pending,Rows) | Frontier(States,States);
     Cursor ::= Triple(States,Word,Rows);
     Fragment ::= Piece(Rx,Path,Edges);
     Certificate ::= Frame(Graph,Table) | Wiring(Rx,Graph) | Compiled(Rx,Table);
