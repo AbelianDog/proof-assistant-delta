@@ -87,8 +87,7 @@ struct Parser{
     int depth=0;
     string file;
     Parser()=default;
-    Parser(string path):file(path){
-        ifstream f(path);require(bool(f),"cannot open "+path);
+    void tokenize(istream& f){
         string line;int n=0;
         while(getline(f,line)){
             ++n;
@@ -99,7 +98,7 @@ struct Parser{
                 size_t j=i++;
                 if(c=='"'){
                     auto end=line.find('"',i);
-                    require(end!=string::npos,"unterminated symbol");
+                    require(end!=string::npos,file+":"+to_string(n)+": unterminated symbol");
                     i=end+1;
                 }else if(c>=128){
                     while(i<line.size()&&((unsigned char)line[i]&192)==128)++i;

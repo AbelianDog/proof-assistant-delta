@@ -5,6 +5,43 @@ vector<string> loading;
 vector<Parser> orderedFiles;
 set<string> privateNames,imports;
 string currentModule;
+filesystem::path workspace;
+map<filesystem::path,string> buffers;
+
+// The editor starts us in the workspace. Only read local Delta sources.
+filesystem::path editorPath(const filesystem::path& path){
+    auto relative=path.lexically_normal().lexically_relative(workspace);
+    require(!relative.empty()&&*relative.begin()!=".."&&relative.extension()==".delta",
+            "expected a .delta file in the workspace");
+    auto resolved=filesystem::weakly_canonical(workspace/relative);
+    relative=resolved.lexically_relative(workspace);
+    require(!relative.empty()&&*relative.begin()!=".."&&relative.extension()==".delta",
+            "import outside workspace");
+    return resolved;
+}
+void editorInput(istream& input){
+    brief=true;
+    workspace=filesystem::canonical(filesystem::current_path());
+    // LF-delimited UTF-8 paths, then a byte count and exactly that many bytes.
+    string entry,path,size;
+    require(bool(getline(input,entry))&&!entry.empty(),"missing editor entry");
+    size_t remaining=64*1024*1024;
+    while(getline(input,path)){
+        require(!path.empty()&&bool(getline(input,size))&&!size.empty()&&
+                size.find_first_not_of("0123456789")==string::npos,"invalid editor buffer");
+        auto n=stoull(size);
+        require(n<=remaining,"editor input too large");
+        remaining-=n;
+        string source(n,'\0');
+        require(bool(input.read(source.data(),n)),"truncated editor buffer");
+        require(buffers.emplace(editorPath(filesystem::u8path(path)),move(source)).second,
+                "duplicate editor buffer");
+    }
+    auto mainFile=editorPath(filesystem::u8path(entry));
+    require(buffers.count(mainFile),"missing editor buffer");
+    fuel=20000000000ULL;
+    discover(mainFile);
+}
 
 bool visible(const string& name)const{
     auto dot=name.find('.');
@@ -21,9 +58,11 @@ bool visible(const string& name)const{
 
 string discover(const filesystem::path& path){
     error_code ec;
-    auto canonical=filesystem::canonical(path,ec);
-    require(!ec&&filesystem::is_regular_file(canonical),"cannot open "+path.string());
-    auto file=canonical.string();
+    auto canonical=workspace.empty()?filesystem::canonical(path,ec):editorPath(path);
+    auto buffer=buffers.find(canonical);
+    if(ec||(buffer==buffers.end()&&!filesystem::is_regular_file(canonical)))
+        throw runtime_error("cannot open "+(workspace.empty()?path.string():path.u8string()));
+    auto file=workspace.empty()?canonical.string():canonical.u8string();
     if(loadedFiles.count(file))return loadedFiles.at(file);
     if(find(loading.begin(),loading.end(),file)!=loading.end()){
         string chain;
@@ -32,7 +71,16 @@ string discover(const filesystem::path& path){
     }
     if(loading.size()>=128)throw Limit{};
     loading.push_back(file);
-    Parser p(file);
+    Parser p;
+    p.file=file;
+    if(buffer!=buffers.end()){
+        istringstream stream(buffer->second);
+        p.tokenize(stream);
+    }else{
+        ifstream stream(canonical);
+        require(bool(stream),"cannot open "+file);
+        p.tokenize(stream);
+    }
     try{
         if(p.take("module")){
             p.module=p.name();p.expect(";");
@@ -45,7 +93,8 @@ string discover(const filesystem::path& path){
             require(p.quoted(),"expected quoted import path");
             auto raw=p.peek();++p.pos;p.expect(";");
             require(raw.size()>2,"empty import path");
-            auto dep=discover(canonical.parent_path()/raw.substr(1,raw.size()-2));
+            auto name=raw.substr(1,raw.size()-2);
+            auto dep=discover(canonical.parent_path()/(workspace.empty()?filesystem::path(name):filesystem::u8path(name)));
             if(!dep.empty())p.direct.insert(dep);
         }
         loading.pop_back();

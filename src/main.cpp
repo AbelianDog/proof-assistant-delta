@@ -1,4 +1,8 @@
 #include "core.hpp"
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#endif
 
 struct Runtime {
     bool brief=false;
@@ -790,7 +794,12 @@ int main(int argc,char**argv){
     r.sorts.emplace("nat","");
     if(argc<2){cerr<<"delta [--brief] [--fuel=N] [--prf=FILE|--save-prf=FILE|--check-prf=FILE] file.delta ...\n";return 1;}
     try{
-        for(int i=1;i<argc;i++){
+        if(argc==2&&string(argv[1])=="--editor"){
+#ifdef _WIN32
+            _setmode(_fileno(stdin),_O_BINARY);
+#endif
+            r.editorInput(cin);
+        }else for(int i=1;i<argc;i++){
             string file=argv[i];
             if(file=="--brief"){r.brief=true;continue;}
             if(file.rfind("--fuel=",0)==0){r.fuel=stoull(file.substr(7));continue;}

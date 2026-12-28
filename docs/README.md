@@ -6,6 +6,7 @@
 
 | 想了解什么 | 建议顺序 |
 |---|---|
+| 交互式核验 | [运行时与 LSP 设计、接入和验证](INTERACTIVE.md) |
 | 初次使用 | [教材与独立练习](../textbook/README.md) → [示例目录](../examples/README.md) |
 | 为什么要研究形式系统之间的关系 | [研究纲领](../PHILOSOPHY.md) → [四个短实验](../theories/samples/README.md) |
 | 翻译如何处理程序本身 | [逐行讲解](translation/SYNTAX_GUIDE.md) → [程序包、编码和回读](translation/INTERNALIZATION.md) |

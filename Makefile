@@ -4,6 +4,8 @@ delta: src/main.cpp src/core.hpp src/syntax.inc src/recursion.inc src/modules.in
 	$(CXX) $(CXXFLAGS) src/main.cpp -o delta
 test: delta
 	python3 tests/test.py ./delta
+test-lsp: delta
+	python3 -B tests/lsp.py ./delta
 clean:
 	rm -f delta
-.PHONY: test clean
+.PHONY: test test-lsp clean
