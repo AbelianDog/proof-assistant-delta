@@ -15,6 +15,9 @@ assert.match(link.rule.tex,/^\\dfrac\{\}/)
 assert.match(math(link),/<mfrac>/)
 const guarded='rule R { premise $x; where fresh($x,$p); where second($x); conclude $p; }'
 const r=index(guarded)(5)
+assert.equal(r.rule.conclusion,'$p')
+assert.equal(r.rule.premises,'$x')
+assert.equal(r.rule.conditions,'fresh($x,$p), second($x)')
 assert.match(r.rule.plain,/─+  fresh\(\$x,\$p\), second\(\$x\)/)
 assert.match(math(r),/<\/mfrac>.*fresh/)
 assert.equal(index('rule R { premise P; }')(5).rule,undefined)
@@ -40,6 +43,15 @@ const text = [
   'proof Last in Two : A := ?;'
 ].join('\r\n')
 const find = index(text)
+const indexed='language L { F ::= ident::BigLetter[nat]; } A123'
+assert.equal(index(indexed)(indexed.indexOf('nat')).text,'ident::BigLetter[nat]')
+assert.match(index(indexed)(indexed.indexOf('A123')).detail,/L.F · ident::BigLetter\[nat\]/)
+assert.doesNotMatch(index(text+' A123')(text.length+1).detail,/L.F · ident::BigLetter/)
+for(let i=0;i<'ident::BigLetter'.length;i++){
+  const family=find(text.indexOf('ident::BigLetter')+i)
+  assert.equal(family.text,'ident::BigLetter')
+  assert.match(family.detail,/A–Z\nL.F/)
+}
 assert.match(find(text.indexOf('Common;')).detail,/Common: A/)
 assert.doesNotMatch(find(text.lastIndexOf('Common;')).detail,/Common: A/)
 assert.match(find(text.lastIndexOf('Common;')).detail,/Common: B/)

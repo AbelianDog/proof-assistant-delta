@@ -1,6 +1,8 @@
-# Delta 0.44.2
+# Delta 0.45.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.45.0 加入[浏览器界面设计器](docs/INTERACTIVE.md#调整设计)。运行 `python -B src/panel.py examples/proofs/goals.delta`，点击“调整设计”即可预览并导出 JSON。词条现在能识别整个 `ident::BigLetter`。
 
 0.44.2 在证明面板和浏览器中用本地 KaTeX 排版公理与推理规则。浏览器悬停延迟为 350 毫秒。VS Code 原生浮窗用等宽横线，延迟由编辑器设置控制。
 

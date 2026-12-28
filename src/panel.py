@@ -62,10 +62,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.valid(""):
             page = (WEB / "index.html").read_text(encoding="utf-8")
+            page = page.replace("</body>", '<script nonce="NONCE" src="design.js"></script></body>')
             page = page.replace("NONCE", secrets.token_hex(16)).replace("ASSET/", "")
             self.reply(page.encode(), "text/html")
         elif self.valid("panel.js"):
             self.reply((WEB / "panel.js").read_bytes(), "text/javascript")
+        elif self.valid("design.js"):
+            self.reply((WEB / "design.js").read_bytes(), "text/javascript")
         elif self.valid("words.js"):
             self.reply((WEB / "words.js").read_bytes(), "text/javascript")
         elif self.valid("katex.min.js"):

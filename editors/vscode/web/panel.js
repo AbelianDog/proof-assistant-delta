@@ -21,15 +21,20 @@ function card(title,text,kind='') {
   info.append(heading,content)
 }
 
-function showWord(node,word) {
-  if (!word.rule) { node.textContent=word.detail; return }
-  node.textContent=word.rule.label
+function showWord(node,word,hover=false) {
+  if (window.designer) return window.designer.format(node,word,hover)
+  if (hover) node.append(word.text+' · ')
+  if (!word.rule) { node.append(word.detail); return }
+  node.append(word.rule.label)
+  showMath(node,word.rule)
+}
+function showMath(node,rule) {
   const math=document.createElement('span')
   math.className='inference'
   try {
-    katex.render(word.rule.tex,math,{output:'mathml',trust:false,strict:'ignore'})
+    katex.render(rule.tex,math,{output:'mathml',trust:false,strict:'ignore'})
   } catch {
-    math.textContent=word.rule.plain
+    math.textContent=rule.plain
   }
   node.append(math)
 }
@@ -60,15 +65,15 @@ function render({name,line,state,failure,word}) {
   if (open.length) {
     const row = open.includes(String(line)) ? line : Number(open[0])
     const [target,...rest] = state.lines[row].split('\n')
-    card('第 '+(row+1)+' 行 · 证明目标',target)
+    card('第 '+(row+1)+' 行 · '+(window.designer?.label('goal')??'证明目标'),target)
     const facts = rest.filter(x=>/^\d+\. /.test(x))
-    if (facts.length) card('可用前提',facts.join('\n'))
+    if (facts.length) card(window.designer?.label('facts')??'可用前提',facts.join('\n'))
     for (const goal of rest.slice(facts.length)) {
       const split = goal.indexOf(' |- ')
       card(split<0?'待证项':goal.slice(0,split),split<0?goal:goal.slice(split+4),'goal')
     }
   } else if (problem) card('诊断',problem.message,'goal')
-  else if (!here) card('第 '+(line+1)+' 行','将光标移到具体证明或编号步骤，查看已核验的结论。')
+  else if (!here) card('第 '+(line+1)+' 行',window.designer?.label('help')??'将光标移到具体证明或编号步骤，查看已核验的结论。')
 }
 
 let current = {}, revision = 0, timer
@@ -91,8 +96,8 @@ function mark(word,event) {
   Object.assign(highlight.style,{left:x-area.left+'px',top:y-area.top+'px',width:w+'px',height:h+'px'})
   highlight.hidden = false
   if (event) {
-    showWord(tip,word)
-    tip.prepend(word.text+' · ')
+    tip.replaceChildren()
+    showWord(tip,word,true)
     tip.hidden = false
     tip.style.left = Math.max(4,Math.min(box.left,innerWidth-tip.offsetWidth-10))+'px'
     tip.style.top = (box.bottom+tip.offsetHeight+8<innerHeight ? box.bottom+5 :
@@ -106,6 +111,7 @@ function cursor() {
   }
   const offset = input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd
   caret = inspect(offset,true)
+  window.designer?.preview()
   mark(caret)
   render({...current,word:caret,line:input.value.slice(0,offset).split('\n').length-1})
 }
@@ -161,7 +167,7 @@ if (host) {
     hoverTimer=setTimeout(()=>{
       tip.dataset.offset=String(word.start)
       mark(word,event)
-    },350)
+    },window.designer?.delay()??350)
   }
   function pointerWord(event) {
     mirror.classList.add('probe')

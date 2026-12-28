@@ -32,7 +32,7 @@ function inference(entry) {
     ({'\\':'\\textbackslash{}','~':'\\textasciitilde{}','^':'\\textasciicircum{}'}[c] || '\\'+c))+'}'
   const tex='\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
     (side?'\\quad '+literal(side):'')
-  return {tex,plain}
+  return {tex,plain,premises:top,conclusion:bottom,conditions:side}
 }
 
 // A source index for display only. Never infer proof validity from a match.
@@ -55,6 +55,8 @@ function deltaWords(source) {
   const kinds = {language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
     translation:'翻译',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
   const tokens = [], defs = new Map(), stack = [], families = []
+  const descriptions = {BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
+    BigWord:'全大写字母的词',SmallWord:'全小写字母的词',Capitalized:'首字母大写，其后为小写字母',Any:'以字母开头的标识符'}
   const names = {SmallLetter:/^[a-z]$/,BigLetter:/^[A-Z]$/,SmallWord:/^[a-z]+$/,
     BigWord:/^[A-Z]+$/,Capitalized:/^[A-Z][a-z]+$/,Any:/^[a-zA-Z]/}
   let row = 1
@@ -109,8 +111,18 @@ function deltaWords(source) {
       const end=t.boundary
       for (let j=i+2;j<end;j++) {
         const name = at(j)
-        if (name==='ident' && at(j+1)===':' && at(j+2)===':' && Object.hasOwn(names,at(j+3)))
-          families.push({sort:k,language,kind:at(j+3),row:tokens[j].row})
+        if (name==='ident' && at(j+1)===':' && at(j+2)===':' && Object.hasOwn(names,at(j+3))) {
+          const indexed=at(j+4)==='[' && at(j+5)==='nat' && at(j+6)===']'
+          const family={sort:k,language,kind:at(j+3),row:tokens[j].row,indexed}
+          families.push(family)
+          const last=indexed?j+6:j+3
+          const start=tokens[j].start,end=tokens[last].end
+          if (tokens[last].row===family.row) {
+            const word={start,end,text:source.slice(start,end),kind:'标识符类别',owner:language,row:family.row,
+              detail:descriptions[family.kind]+(indexed?'，可带数字后缀':'')+'\n'+language+'.'+k+' · 第 '+family.row+' 行'}
+            for(let n=j;n<=last;n++) tokens[n].family=word
+          }
+        }
         if (name.startsWith('"')) add(name.slice(1,-1),'记号',i,end,language)
         if (at(j-1)==='as' || (['|','::='].includes(at(j-1)) && name!==k && name!=='ident' && /^[A-Za-z_]/.test(name)))
           add(name,'构造子',i,end,language)
@@ -135,6 +147,7 @@ function deltaWords(source) {
     let t=tokens[lo-1]
     if (trailing && t?.start===offset && /^[;(),{}]$/.test(t.text)) t=tokens[lo-2]
     if (!t || offset>t.end || (!trailing && offset===t.end) || /^[;(),{}]$/.test(t.text)) return
+    if(t.family) return t.family
     const {start,end,text}=t
     const name = text.replace(/^"|"$/g,'')
     let matches = (defs.get(name)||[]).filter(d=>!d.scope || (start>=d.scope[0] && start<d.scope[1]))
@@ -152,13 +165,14 @@ function deltaWords(source) {
     else if (/^\d+$/.test(name)) detail='数字'
     else if (name.startsWith('$')) detail='元变量或表达式引用'
     else {
-      const options = families.filter(f=>names[f.kind].test(name)).slice(0,4)
+      const options = families.filter(f=>names[f.kind].test(f.indexed?name.replace(/\d+$/,''):name)).slice(0,4)
       detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
-        f.language+'.'+f.sort+' · ident::'+f.kind+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
+        f.language+'.'+f.sort+' · ident::'+f.kind+(f.indexed?'[nat]':'')+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
     const rule=matches.length===1?inference(matches[0]):undefined
     if(rule) rule.label=detail.split('\n')[0]
-    return {start,end,text,detail,rule}
+    const entry=matches.length===1?matches[0]:null
+    return {start,end,text,detail,rule,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
 }
 if (typeof module!=='undefined') module.exports=deltaWords

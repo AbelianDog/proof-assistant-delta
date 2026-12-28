@@ -1,12 +1,12 @@
 # Delta 交互式核验与运行时设计
 
-## 0.44.2 快速开始
+## 0.45.0 快速开始
 
 准备 Python 3.10+ 和本地编译的 Delta。以下命令在仓库根目录运行。只打开信任的项目和核验器。
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.44.2.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.45.0.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -18,6 +18,24 @@ python -B src/panel.py examples/proofs/goals.delta
 ```
 
 打开终端打印的完整网址。左边临时编辑源码，右边查看同样的证明状态。可用 `--delta 路径` 指定核验器。服务只监听本机，不要分享网址。一次只编辑一个文件，导入依赖从磁盘读取。点击“从磁盘重读”会放弃临时修改。需要保留的内容请复制到编辑器，终端按 Ctrl+C 停止服务。
+
+### 调整设计
+
+在浏览器右上角点击“调整设计”。展开“布局与字体”“颜色”“悬停与公式”或“页面文字”，直接拖动滑块、选择颜色或编辑文案。收起侧栏可看完整宽度下的效果。窄屏自动上下排列。
+
+在“提示内容与顺序”里点进一个模板，再点击字段按钮。普通文字会原样显示。比如将规则浮窗改成下面的内容，再从预览下拉框选择“含侧条件的规则”。
+
+```text
+{owner} · {word}  第 {line} 行
+{formula}
+前提：{premises}
+结论：{conclusion}
+侧条件：{conditions}
+```
+
+选择“光标所在词”可以预览自己的声明。没有对应内容的字段会留空。规则、公理、其他词条以及证明面板的词条可分别设置。模板不执行 HTML、脚本或自定义 LaTeX。
+
+点击“导出 JSON”下载 `delta-panel.json`，下次打开网页可用“导入”还原。配置包含自定义文字，不自动包含源码。刷新前请导出。设计仅在当前浏览器页面生效，核验结果和诊断仍来自 Delta。
 
 ### 查看一个词
 

@@ -26,6 +26,9 @@ try:
     with urlopen(url, timeout=5) as page:
         html = page.read().decode()
         assert "NONCE" not in html and 'src="panel.js"' in html
+        assert 'src="design.js"' in html
+    with urlopen(url+"design.js", timeout=5) as script:
+        assert b"delta-panel/1" in script.read()
         assert html.index('src="katex.min.js"') < html.index('src="words.js"') < html.index('src="panel.js"')
     with urlopen(url+"katex.min.js", timeout=5) as script:
         assert b"renderToString" in script.read()
