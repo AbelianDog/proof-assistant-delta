@@ -1,5 +1,40 @@
 'use strict'
 
+function inference(entry) {
+  const {kind,snippet}=entry
+  const source=snippet.replace(/\/\/[^\n]*/g,' ').replace(/\s+/g,' ')
+  const premises=[],conditions=[]
+  let bottom
+  if(kind==='公理') bottom=source.match(/^axiom [\w.]+\s*(?:\([^()]*\))?\s*:\s*([^;]+);$/)?.[1]
+  else if(kind==='规则') {
+    const body=source.match(/\{([^{}]*)\}$/)?.[1]
+    if (!body) return
+    for(const part of body.split(';')) {
+      if(!part.trim()) continue
+      const m=part.trim().match(/^(premise|where|conclude) (.+)$/)
+      if(!m) return
+      if(m[1]==='premise') premises.push(m[2])
+      else if(m[1]==='where') conditions.push(m[2])
+      else if(!bottom) bottom=m[2]
+      else return
+    }
+  }
+  if(!bottom) return
+  const top=premises.join('    '),side=conditions.join(', ')
+  const width=Math.max(top.length,bottom.length)+2
+  const center=s=>' '.repeat(Math.floor((width-s.length)/2))+s
+  const plain=(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(bottom)
+  // Only generated commands enter KaTeX. Object-language symbols are data.
+  const commands={'→':'to','∀':'forall','∃':'exists','¬':'neg','∧':'land','∨':'lor','↔':'leftrightarrow',
+    '⊥':'bot','⊤':'top','∈':'in','⊢':'vdash','⇒':'Rightarrow','≤':'le','≥':'ge','≠':'ne'}
+  const literal=s=>'\\text{'+s.replace(/[\\{}$%#&_~^→∀∃¬∧∨↔⊥⊤∈⊢⇒≤≥≠]/g,c=>
+    commands[c]?'}\\'+commands[c]+' \\text{':
+    ({'\\':'\\textbackslash{}','~':'\\textasciitilde{}','^':'\\textasciicircum{}'}[c] || '\\'+c))+'}'
+  const tex='\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
+    (side?'\\quad '+literal(side):'')
+  return {tex,plain}
+}
+
 // A source index for display only. Never infer proof validity from a match.
 function deltaWords(source) {
   const help = {
@@ -121,7 +156,9 @@ function deltaWords(source) {
       detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
         f.language+'.'+f.sort+' · ident::'+f.kind+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
-    return {start,end,text,detail}
+    const rule=matches.length===1?inference(matches[0]):undefined
+    if(rule) rule.label=detail.split('\n')[0]
+    return {start,end,text,detail,rule}
   }
 }
 if (typeof module!=='undefined') module.exports=deltaWords

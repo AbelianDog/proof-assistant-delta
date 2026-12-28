@@ -68,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply((WEB / "panel.js").read_bytes(), "text/javascript")
         elif self.valid("words.js"):
             self.reply((WEB / "words.js").read_bytes(), "text/javascript")
+        elif self.valid("katex.min.js"):
+            self.reply((WEB / "katex.min.js").read_bytes(), "text/javascript")
         else:
             self.send_error(404)
 

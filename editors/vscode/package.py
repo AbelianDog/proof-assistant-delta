@@ -28,6 +28,7 @@ types = """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-
 <Default Extension="json" ContentType="application/json"/>
 <Default Extension="html" ContentType="text/html"/>
 <Default Extension="py" ContentType="text/plain"/>
+<Default Extension="txt" ContentType="text/plain"/>
 <Default Extension="js" ContentType="text/javascript"/>
 </Types>"""
 with ZipFile(out, "w", ZIP_DEFLATED) as bundle:
@@ -36,4 +37,6 @@ with ZipFile(out, "w", ZIP_DEFLATED) as bundle:
     for file in ("package.json", "extension.js", "client.js", "web/index.html", "web/panel.js", "web/words.js"):
         bundle.write(folder / file, "extension/" + file)
     bundle.write(root / "src/lsp.py", "extension/lsp.py")
+    for name in ("katex.min.js", "KaTeX-LICENSE.txt"):
+        bundle.write(folder / "web" / name, "extension/web/" + name)
 print(out)

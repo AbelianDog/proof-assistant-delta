@@ -126,7 +126,9 @@ exports.activate = function(context) {
     v.languages.registerHoverProvider('delta',{provideHover(d,p){
       const {word,range} = lookup(d,p)
       if (!word) return
-      const md = new v.MarkdownString().appendText(word.text).appendCodeblock(word.detail,'delta')
+      const md = new v.MarkdownString().appendText(word.text)
+      if (word.rule) md.appendText(' · '+word.rule.label).appendCodeblock(word.rule.plain,'text')
+      else md.appendCodeblock(word.detail,'delta')
       const text = states.get(key(d))?.lines[p.line]
       if (text) md.appendCodeblock(text,'delta')
       return new v.Hover(md,range)

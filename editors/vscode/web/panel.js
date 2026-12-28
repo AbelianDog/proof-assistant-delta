@@ -21,6 +21,18 @@ function card(title,text,kind='') {
   info.append(heading,content)
 }
 
+function showWord(node,word) {
+  if (!word.rule) { node.textContent=word.detail; return }
+  node.textContent=word.rule.label
+  const math=document.createElement('span')
+  math.className='inference'
+  try {
+    katex.render(word.rule.tex,math,{output:'mathml',trust:false,strict:'ignore'})
+  } catch {
+    math.textContent=word.rule.plain
+  }
+  node.append(math)
+}
 function render({name,line,state,failure,word}) {
   find('#name').textContent = name || ''
   links.replaceChildren()
@@ -30,7 +42,10 @@ function render({name,line,state,failure,word}) {
   statusLabel.textContent = failure ? '连接失败' : !name ? '请选择 Delta 文件' :
     !state ? '核验中…' : !problem ? '✓ 核验通过' : problem.severity===1 ? '核验失败' : '未完成'
   if (failure) return card('服务消息',failure)
-  if (word) card(word.text,word.detail)
+  if (word) {
+    card(word.text,'')
+    showWord(info.lastChild,word)
+  }
   if (!state) return
   const open = Object.keys(state.lines).filter(i=>state.lines[i].startsWith('Target in '))
   const rows = open.length ? open.map(Number) : problem ? [problem.range.start.line] : []
@@ -58,8 +73,9 @@ function render({name,line,state,failure,word}) {
 
 let current = {}, revision = 0, timer
 const mirror = find('#mirror'), highlight = find('#highlight'), tip = find('#tip')
-let inspect, caret
+let inspect, caret, hoverTimer
 function mark(word,event) {
+  clearTimeout(hoverTimer)
   highlight.hidden = tip.hidden = true
   if (!word) return
   const range = document.createRange()
@@ -75,7 +91,8 @@ function mark(word,event) {
   Object.assign(highlight.style,{left:x-area.left+'px',top:y-area.top+'px',width:w+'px',height:h+'px'})
   highlight.hidden = false
   if (event) {
-    tip.textContent = word.text+' · '+word.detail
+    showWord(tip,word)
+    tip.prepend(word.text+' · ')
     tip.hidden = false
     tip.style.left = Math.max(4,Math.min(box.left,innerWidth-tip.offsetWidth-10))+'px'
     tip.style.top = (box.bottom+tip.offsetHeight+8<innerHeight ? box.bottom+5 :
@@ -135,14 +152,25 @@ if (host) {
   find('section').hidden = false
   input.oninput = ()=>update(false)
   input.onmousemove = event=>{
+    clearTimeout(hoverTimer)
     if (event.buttons || !inspect) return
+    const word=pointerWord(event)
+    if (!tip.hidden && word && tip.dataset.offset===String(word.start)) return
+    mark(caret)
+    if (!word) return
+    hoverTimer=setTimeout(()=>{
+      tip.dataset.offset=String(word.start)
+      mark(word,event)
+    },350)
+  }
+  function pointerWord(event) {
     mirror.classList.add('probe')
     const p = document.caretPositionFromPoint?.(event.clientX,event.clientY)
     const r = p ? null : document.caretRangeFromPoint?.(event.clientX,event.clientY)
     mirror.classList.remove('probe')
     const offset = (p?.offsetNode || r?.startContainer)===mirror.firstChild ?
       (p?.offset ?? r?.startOffset) : -1
-    mark(inspect(offset,true),event)
+    return inspect(offset,true)
   }
   input.onmouseleave = ()=>mark(caret)
   input.onscroll = ()=>{

@@ -1,4 +1,8 @@
-# Delta 0.44.1 实现地图
+# Delta 0.44.2 实现地图
+
+## 规则排版
+
+词条索引尝试从单个完整规则或公理片段提取前提、结论和侧条件。公式内容经过转义，只有固定的排版命令和数学符号映射进入 KaTeX 0.16.22。浏览器和 VS Code Webview 离线生成 MathML，关闭信任选项。原生悬浮窗使用等宽文本。第三方许可见 [KaTeX LICENSE](editors/vscode/web/KaTeX-LICENSE.txt)。排版不参与核验。
 
 ## 词条与光标
 
