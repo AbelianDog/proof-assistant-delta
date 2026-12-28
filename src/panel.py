@@ -66,6 +66,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(page.encode(), "text/html")
         elif self.valid("panel.js"):
             self.reply((WEB / "panel.js").read_bytes(), "text/javascript")
+        elif self.valid("words.js"):
+            self.reply((WEB / "words.js").read_bytes(), "text/javascript")
         else:
             self.send_error(404)
 

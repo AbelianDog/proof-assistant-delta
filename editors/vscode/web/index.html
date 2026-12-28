@@ -26,6 +26,12 @@ small,h2{opacity:.8;font-size:13px}
 h2{margin:0 0 8px;letter-spacing:.05em}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;padding:12px 15px;border-left:3px solid var(--vscode-textLink-foreground,#6cdeca);background:#8499aa11}
 pre.goal{border-color:var(--vscode-editorWarning-foreground,#ffc574)}
+#source{position:relative}
+#source textarea{position:relative;display:block;z-index:1}
+#mirror{position:absolute;inset:0;overflow:hidden;white-space:pre;font:14px/1.65 Consolas,monospace;tab-size:4;color:transparent;padding:14px;border:1px solid transparent;pointer-events:none}
+#mirror.probe{pointer-events:auto;z-index:2}
+#highlight{position:absolute;background:#55cbbb45;border-radius:3px;pointer-events:none}
+#tip{position:fixed;z-index:3;pointer-events:none;max-width:min(470px,90vw);max-height:45vh;overflow:auto;background:#203343;color:#edf8fa;box-shadow:0 6px 20px #0005}
 @media(max-width:760px){main.local{display:block}textarea{height:38vh}}
 </style>
 </head>
@@ -33,9 +39,12 @@ pre.goal{border-color:var(--vscode-editorWarning-foreground,#ffc574)}
 <header><b>Δ DELTA</b><span id="name"></span><span id="status" role="status"></span></header>
 <main>
 <section hidden><nav><button id="reset">从磁盘重读</button><small>临时编辑 · 不写回文件</small></nav>
-<textarea spellcheck="false" aria-label="Delta 源码" wrap="off"></textarea></section>
+<div id="source"><div id="mirror" aria-hidden="true"></div><div id="highlight" hidden></div>
+<textarea spellcheck="false" aria-label="Delta 源码" wrap="off"></textarea></div>
+<pre id="tip" role="tooltip" hidden></pre></section>
 <aside><nav id="links"></nav><div id="info"></div></aside>
 </main>
+<script nonce="NONCE" src="ASSET/words.js"></script>
 <script nonce="NONCE" src="ASSET/panel.js"></script>
 </body>
 </html>

@@ -1,0 +1,127 @@
+'use strict'
+
+// A source index for display only. Never infer proof validity from a match.
+function deltaWords(source) {
+  const help = {
+    language:'声明形式语言及其句法范畴。', system:'声明形式系统及其推导规则。',
+    derive:'限制规则结论的句法范畴。', using:'指定系统使用的形式语言。',
+    extends:'继承已有定义。', rule:'声明推导规则。应用时按顺序提供前提的证明。',
+    axiom:'声明零前提规则。', premise:'声明应用规则时需要的一个前提。',
+    conclude:'声明应用规则后得到的结论。', proof:'给出证明，或引用已有证明。',
+    by:'给出这一步的证明依据。', in:'指定证明所在的系统。',
+    translation:'声明从源系统到目标系统的翻译。', fold:'按源句法结构分支翻译。',
+    transfer:'沿指定翻译重建已有推导。', via:'指定迁移使用的翻译。',
+    solving:'按原推导的节点编号补充证明。', '?':'待补的证明项。核验后可查看子目标。',
+    auto:'尝试自动搜索证明。', expr:'声明表达式。', abbr:'声明句法缩写。',
+    module:'声明模块。', import:'导入模块。', as:'为记号指定构造子名称。',
+    nat:'自然数。', ident:'标识符类别。', right:'右结合记号。', left:'左结合记号。',
+    prefix:'前缀记号。', '::=':'给出句法范畴的产生式。', ':=':'给出定义或证明项。'
+  }
+  const kinds = {language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
+    translation:'翻译',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
+  const tokens = [], defs = new Map(), stack = [], families = []
+  const names = {SmallLetter:/^[a-z]$/,BigLetter:/^[A-Z]$/,SmallWord:/^[a-z]+$/,
+    BigWord:/^[A-Z]+$/,Capitalized:/^[A-Z][a-z]+$/,Any:/^[a-zA-Z]/}
+  let row = 1
+  for (const m of source.matchAll(/\/\/[^\r\n]*|"[^"\r\n]*"?|\n|\$?[a-zA-Z_][\w.]*|\d+|::=|:=|->|=>|[^\s]/gu)) {
+    const text = m[0]
+    if (text==='\n') { row++; continue }
+    if (text.startsWith('//')) continue
+    const t = {text,row,start:m.index,end:m.index+text.length,scope:stack.at(-1)}
+    if (text==='{') stack.push(t)
+    if (text==='}') {
+      const open = stack.pop()
+      if (open) open.close = tokens.length
+    }
+    tokens.push(t)
+  }
+  function add(name,kind,first,last,owner,scope) {
+    if (!name || last<first) return
+    const t = tokens[first]
+    const end = tokens[last]?.end ?? source.length
+    const snippet = source.slice(t.start,Math.min(t.start+650,end)).trim() + (end>t.start+650?'…':'')
+    const entry = {kind,snippet,row:t.row,owner,scope}
+    if (!defs.has(name)) defs.set(name,[])
+    defs.get(name).push(entry)
+  }
+  const at = i => tokens[i]?.text
+  let system, proof, language
+  let boundary = tokens.length
+  for (let i=tokens.length-1;i>=0;i--) {
+    if ([';','{','}',':='].includes(at(i))) boundary=i
+    tokens[i].boundary=boundary
+  }
+  for (let i=0;i<tokens.length;i++) {
+    const t = tokens[i], k = t.text
+    if (!t.scope && k==='system') system = at(i+1)
+    if (!t.scope && k==='language') language=at(i+1)
+    if (!t.scope && k==='proof' && (!i || [';','}'].includes(at(i-1)))) {
+      for (let j=i+2;j<t.boundary;j++) {
+        if (at(j)==='in') { proof=at(j+1); break }
+      }
+    }
+    t.owner = t.scope?.owner || proof
+    if (k==='{' && !t.scope) t.owner = system || proof
+    if (!t.scope && (k===';' || k==='}')) system = proof = undefined
+    if (k==='}' && !t.scope?.scope) system = proof = language = undefined
+    if (k.startsWith('$') && at(i+1)===':' && at(i+2)) {
+      // Parameter scopes also cover a rule's header before its opening brace.
+      let j=t.boundary
+      if (at(j)===':=') j=tokens[j+1]?.boundary??tokens.length
+      add(k,'参数',i,i+2,null,[t.start,tokens[tokens[j]?.close??j]?.end??source.length])
+    }
+    if (at(i+1)==='::=') {
+      const end=t.boundary
+      for (let j=i+2;j<end;j++) {
+        const name = at(j)
+        if (name==='ident' && at(j+1)===':' && at(j+2)===':' && Object.hasOwn(names,at(j+3)))
+          families.push({sort:k,language,kind:at(j+3),row:tokens[j].row})
+        if (name.startsWith('"')) add(name.slice(1,-1),'记号',i,end,language)
+        if (at(j-1)==='as' || (['|','::='].includes(at(j-1)) && name!==k && name!=='ident' && /^[A-Za-z_]/.test(name)))
+          add(name,'构造子',i,end,language)
+      }
+      add(k,'句法范畴',i,end,language)
+    }
+    if (!Object.hasOwn(kinds,k) || (k==='proof' && (t.scope || (i && ![';','}'].includes(at(i-1)))))) continue
+    const n = i+(at(i+1)==='schema'?2:1)
+    if (!/^[A-Za-z_$]/.test(at(n)||'')) continue
+    const j=t.boundary
+    const last = k==='rule' && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
+    const owner = ['axiom','rule'].includes(k)?system:k==='proof'?proof:undefined
+    add(at(n),kinds[k],i,last,owner)
+  }
+  return function inspect(offset, trailing=false) {
+    let lo=0, hi=tokens.length
+    while (lo<hi) {
+      const mid=(lo+hi)>>>1
+      if (tokens[mid].start<=offset) lo=mid+1
+      else hi=mid
+    }
+    let t=tokens[lo-1]
+    if (trailing && t?.start===offset && /^[;(),{}]$/.test(t.text)) t=tokens[lo-2]
+    if (!t || offset>t.end || (!trailing && offset===t.end) || /^[;(),{}]$/.test(t.text)) return
+    const {start,end,text}=t
+    const name = text.replace(/^"|"$/g,'')
+    let matches = (defs.get(name)||[]).filter(d=>!d.scope || (start>=d.scope[0] && start<d.scope[1]))
+    if (!matches.length && name.includes('.')) {
+      const [owner,key]=name.split('.')
+      if (name===owner+'.'+key) matches=(defs.get(key)||[]).filter(d=>d.owner===owner)
+    }
+    const local = matches.filter(d=>d.owner && d.owner===t.owner)
+    if (local.length) matches=local
+    let detail
+    if (matches.length) {
+      detail = matches.slice(0,4).map(d=>d.kind+(d.owner?' · '+d.owner:'')+' · 第 '+d.row+' 行\n'+d.snippet).join('\n\n')
+      if (matches.length>1) detail = '本文件有 '+matches.length+' 个同名候选\n'+detail
+    } else if (Object.hasOwn(help,name)) detail=help[name]
+    else if (/^\d+$/.test(name)) detail='数字'
+    else if (name.startsWith('$')) detail='元变量或表达式引用'
+    else {
+      const options = families.filter(f=>names[f.kind].test(name)).slice(0,4)
+      detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
+        f.language+'.'+f.sort+' · ident::'+f.kind+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
+    }
+    return {start,end,text,detail}
+  }
+}
+if (typeof module!=='undefined') module.exports=deltaWords

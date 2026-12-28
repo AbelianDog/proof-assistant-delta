@@ -26,6 +26,9 @@ try:
     with urlopen(url, timeout=5) as page:
         html = page.read().decode()
         assert "NONCE" not in html and 'src="panel.js"' in html
+        assert html.index('src="words.js"') < html.index('src="panel.js"')
+    with urlopen(url+"words.js", timeout=5) as script:
+        assert b"function deltaWords" in script.read()
     with urlopen(url+"panel.js", timeout=5) as script:
         assert b"acquireVsCodeApi" in script.read()
     try:

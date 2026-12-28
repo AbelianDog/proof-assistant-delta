@@ -21,7 +21,7 @@ function card(title,text,kind='') {
   info.append(heading,content)
 }
 
-function render({name,line,state,failure}) {
+function render({name,line,state,failure,word}) {
   find('#name').textContent = name || ''
   links.replaceChildren()
   info.replaceChildren()
@@ -30,6 +30,7 @@ function render({name,line,state,failure}) {
   statusLabel.textContent = failure ? '连接失败' : !name ? '请选择 Delta 文件' :
     !state ? '核验中…' : !problem ? '✓ 核验通过' : problem.severity===1 ? '核验失败' : '未完成'
   if (failure) return card('服务消息',failure)
+  if (word) card(word.text,word.detail)
   if (!state) return
   const open = Object.keys(state.lines).filter(i=>state.lines[i].startsWith('Target in '))
   const rows = open.length ? open.map(Number) : problem ? [problem.range.start.line] : []
@@ -56,8 +57,40 @@ function render({name,line,state,failure}) {
 }
 
 let current = {}, revision = 0, timer
+const mirror = find('#mirror'), highlight = find('#highlight'), tip = find('#tip')
+let inspect, caret
+function mark(word,event) {
+  highlight.hidden = tip.hidden = true
+  if (!word) return
+  const range = document.createRange()
+  range.setStart(mirror.firstChild,word.start)
+  range.setEnd(mirror.firstChild,word.end)
+  const box = range.getBoundingClientRect(), area = input.getBoundingClientRect()
+  if (event && (event.clientX<box.left || event.clientX>box.right ||
+      event.clientY<box.top || event.clientY>box.bottom)) return
+  const x = Math.max(area.left,box.left), y = Math.max(area.top,box.top)
+  const w = Math.min(area.left+input.clientWidth,box.right)-x
+  const h = Math.min(area.top+input.clientHeight,box.bottom)-y
+  if (w<=0 || h<=0) return
+  Object.assign(highlight.style,{left:x-area.left+'px',top:y-area.top+'px',width:w+'px',height:h+'px'})
+  highlight.hidden = false
+  if (event) {
+    tip.textContent = word.text+' · '+word.detail
+    tip.hidden = false
+    tip.style.left = Math.max(4,Math.min(box.left,innerWidth-tip.offsetWidth-10))+'px'
+    tip.style.top = (box.bottom+tip.offsetHeight+8<innerHeight ? box.bottom+5 :
+      Math.max(4,box.top-tip.offsetHeight-5))+'px'
+  }
+}
 function cursor() {
-  render({...current,line:input.value.slice(0,input.selectionStart).split('\n').length-1})
+  if (mirror.textContent!==input.value || !inspect) {
+    mirror.textContent = input.value
+    inspect = deltaWords(input.value)
+  }
+  const offset = input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd
+  caret = inspect(offset,true)
+  mark(caret)
+  render({...current,word:caret,line:input.value.slice(0,offset).split('\n').length-1})
 }
 async function request(load,id) {
   try {
@@ -89,7 +122,10 @@ function update(load) {
 }
 if (host) {
   window.addEventListener('message',event=>{
-    if (Number.isInteger(event.data.cursor)) current.line = event.data.cursor
+    if (Number.isInteger(event.data.cursor)) {
+      current.line = event.data.cursor
+      current.word = event.data.word
+    }
     else current = event.data
     render(current)
   })
@@ -98,6 +134,27 @@ if (host) {
   find('main').className = 'local'
   find('section').hidden = false
   input.oninput = ()=>update(false)
+  input.onmousemove = event=>{
+    if (event.buttons || !inspect) return
+    mirror.classList.add('probe')
+    const p = document.caretPositionFromPoint?.(event.clientX,event.clientY)
+    const r = p ? null : document.caretRangeFromPoint?.(event.clientX,event.clientY)
+    mirror.classList.remove('probe')
+    const offset = (p?.offsetNode || r?.startContainer)===mirror.firstChild ?
+      (p?.offset ?? r?.startOffset) : -1
+    mark(inspect(offset,true),event)
+  }
+  input.onmouseleave = ()=>mark(caret)
+  input.onscroll = ()=>{
+    mirror.scrollTop = input.scrollTop
+    mirror.scrollLeft = input.scrollLeft
+    mark(caret)
+  }
+  new ResizeObserver(()=>{
+    mirror.style.width = input.clientWidth+2+'px'
+    mirror.style.height = input.clientHeight+2+'px'
+    input.onscroll()
+  }).observe(input)
   input.onclick = input.onkeyup = input.onselect = cursor
   find('#reset').onclick = ()=>{if(confirm('放弃临时修改并从磁盘重新读取？')) update(true)}
   update(true)

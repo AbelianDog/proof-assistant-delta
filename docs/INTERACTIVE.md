@@ -1,12 +1,12 @@
 # Delta 交互式核验与运行时设计
 
-## 0.44.0 快速开始
+## 0.44.1 快速开始
 
 准备 Python 3.10+ 和本地编译的 Delta。以下命令在仓库根目录运行。只打开信任的项目和核验器。
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.44.0.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.44.1.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -19,14 +19,21 @@ python -B src/panel.py examples/proofs/goals.delta
 
 打开终端打印的完整网址。左边临时编辑源码，右边查看同样的证明状态。可用 `--delta 路径` 指定核验器。服务只监听本机，不要分享网址。一次只编辑一个文件，导入依赖从磁盘读取。点击“从磁盘重读”会放弃临时修改。需要保留的内容请复制到编辑器，终端按 Ctrl+C 停止服务。
 
+### 查看一个词
+
+在第 15 行的 `MP Link Given` 上试一下。鼠标停在 `MP` 上，浮窗会列出所属系统、声明行、两条前提和结论。移到 `Link` 上，浮窗改为显示这条公理。点击或用方向键移动插入光标时，当前词的背景会变色，打开的证明面板也会显示词条。VS Code 使用编辑器原生悬停窗口，需要启用悬停提示。浏览器版支持鼠标定位的程度取决于浏览器，已在 Edge 验证。
+
+词条按当前文件的文本生成，未完成的声明也可能显示。对于同名声明，优先显示当前系统的匹配，其余有歧义时列出候选。开放标识符按拼写提示候选范畴。这里不展开导入和继承，也不检查声明是否可用。核验结果见独立的证明状态和诊断。
+
 ### 验证
 
 ```powershell
 python -B tests/panel.py ./delta.exe
 node tests/panel-client.js ./delta.exe python
+node tests/words.js
 ```
 
-两项测试分别覆盖浏览器 HTTP 接口、扩展客户端与真实 LSP 的通信。后者使用 Node.js，安装扩展后由 VS Code 提供运行环境。
+三项测试依次覆盖浏览器 HTTP 接口、扩展客户端与真实 LSP 的通信、词条与范围。后两项使用 Node.js，安装扩展后由 VS Code 提供运行环境。
 
 ## 用户看到什么
 

@@ -33,7 +33,7 @@ types = """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-
 with ZipFile(out, "w", ZIP_DEFLATED) as bundle:
     bundle.writestr("[Content_Types].xml", types)
     bundle.writestr("extension.vsixmanifest", manifest)
-    for file in ("package.json", "extension.js", "client.js", "web/index.html", "web/panel.js"):
+    for file in ("package.json", "extension.js", "client.js", "web/index.html", "web/panel.js", "web/words.js"):
         bundle.write(folder / file, "extension/" + file)
     bundle.write(root / "src/lsp.py", "extension/lsp.py")
 print(out)

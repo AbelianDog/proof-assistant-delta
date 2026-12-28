@@ -1,6 +1,8 @@
-# Delta 0.44.0
+# Delta 0.44.1
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.44.1 支持[词条悬停与光标高亮](docs/INTERACTIVE.md#查看一个词)。在 `MP Link Given` 中指向 `MP` 可以查看规则声明。词条取自当前文件。已安装旧扩展时请重新打包并安装新版。
 
 0.44.0 提供 [VS Code 扩展和独立浏览器证明面板](docs/INTERACTIVE.md)。在仓库根目录运行 `python -B src/panel.py examples/proofs/goals.delta`，打开终端输出的本机网址。把 `MP Link Given` 改成 `MP Link ?`，面板会显示还需证明 `P`。浏览器里的修改不会写回文件。
 

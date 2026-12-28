@@ -2,6 +2,7 @@ const v = require('vscode')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const deltaWords = require('./web/words')
 
 exports.activate = function(context) {
   const {workspace:w,window:win} = v
@@ -18,17 +19,34 @@ exports.activate = function(context) {
   const docs = new Map(), states = new Map()
   let panel, editor, failure, lastState
   const key = d => d.uri.toString()
+  const indexes = new WeakMap()
+  const mark = v.window.createTextEditorDecorationType({
+    backgroundColor:new v.ThemeColor('editor.wordHighlightStrongBackground'),
+    borderRadius:'3px'
+  })
+  function lookup(doc,pos,caret=false) {
+    let index = indexes.get(doc)
+    if (index?.version!==doc.version) {
+      index = {version:doc.version,inspect:deltaWords(doc.getText())}
+      indexes.set(doc,index)
+    }
+    const word = index.inspect(doc.offsetAt(pos),caret)
+    if (!word) return {}
+    return {word,range:new v.Range(doc.positionAt(word.start),doc.positionAt(word.end))}
+  }
   function refresh() {
-    if (!panel) return
     const doc = editor?.document
+    const {word,range} = doc ? lookup(doc,editor.selection.active,true) : {}
+    if (editor) editor.setDecorations(mark,range?[range]:[])
+    if (!panel) return
     const state = doc && states.get(key(doc))
     const line = editor?.selection.active.line
     if (state && state===lastState) {
-      panel.webview.postMessage({cursor:line})
+      panel.webview.postMessage({cursor:line,word})
       return
     }
     lastState = state
-    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure})
+    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure,word})
   }
   function invalidate() {
     states.clear()
@@ -69,6 +87,7 @@ exports.activate = function(context) {
   }
   function select(e) {
     if (!e) return
+    if (editor && e!==editor) editor.setDecorations(mark,[])
     editor = docs.has(key(e.document)) ? e : undefined
     refresh()
   }
@@ -95,7 +114,7 @@ exports.activate = function(context) {
       .replaceAll('NONCE',nonce)
       .replaceAll('ASSET/',panel.webview.asWebviewUri(folder).toString()+'/')
   }
-  context.subscriptions.push(client,diagnostics,
+  context.subscriptions.push(client,diagnostics,mark,
     {dispose(){panel?.dispose()}},
     v.commands.registerCommand('delta.showProof',show),
     w.onDidOpenTextDocument(d=>sync(d,'didOpen')),
@@ -105,8 +124,12 @@ exports.activate = function(context) {
     win.onDidChangeActiveTextEditor(select),
     win.onDidChangeTextEditorSelection(e=>{if(e.textEditor===editor) refresh()}),
     v.languages.registerHoverProvider('delta',{provideHover(d,p){
+      const {word,range} = lookup(d,p)
+      if (!word) return
+      const md = new v.MarkdownString().appendText(word.text).appendCodeblock(word.detail,'delta')
       const text = states.get(key(d))?.lines[p.line]
-      if (text) return new v.Hover(new v.MarkdownString().appendCodeblock(text,'delta'))
+      if (text) md.appendCodeblock(text,'delta')
+      return new v.Hover(md,range)
     }}))
   for (const d of w.textDocuments) sync(d,'didOpen')
   select(win.activeTextEditor)
