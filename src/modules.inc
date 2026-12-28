@@ -108,12 +108,15 @@ string discover(const filesystem::path& path){
 
 // Resolve all file headers first. Even a deferred map body must not name a
 // module supplied later on the command line without a direct import.
-void loadModules(){
-    for(auto& p:orderedFiles){
+void enterModule(Parser& p){
         currentModule=p.module;
         imports=p.direct;
         p.accessible=[this](const string& n){return visible(n);};
         p.namespaceRoot=[this](const string& n){return moduleFiles.count(n)!=0;};
+}
+void loadModules(){
+    for(auto& p:orderedFiles){
+        enterModule(p);
         try{
             if(p.module.empty())load(p);
             else{

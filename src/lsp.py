@@ -43,13 +43,52 @@ def send(**fields):
 
 
 def diagnostic(path, text, message, severity):
-    match = re.search(re.escape(str(path)) + r":(\d+)(?: near |:)", message)
+    matches = re.findall(re.escape(str(path)) + r":(\d+)(?= |:)", message)
     lines = text.split("\n")
-    line = min(len(lines)-1, max(0, int(match[1])-1)) if match else 0
+    line = min(len(lines)-1, max(0, int(matches[-1])-1)) if matches else 0
     width = len(lines[line].rstrip("\r").encode("utf-16-le")) // 2
     return dict(source="Delta", severity=severity, message=message,
                 range=dict(start=dict(line=line, character=0),
                            end=dict(line=line, character=width)))
+
+
+class Worker:
+    """One serial checker session. Only the scheduling thread starts requests."""
+    def __init__(self, executable, root):
+        self.process = subprocess.Popen(
+            [executable, "--session"], cwd=root, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def stop(self):
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+
+    def request(self, packet):
+        if len(packet) > 72 * 1024 * 1024:
+            raise ValueError("editor request too large")
+        proc = self.process
+        proc.stdin.write(f"{len(packet)}\n".encode())
+        proc.stdin.write(packet)
+        proc.stdin.flush()
+
+        def read(n):
+            data = proc.stdout.read(n)
+            if len(data) != n:
+                raise EOFError("truncated checker response")
+            return data.decode(errors="replace")
+
+        header = proc.stdout.readline()
+        if not header:
+            raise EOFError("checker exited")
+        status, reused, checked, length, count = map(int, header.split())
+        message = read(length)
+        lines = {}
+        for _ in range(count):
+            row, size = map(int, proc.stdout.readline().split())
+            lines[row-1] = read(size)
+        return status, message, lines, reused, checked
 
 
 class Server:
@@ -59,7 +98,9 @@ class Server:
         self.docs = {}
         self.generation = 0
         self.lock = threading.Lock()
-        self.timer = self.process = None
+        self.timer = self.active = None
+        self.workers = {}
+        self.hovers = {}
         self.shutdown = False
 
     def publish(self, uri, version, diagnostics):
@@ -70,48 +111,68 @@ class Server:
 
     def invalidate(self):
         self.generation += 1
+        self.hovers.clear()
         if self.timer:
             self.timer.cancel()
-        if self.process and self.process.poll() is None:
-            self.process.kill()
+        # Only an in-flight worker must be discarded. Idle environments are
+        # revalidated against the complete import graph on their next request.
+        for path, worker in list(self.workers.items()):
+            if self.shutdown or path not in self.docs or worker is self.active:
+                self.workers.pop(path).stop()
+        self.active = None
         if self.docs and not self.shutdown:
             self.timer = threading.Timer(0.2, self.check, (self.generation, self.docs.copy()))
             self.timer.daemon = True
             self.timer.start()
 
     def check(self, generation, docs):
-        # One request contains all editor buffers. Imports use the very same
-        # versions as the entry, even when the disk copy does not exist yet.
         data = bytearray()
         for path, (_, _, text) in docs.items():
             raw = text.encode()
             data.extend(f"{path}\n{len(raw)}\n".encode())
             data.extend(raw)
-        for path, (uri, version, text) in reversed(docs.items()):
-            problems = []
+        for index, (path, (uri, version, text)) in enumerate(reversed(docs.items())):
+            problems, lines = [], {}
+            worker = None
             try:
                 with self.lock:
                     if generation != self.generation:
                         return
-                    proc = self.process = subprocess.Popen(
-                        [self.exe, "--editor"], cwd=self.root, stdin=subprocess.PIPE,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    worker = self.workers.pop(path, None)
+                    if worker is None:
+                        worker = Worker(self.exe, self.root)
+                    self.workers[path] = self.active = worker
+                expired = threading.Event()
+
+                def timeout(target=worker, event=expired):
+                    event.set()
+                    target.stop()
+
+                watchdog = threading.Timer(120, timeout)
+                watchdog.daemon = True
+                watchdog.start()
                 try:
-                    _, err = proc.communicate(f"{path}\n".encode() + data, timeout=120)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.communicate()
+                    status, message, lines, _, _ = worker.request(f"{path}\n".encode() + data)
+                finally:
+                    watchdog.cancel()
+                    watchdog.join()
+                if status:
+                    problems.append(diagnostic(path, text, message, 2 if status == 2 else 1))
+            except (OSError, EOFError, ValueError) as exc:
+                if worker:
+                    worker.stop()
+                if worker and expired.is_set():
                     problems.append(diagnostic(path, text, "Incomplete: timeout", 2))
-                if proc.returncode and not problems:
-                    message = err.decode(errors="replace").strip() or f"Delta exited {proc.returncode}"
-                    problems.append(diagnostic(path, text, message, 2 if proc.returncode == 2 else 1))
-            except OSError as exc:
-                problems.append(diagnostic(path, text, str(exc), 1))
+                else:
+                    problems.append(diagnostic(path, text, str(exc), 1))
             with self.lock:
                 if generation != self.generation:
                     return
-                self.process = None
+                self.active = None
+                # Keep only the two most recently edited entries warm.
+                if worker and (index >= 2 or worker.process.poll() is not None):
+                    self.workers.pop(path).stop()
+                self.hovers[uri] = lines
                 self.publish(uri, version, problems)
 
     def update(self, method, params):
@@ -146,7 +207,7 @@ class Server:
                 raise ValueError("open a local workspace folder")
             self.root = path_of(uri)
             send(id=msg["id"], result=dict(
-                capabilities=dict(textDocumentSync=dict(openClose=True, change=1,
+                capabilities=dict(hoverProvider=True, textDocumentSync=dict(openClose=True, change=1,
                                                         save=dict(includeText=False))),
                 serverInfo=dict(name="Delta")))
         elif method == "shutdown":
@@ -159,6 +220,11 @@ class Server:
         elif method in ("textDocument/didOpen", "textDocument/didChange",
                         "textDocument/didSave", "textDocument/didClose"):
             self.update(method, params)
+        elif method == "textDocument/hover":
+            uri = params["textDocument"]["uri"]
+            value = self.hovers.get(uri, {}).get(params["position"]["line"])
+            result = dict(contents=dict(kind="plaintext", value=value)) if value else None
+            send(id=msg["id"], result=result)
         elif method == "workspace/didChangeWatchedFiles":
             self.invalidate()
         elif method and "id" in msg:

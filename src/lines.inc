@@ -202,7 +202,21 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
 #include "terms.inc"
 #include "search.inc"
 #include "transfer.inc"
+bool trackProofs=false;
+map<int,string> verifiedLines;
+bool smallPreview(const Tree& tree,size_t& remaining)const{
+    if(remaining<tree.tag.size()+1)return false;
+    remaining-=tree.tag.size()+1;
+    for(auto& child:tree.args)if(!smallPreview(child,remaining))return false;
+    return true;
+}
+void rememberLine(int line,const string& label,const Tree& goal){
+    size_t remaining=1500;
+    if(verifiedLines.size()<2000)
+        verifiedLines[line]=label+" : "+(smallPreview(goal,remaining)?surface(goal):"...");
+}
 void proofDef(Parser& p){
+    auto header=p.tokens.at(p.pos-1).second;
     bool schema=p.take("schema");
     auto name=p.name();Script script;
     if(schema){
@@ -298,6 +312,15 @@ void proofDef(Parser& p){
         checkingProof=false;
         checkedSteps.clear();
         groundSorts.clear();
+        if(trackProofs){
+            for(size_t i=0;i<written.size();++i){
+                auto& step=script.lines.at(written[i]);
+                if(step.at.rfind(p.file+":",0)!=0)continue;
+                auto row=stoi(step.at.substr(p.file.size()+1));
+                rememberLine(row,key+" #"+to_string(i+1)+" by "+step.reason,step.goal);
+            }
+            rememberLine(header,key,script.goal);
+        }
         cout<<"PASS "<<key;
         if(!brief)cout<<" = "<<script.goal;
         cout<<"\n";

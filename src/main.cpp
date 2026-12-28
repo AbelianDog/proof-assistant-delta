@@ -4,7 +4,22 @@
 #include <fcntl.h>
 #endif
 
-struct Runtime {
+// Streams belong to a single CLI invocation and never to an editor snapshot.
+struct WitnessIO {
+    string witnessPath;
+    ifstream witnessInput;
+    ostringstream witnessOutput;
+    struct PlanTrace {
+        string saved;
+        istringstream input;
+        ostringstream output;
+    } trace;
+    WitnessIO()=default;
+    WitnessIO(const WitnessIO& other){
+        require(other.witnessPath.empty(),"cannot checkpoint witness IO");
+    }
+};
+struct Runtime : WitnessIO {
     bool brief=false;
     map<string,Tree> langs,systems,functions,endpoints;
     map<string,string> parent;
@@ -736,8 +751,8 @@ struct Runtime {
         return {h,move(a)};
     }
     #include "modules.inc"
-    void load(Parser&p){
-        p.ops=ops;
+    void load(Parser&p,bool single=false){
+        if(!single)p.ops=ops;
         while(p.peek()!="<end>"){
             require(p.peek()!="module"&&p.peek()!="import","module and imports must precede declarations");
             p.restricted=p.take("private");
@@ -751,7 +766,7 @@ struct Runtime {
             else if(p.take("representation"))representationDef(p);
             else if(p.peek()=="internalize"||p.peek()=="verify"){
                 bool verify=p.take("verify");
-                if(verify&&p.take("tactic")){verifyTactic(p);continue;}
+                if(verify&&p.take("tactic")){verifyTactic(p);if(single)return;continue;}
                 if(!verify)p.expect("internalize");
                 auto name=p.metaName();p.expect("=");internalize(p,name,verify);
             }
@@ -786,18 +801,22 @@ struct Runtime {
                 auto t=p.expr();p.expect(";");
                 cout<<observe(t)<<"\n";
             }
+            if(single)return;
         }
     }
 };
+#include "session.inc"
 int main(int argc,char**argv){
     Runtime r;
     r.sorts.emplace("nat","");
     if(argc<2){cerr<<"delta [--brief] [--fuel=N] [--prf=FILE|--save-prf=FILE|--check-prf=FILE] file.delta ...\n";return 1;}
     try{
-        if(argc==2&&string(argv[1])=="--editor"){
+        if(argc==2&&(string(argv[1])=="--editor"||string(argv[1])=="--session")){
 #ifdef _WIN32
             _setmode(_fileno(stdin),_O_BINARY);
+            _setmode(_fileno(stdout),_O_BINARY);
 #endif
+            if(string(argv[1])=="--session")return editorSession(cin);
             r.editorInput(cin);
         }else for(int i=1;i<argc;i++){
             string file=argv[i];

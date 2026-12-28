@@ -5,9 +5,6 @@ struct Choice {
     size_t arity;
     bool citation=false;
 };
-string witnessPath;
-ifstream witnessInput;
-ostringstream witnessOutput;
 bool verifyOnly=false;
 void witnessOption(const string& option){
     require(witnessPath.empty(),"choose one proof witness option");
@@ -191,11 +188,6 @@ void appendCandidate(Parser& p,Script& script,const Choice& c,const Tree& result
 }
 // Composite plans consume one record. Their child attempts remain local
 // until the parent succeeds, so rollback never touches the witness stream.
-struct PlanTrace {
-    string saved;
-    istringstream input;
-    ostringstream output;
-} trace;
 void beginPlan(){
     if(witnessPath.empty())return;
     trace.output.str("");
