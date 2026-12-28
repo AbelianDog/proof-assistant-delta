@@ -367,6 +367,16 @@ proof Result in S : A {
     1. A by Start;
 '''+''.join(f'    {i}. A by Join from {i-1},{i-1};\n' for i in range(2,16))+
 '    16. A by Start; }',2,'Incomplete',fuel=500)
+shared_proof="""language Copies { Fm ::= A; }
+system S using Copies {
+    axiom Start: A;
+    rule Join($p:Fm) { premise $p; premise $p; conclude $p; }
+}
+proof Result in S : A {
+    1. A by Start;
+"""+''.join(f'    {i}. A by Join from {i-1},{i-1};\n' for i in range(2,12))+'}'
+run('shared proof remains valid',shared_proof,contains='PASS S.Result')
+run('shared final check charges repeated branches',shared_proof,2,'Incomplete',fuel=5000)
 letters=source('textbook/lessons/10.delta')
 run('mixed literal and open identifiers',letters,0,'PASS Logic.Example = Imp(@P, Imp(@q, @P))')
 for kind,good,bad in [

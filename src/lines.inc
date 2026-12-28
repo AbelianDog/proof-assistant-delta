@@ -296,6 +296,7 @@ void proofDef(Parser& p){
         script.record=replay(script,{});
         require(check(s,script.record)==script.goal,"final proof mismatch");
         checkingProof=false;
+        checkedSteps.clear();
         groundSorts.clear();
         cout<<"PASS "<<key;
         if(!brief)cout<<" = "<<script.goal;

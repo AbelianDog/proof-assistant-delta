@@ -107,7 +107,8 @@ struct Runtime {
         require(params.size()==t.args.size(),"arity "+t.tag);
         for(size_t i=0;i<params.size();++i){
             auto actual=sortOf(t.args[i],vars,scope,lang);
-            require(accepts(actual,params[i]),"sort mismatch in "+t.tag+" argument "+
+            if(!accepts(actual,params[i]))
+                throw runtime_error("sort mismatch in "+t.tag+" argument "+
                     to_string(i+1)+": expected "+params[i]+", got "+actual);
         }
         return type;
@@ -117,7 +118,7 @@ struct Runtime {
         if(type=="Code"){require(t.tag=="Code"&&t.args.size()==2,"expected Code");return;}
         if(type=="Proof"){require(t.tag=="Step","expected Step");return;}
         auto actual=sortOf(t);
-        require(accepts(actual,type),"expected "+type+", got "+actual);
+        if(!accepts(actual,type))throw runtime_error("expected "+type+", got "+actual);
     }
     map<string,map<string,Parser::Op>> localOps;
     map<string,vector<pair<string,int>>> grammar;
@@ -459,8 +460,26 @@ struct Runtime {
         def.args.edit()[1]=langs.at(l);
         systems[s]=def;
     }
+    // Only completed recursive checks in the current concrete proof qualify.
+    // Pin the COW children so a new record cannot reuse their address.
+    struct CheckedStep { Tree record,goal; size_t cost; int depth; };
+    map<const Tree*,CheckedStep> checkedSteps;
     Tree check(const string& s,const Tree&t){
-        return checkStep(s,t,nullptr);
+        if(!checkingProof||t.tag!="Step"||t.args.size()!=4||t.args[0].tag!=s)
+            return checkStep(s,t,nullptr);
+        auto key=&t.args.front();
+        auto it=checkedSteps.find(key);
+        if(it!=checkedSteps.end()&&depth<=it->second.depth){
+            const auto& entry=it->second;
+            if(fuel<entry.cost){fuel=0;throw Limit{};}
+            fuel-=entry.cost;
+            return entry.goal;
+        }
+        auto before=fuel;
+        auto goal=checkStep(s,t,nullptr);
+        if(checkedSteps.size()<8192)
+            checkedSteps.insert_or_assign(key,CheckedStep{t,goal,before-fuel,depth});
+        return goal;
     }
     // Replay may reuse conclusions of earlier checked lines in this system.
     // External records and the final proof always take the recursive path.

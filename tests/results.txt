@@ -141,6 +141,8 @@ ok context cannot capture a variable
 ok unused invalid proof line still checked
 ok translation sees original MP after expansion
 ok unused expanded branch is budgeted
+ok shared proof remains valid
+ok shared final check charges repeated branches
 ok mixed literal and open identifiers
 ok accept SmallLetter
 ok reject SmallLetter
@@ -775,4 +777,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-777 tests passed
+779 tests passed

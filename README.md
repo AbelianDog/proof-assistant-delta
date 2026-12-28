@@ -1,6 +1,8 @@
-# Delta 0.39.0
+# Delta 0.39.1
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
+
+0.39.1 在核验同一份具体证明时复用已完整检查的共享子推导。集合论库改用通用的名字与代入检查，见[核验范围](ARCHITECTURE.md#共享子推导的核验)。
 
 0.39.0 内建形式系统 `Delta.Syntax`。用 `expr $p:Delta.Tree.Node = S[[∀y, x = y]];` 取得规范句法树，用 `Syntax.free`、`Syntax.instance` 等直接检查原语言对象。运行 `./delta examples/syntax.delta` 查看[完整示例](examples/syntax.delta)。[有序域](theories/samples/q0/trials/ordered.delta)的两条侧条件各用一行实现。
 
