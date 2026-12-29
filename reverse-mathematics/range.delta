@@ -1,27 +1,4 @@
-// R10 正向片段。Fun 是任意固定的函数符号，X 是唯一的集合变量。
-// Arith 中没有 X，因此理解公理的右侧不可能引用待构造的集合。
-language RangeLanguage {
-    Var ::= x | y | z;
-    SetVar ::= identifier(X);
-    Term ::= Var | Fun(Term);
-    Arith ::= Term "=" Term as Equal non 60
-            | Arith "→" Arith as If right 30
-            | "∀" Var Arith as All binder
-            | "∃" Var Arith as Exists binder;
-    Formula ::= Arith | Term "∈" SetVar as Member non 55
-              | Formula "↔" Formula as Iff non 40
-              | Formula "⇒" Formula as Implies right 20
-              | "AllN" Var Formula as Forall binder
-              | "SomeX" SetVar Formula as SomeSet binder;
-}
-system ComprehensionFragment using RangeLanguage {
-    derive Formula;
-    axiom Comprehension($p:Arith): SomeX X, AllN y, y ∈ X ↔ $p;
-    rule Weaken($a:Formula,$b:Formula) {
-        premise $b;
-        conclude $a ⇒ $b;
-    }
-}
+import "comprehension.delta";
 
 theorem Range in ComprehensionFragment :
     SomeX X, AllN y, y ∈ X ↔ (∃x, Fun(x) = y) :=

@@ -13,6 +13,7 @@ class DeltaManual {
     while (same<this.limit && lines[same]===this.lines[same]) same++
     this.lines = lines
     this.stops = [0]
+    this.headers = new Set()
     let braces=0, proof=false, parens=0, declaration=''
     let schemaIndent=null, schemaEnd=0
     for (let i=0; i<lines.length; i++) {
@@ -55,6 +56,8 @@ class DeltaManual {
       if (braces===1 && proof && !code.endsWith('{') && !/\bby\b|;$/.test(code)) continue
       if (!braces && !/[;}]$/.test(code) && !/(:=|\bby\b)/.test(code) &&
           /^(private\s+)?(language|system|rule|proof|theorem|lemma|proposition|tactic|translation|ruleset)\s/.test(declaration)) continue
+      if (/^(?:private\s+)?(?:proof|theorem|lemma|proposition)\s+(?!(?:schema|scheme)\b)/.test(declaration)
+          && /(?::\s*=|\{)$/.test(code)) this.headers.add(i+1)
       this.stops.push(i+1)
       if (!braces) declaration=''
     }
@@ -86,7 +89,7 @@ class DeltaManual {
       else if (!issue) passed=this.limit
       else if (/Goal \d+ \|-/.test(issue.message)) {
         const rows=Object.values(state.proofs||{}).flatMap(p=>p.rows||[])
-        const header=/^\s*(?:private\s+)?(?:proof|theorem|lemma|proposition)\s+.*(?::\s*=|\{)\s*(?:\/\/.*)?$/.test(this.lines[this.limit-1])
+        const header=this.headers.has(this.limit)
         passed=header?this.limit:rows.reduce((n,i)=>Math.max(n,i+1),this.before(issue.range.start.line))
       } else passed=0
     }

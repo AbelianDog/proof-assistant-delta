@@ -1,30 +1,4 @@
-// A1. 只取证明所需的序与加法规则。|t| 是 t 和 -t 的最小上界。
-language Bounds {
-    Term ::= ident::SmallLetter | "|" Term "|" as Abs display "$\vert$"
-           | "-" Term as Neg prefix 70
-           | Term "+" Term as Add left 60;
-    Formula ::= Term "≤" Term as Le non 40;
-}
-system OrderedSums using Bounds {
-    derive Formula;
-    axiom Upper($a:Term): $a ≤ |$a|;
-    axiom Lower($a:Term): -$a ≤ |$a|;
-    rule Least($a:Term,$b:Term) {
-        premise $a ≤ $b;
-        premise -$a ≤ $b;
-        conclude |$a| ≤ $b;
-    }
-    rule AddBounds($a:Term,$b:Term,$c:Term,$d:Term) {
-        premise $a ≤ $b;
-        premise $c ≤ $d;
-        conclude $a + $c ≤ $b + $d;
-    }
-    // 在不等式左侧使用 -(a+b) = (-a)+(-b)。
-    rule NegateSum($a:Term,$b:Term,$c:Term) {
-        premise -$a + -$b ≤ $c;
-        conclude -($a + $b) ≤ $c;
-    }
-}
+import "bounds.delta";
 
 theorem schema Triangle($a:Term,$b:Term) in OrderedSums :
     |$a + $b| ≤ |$a| + |$b| :=

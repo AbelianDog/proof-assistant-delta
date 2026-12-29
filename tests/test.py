@@ -612,7 +612,7 @@ mix='''language L {
 }
 expr $V:F = [P] if Q then P else Q [Q];
 print $V;'''
-triangle=source('analysis/triangle.delta')
+triangle=source('analysis/triangle.delta').replace('import "bounds.delta";',source('analysis/bounds.delta'))
 run('paired delimiter triangle',triangle,0,'PASS OrderedSums.Example = Le(Abs(Add(@x, @y)), Add(Abs(@x), Abs(@y)))')
 run('nested paired delimiters',triangle+'\nexpr $A:Term = ||x||; print $A;',0,'Abs(Abs(@x))')
 mutation('unclosed paired delimiter',triangle,'|x + y| ≤','|x + y ≤','expected |')

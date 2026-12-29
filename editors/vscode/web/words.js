@@ -255,12 +255,17 @@ function deltaWords(source, imports=[], collect) {
     }
   }
   if (collect) {
-    collect(defs,at(0)==='module'?at(1):'')
+    collect(defs,at(0)==='module'?at(1):'',aliases)
     return
   }
-  const external=new Map()
+  const external=new Map(), importedMarks=new Map()
   for (const {file,text} of imports) {
-    deltaWords(text,[],(entries,module)=>{
+    deltaWords(text,[],(entries,module,marks)=>{
+      for (const [symbol,parts] of marks) {
+        if (importedMarks.has(symbol) && JSON.stringify(importedMarks.get(symbol))!==JSON.stringify(parts))
+          importedMarks.set(symbol,null)
+        else importedMarks.set(symbol,parts)
+      }
       for(const [key,list] of entries) for(const d of list) {
         if(d.scope || d.private) continue
         const item={...d,file,module}
@@ -274,6 +279,9 @@ function deltaWords(source, imports=[], collect) {
       }
     })
   }
+  // Local notation wins. Never choose between conflicting imported displays.
+  for (const [symbol,parts] of importedMarks)
+    if (parts && !aliases.has(symbol)) aliases.set(symbol,parts)
   return function inspect(offset, trailing=false) {
     let lo=0, hi=tokens.length
     while (lo<hi) {

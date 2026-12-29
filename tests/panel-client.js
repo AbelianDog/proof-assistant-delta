@@ -31,6 +31,19 @@ for(const code of [triangle,triangle.replace('theorem schema','lemma scheme')]) 
   assert.equal(checked.status,0,checked.stderr)
   assert.ok(nav.stops.includes(nav.lines.findIndex(line=>line.startsWith('theorem Example'))+1))
 }
+const rangePath=path.join(root,'reverse-mathematics/range.delta')
+const rangeText=fs.readFileSync(rangePath,'utf8')
+const rangeNav=new Manual(rangeText)
+for (const [i,line] of rangeNav.lines.entries()) {
+  if (!line.trimEnd().endsWith(':=')) continue
+  rangeNav.move('to',i)
+  assert.equal(rangeNav.limit,i+1)
+  const goal={range:{start:{line:i-1}},message:'Goal 1 |- Formula',severity:2}
+  assert.equal(rangeNav.view({diagnostics:[goal]}).passed,i+1)
+  assert.ok(rangeNav.view({diagnostics:[{...goal,severity:1}]}).passed<i+1)
+  rangeNav.move('next')
+  assert.equal(rangeNav.limit,i+2)
+}
 const bindings=require('../editors/vscode/package.json').contributes.keybindings
 for (const [key,action] of [['ctrl+up','back'],['ctrl+down','next']])
   assert.ok(bindings.some(b=>b.key===key && b.command==='delta.'+action && b.when.includes('editorLangId == delta')))
@@ -60,6 +73,15 @@ let preview = false
 const client = require('../editors/vscode/client').start(process.argv[3]||'python',
   path.join(root,'src/lsp.py'),path.resolve(process.argv[2]),vscodeURI(root),
   state=>{
+    if (state.uri===vscodeURI(rangePath)) {
+      if (state.checking) return
+      assert.equal(state.diagnostics[0]?.severity,2)
+      assert.equal(rangeNav.view(state).passed,rangeNav.limit)
+      clearTimeout(timer)
+      client.dispose()
+      console.log('VS Code client integration passed')
+      return
+    }
     assert.equal(state.uri,uri)
     if (state.checking) {
       assert.ok(Object.values(state.proofs).some(p=>p.end===state.checking-1))
@@ -88,9 +110,11 @@ const client = require('../editors/vscode/client').start(process.argv[3]||'pytho
     } else {
       assert.equal(state.version,5)
       assert.equal(state.diagnostics[0].severity,1)
-      clearTimeout(timer)
-      client.dispose()
-      console.log('VS Code client integration passed')
+      rangeNav.move('clear')
+      rangeNav.move('next') // import
+      rangeNav.move('next') // Range statement
+      client.send('textDocument/didOpen',{textDocument:{uri:vscodeURI(rangePath),
+        version:1,languageId:'delta',text:rangeText,deltaLines:rangeNav.limit}})
     }
   },err=>{throw Error(err)})
 client.send('textDocument/didOpen',{textDocument:{uri,version:1,languageId:'delta',
