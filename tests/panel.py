@@ -44,6 +44,9 @@ try:
         raise AssertionError("accepted cross-origin request")
     except HTTPError as error:
         assert error.code == 403
+    loaded = check({"loadOnly":True})
+    assert "state" not in loaded and loaded["text"] == source.read_text(encoding="utf8")
+    assert 'data-action="toggle"' not in html
     initial = check({})
     assert not initial["state"]["diagnostics"]
     imported = check({"text":'import "../../theories/classical/pa/logic.delta";'})["state"]["imports"]

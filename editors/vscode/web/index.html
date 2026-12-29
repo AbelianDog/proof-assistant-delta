@@ -34,7 +34,6 @@ pre.rule-card{box-sizing:border-box;border:1px solid #829bad77;border-radius:8px
 .inference math{margin:auto}
 .inference annotation{display:none}
 #controls{padding:8px 18px;gap:6px}
-#controls [aria-pressed=true]{background:#227960;color:white}
 #source{position:relative}
 #source textarea{position:relative;display:block;z-index:1}
 #mirror{position:absolute;inset:0;overflow:hidden;white-space:pre;font:14px/1.65 Consolas,monospace;tab-size:4;color:transparent;padding:14px;border:1px solid transparent;pointer-events:none}
@@ -47,9 +46,8 @@ pre.rule-card{box-sizing:border-box;border:1px solid #829bad77;border-radius:8px
 <body>
 <header><b>Δ DELTA</b><span id="name"></span><span id="status" role="status"></span></header>
 <nav id="controls">
-<button data-action="toggle" aria-pressed="false">手动模式</button>
-<button data-action="back">◀ 上一步</button>
-<button data-action="next">下一步 ▶</button>
+<button data-action="back" title="Ctrl+↑">◀ 上一步</button>
+<button data-action="next" title="Ctrl+↓">下一步 ▶</button>
 <button data-action="to">运行至光标</button>
 <button data-action="all">运行全部</button>
 <button data-action="clear">重置</button>

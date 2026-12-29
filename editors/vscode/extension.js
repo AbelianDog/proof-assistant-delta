@@ -94,6 +94,7 @@ exports.activate = function(context) {
       if (doc.languageId!=='delta' || w.getWorkspaceFolder(doc.uri)?.uri.toString()!==root.toString()) return
       docs.set(uri,doc)
     } else if (!docs.has(uri)) return
+    if (action==='didOpen') sessions.set(uri,new DeltaManual(doc.getText()))
     const session=sessions.get(uri)
     if (session && action==='didChange') session.edit(doc.getText())
     const textDocument = {uri,version:++serial}
@@ -121,14 +122,10 @@ exports.activate = function(context) {
   function control(action) {
     if (!editor) return
     const doc=editor.document, uri=key(doc)
-    const previous=sessions.get(uri)
-    if (action==='toggle' && previous) sessions.delete(uri)
-    else {
-      const session=previous || new DeltaManual(doc.getText())
-      session.move(action,editor.selection.active.line,previous && states.get(uri))
-      sessions.set(uri,session)
-      if (session.limit && action!=='to') editor.revealRange(doc.lineAt(session.limit-1).range)
-    }
+    const session=sessions.get(uri)
+    if (!session) return
+    session.move(action,editor.selection.active.line,states.get(uri))
+    if (session.limit && action!=='to') editor.revealRange(doc.lineAt(session.limit-1).range)
     sync(doc,'didChange')
   }
   function show() {
@@ -137,13 +134,7 @@ exports.activate = function(context) {
     panel = win.createWebviewPanel('delta.proofs','Delta · Proof State',
       {viewColumn:v.ViewColumn.Beside,preserveFocus:true},
       {enableScripts:true,localResourceRoots:[folder]})
-    panel.onDidDispose(()=>{
-      panel = undefined
-      for (const uri of [...sessions.keys()]) {
-        sessions.delete(uri)
-        if (docs.has(uri)) sync(docs.get(uri),'didChange')
-      }
-    })
+    panel.onDidDispose(()=>{panel=undefined})
     panel.webview.onDidReceiveMessage(msg=>{
       if (msg.action) return control(msg.action)
       if (msg.ready) {
@@ -164,6 +155,10 @@ exports.activate = function(context) {
   context.subscriptions.push(client,diagnostics,mark,passed,failed,
     {dispose(){panel?.dispose()}},
     v.commands.registerCommand('delta.showProof',show),
+    ...['back','next'].map(action=>v.commands.registerCommand('delta.'+action,()=>{
+      if (!panel) show()
+      control(action)
+    })),
     w.onDidOpenTextDocument(d=>sync(d,'didOpen')),
     w.onDidChangeTextDocument(e=>{if(e.contentChanges.length) sync(e.document,'didChange')}),
     w.onDidSaveTextDocument(d=>sync(d,'didSave')),

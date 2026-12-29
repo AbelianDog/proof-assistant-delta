@@ -7,7 +7,7 @@ from pathlib import Path
 import secrets
 import threading
 
-from lsp import Server
+from lsp import Server, word_sources
 
 WEB = Path(__file__).resolve().parents[1] / "editors/vscode/web"
 
@@ -99,6 +99,9 @@ class Handler(BaseHTTPRequestHandler):
             result = dict(name=session.path.name)
             if "text" not in item:
                 result["text"] = session.path.read_text(encoding="utf-8")
+                if item.get("loadOnly") is True:
+                    result["imports"] = word_sources(session.root, session.path, {session.path: ("", 0, result["text"])})
+                    return self.reply(json.dumps(result).encode(), "application/json")
                 item["text"] = result["text"]
             item["text"].encode("utf-8")
             with self.server.serial:

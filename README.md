@@ -1,4 +1,6 @@
-# Delta 0.53.0
+# Delta 0.54.0
+
+0.54.0 网页和 VS Code 只提供手动核验。Ctrl+↓ 前进，Ctrl+↑ 回退。打开文件时从起点开始。
 
 0.53.0 支持给缩写声明前缀、中缀和绑定记号。可在记号后附加 display 指定悬停排版，见[记号示例](examples/proofs/notation.delta)。词条只出现在悬停窗口。
 
@@ -8,7 +10,7 @@
 
 0.50.1 更新规则卡片和跨文件提示。手动模式读入证明标题后绿色区域会推进，等待下一步时保留上次的进度。
 
-0.50.0 增加[手动核验](docs/INTERACTIVE.md)。打开 [SelfLaw 示例](examples/proofs/steps.delta)，在网页或 VS Code 证明面板点“手动模式”，再点“下一步”。前两次分别读入语言和系统，第三次显示证明目标，随后逐行核验。也可将光标放在第 19 行，直接点“运行至光标”。
+0.50.0 增加[手动核验](docs/INTERACTIVE.md)。打开 [SelfLaw 示例](examples/proofs/steps.delta)，在网页或 VS Code 证明面板点“下一步”。前两次分别读入语言和系统，第三次显示证明目标，随后逐行核验。也可将光标放在第 19 行，直接点“运行至光标”。
 
 0.49.0 支持继承化简配置和直接调用策略。[PA 算术示例](examples/proofs/pa-numerals.delta)中可写 `2 × 2 = 4 := norm_num` 或 `2 × 2 = 4 := simp`。编辑器可在具体多步证明核验期间显示进度。
 

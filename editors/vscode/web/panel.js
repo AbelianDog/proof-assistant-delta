@@ -73,10 +73,7 @@ function showMath(node,rule) {
 }
 let manual
 function controls(view) {
-  const toggle=find('[data-action=toggle]')
-  toggle.setAttribute('aria-pressed',String(!!view))
-  toggle.textContent=view?'切回自动':'手动模式'
-  find('#position').textContent=view ? (view.limit?'已提交至第 '+view.limit+' 行':'尚未运行') : '自动核验'
+  find('#position').textContent=view?.limit?'已提交至第 '+view.limit+' 行':'尚未运行'
   if (host) return
   const style=getComputedStyle(input)
   const y=n=>parseFloat(style.paddingTop)+n*parseFloat(style.lineHeight)-input.scrollTop
@@ -186,7 +183,7 @@ function cursor() {
 async function request(load,id) {
   try {
     const response = await fetch('check',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(load?{stream:true}:{text:manual?manual.source():input.value,stream:true})})
+      body:JSON.stringify(load?{loadOnly:true}:{text:manual.source(),stream:true})})
     if (!response.ok) throw Error('HTTP '+response.status)
     if (response.headers.get('Content-Type')?.includes('ndjson')) {
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -219,6 +216,9 @@ async function request(load,id) {
     current = result
     if (load && result.text!==undefined) {
       input.value = result.text
+      manual=new DeltaManual(input.value)
+      sources=result.imports||[]
+      inspect=undefined
       input.setSelectionRange(0,0)
       input.scrollTop = 0
     }
@@ -236,24 +236,25 @@ function update(load) {
   current = {name:current.name || 'Delta'}
   cursor()
   if (!load && manual && !manual.limit) return
-  timer = setTimeout(()=>request(load,id),load||manual?0:60)
+  timer = setTimeout(()=>request(load,id),0)
 }
-find('#controls').onclick = e=>{
-  const action=e.target.dataset.action
+find('#controls').onclick = e=>control(e.target.dataset.action)
+window.addEventListener('keydown',e=>{
+  if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || !['ArrowUp','ArrowDown'].includes(e.key)) return
+  if (!host && e.target.closest('#studio')) return
+  e.preventDefault()
+  control(e.key==='ArrowUp'?'back':'next')
+})
+function control(action) {
   if (!action) return
   if (host) return host.postMessage({action})
-  if (input.disabled) return
-  if (action==='toggle' && manual) manual=undefined
-  else {
-    const previous=manual && current.state
-    if (!manual) manual=new DeltaManual(input.value)
-    manual.move(action,input.value.slice(0,input.selectionStart).split('\n').length-1,previous)
-    if (manual.limit && action!=='to') {
-      const height=parseFloat(getComputedStyle(input).lineHeight)
-      const bottom=manual.limit*height+14
-      if (bottom>input.scrollTop+input.clientHeight || bottom-height<input.scrollTop)
-        input.scrollTop=Math.max(0,bottom-input.clientHeight/2)
-    }
+  if (input.disabled || !manual) return
+  manual.move(action,input.value.slice(0,input.selectionStart).split('\n').length-1,current.state)
+  if (manual.limit && action!=='to') {
+    const height=parseFloat(getComputedStyle(input).lineHeight)
+    const bottom=manual.limit*height+14
+    if (bottom>input.scrollTop+input.clientHeight || bottom-height<input.scrollTop)
+      input.scrollTop=Math.max(0,bottom-input.clientHeight/2)
   }
   update(false)
 }
