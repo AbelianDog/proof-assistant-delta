@@ -22,6 +22,12 @@ for flag in ['--legacy','--v06']:
     mode=[flag]
     run('reject removed mode '+flag,'',1,'unknown option')
 mode=[]
+notation=source('examples/proofs/notation.delta')
+run('abbreviation operators and display',notation,0,'PASS Example.Expanded')
+mutation('invalid unary infix',notation,'prefix 40','left 40','operator arity')
+mutation('missing binder',notation,'¬(∀$x, ¬$p)','¬$p','missing parameter binder')
+mutation('display outside notation',notation,'symbol x : Var;', 'symbol x : Var display "$x$";','expected ;')
+mutation('unterminated display',notation,'display "$\\lor$"','display "$a"','unclosed math segment')
 run('direct program guide',source('examples/translation/syntax-guide.delta'),0,'PASS Audit.Check')
 lessons=[source(f'textbook/lessons/{i:02}.delta') for i in range(1,8)]
 for i,(src,out) in enumerate(zip(lessons,[

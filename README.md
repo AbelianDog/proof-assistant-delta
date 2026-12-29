@@ -1,4 +1,6 @@
-# Delta 0.52.0
+# Delta 0.53.0
+
+0.53.0 支持给缩写声明前缀、中缀和绑定记号。可在记号后附加 display 指定悬停排版，见[记号示例](examples/proofs/notation.delta)。词条只出现在悬停窗口。
 
 0.52.0 支持直接引用限定名，例如 [PA 算术示例](examples/proofs/pa-numerals.delta)中的 `by FOL.Forward 1 2`。在编辑器中指向语言名可查看产生式，指向系统名可查看定义。
 

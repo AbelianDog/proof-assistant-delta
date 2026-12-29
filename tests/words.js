@@ -105,4 +105,17 @@ assert.match(math(forward),/<mfrac>/)
 assert.match(importedLogic(12).detail,/rule Replace/)
 assert.match(importedLogic(16).detail,/<Term> ::=/)
 assert.match(index('language Child extends Parent { X ::= A; }')(10).detail,/extends Parent/)
+const render=require('../editors/vscode/math')
+assert.match(render(mp.rule.tex,false),/^!\[formula\]\(data:image\/svg\+xml;base64,/)
+for (const name of ['condition','fresh','instance']) assert.doesNotMatch(index(name)(0).detail,/未找到/)
+const named='language L { F ::= A | F "⇒" F as Imp right 20 display "= $a$ =>"; }'
+const alias=index(named)(named.indexOf('⇒')).alias
+assert.deepEqual(alias.map(p=>p.text),['= ','a',' =>'])
+assert.equal(alias[1].math,true)
+const ordinary='language L { F ::= A | F "+" F as Plus left 10; }'
+assert.equal(index(ordinary)(ordinary.indexOf('+')).alias[0].text,'+')
+const notationSource=fs.readFileSync(path.join(__dirname,'../examples/proofs/notation.delta'),'utf8')
+const sample=index(notationSource)(notationSource.indexOf('Sample'))
+assert.match(sample.rule.tex,/\\exists/)
+assert.ok(render(sample.rule.tex,true))
 console.log('Word information passed')

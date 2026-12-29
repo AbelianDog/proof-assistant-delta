@@ -2,14 +2,18 @@
 struct Macro { Tree params,body; bool binds; string result; };
 map<string,Macro> macros;
 
-void inspectTemplate(const Tree& t,set<string> bound,bool& binds){
+void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& param=""){
     Frame frame(depth);tick();
     if(binders.count(t.tag)){
-        binds=true;
         const auto& n=t.args.at(0);
+        if(!param.empty()&&n.tag==param){
+            inspectTemplate(t.args.at(1),move(bound),binds,param);
+            return;
+        }
+        binds=true;
         require(n.tag[0]=='@',"template binder needs a literal object name");
         bound.insert(n.tag);
-        inspectTemplate(t.args.at(1),move(bound),binds);
+        inspectTemplate(t.args.at(1),move(bound),binds,param);
         return;
     }
     if(t.tag[0]=='@'&&!bound.count(t.tag)){
@@ -17,7 +21,7 @@ void inspectTemplate(const Tree& t,set<string> bound,bool& binds){
         for(auto& b:binders)
             require(!accepts(type,signature.at(b).second[0]),"free template name "+t.tag);
     }
-    for(auto& a:t.args)inspectTemplate(a,bound,binds);
+    for(auto& a:t.args)inspectTemplate(a,bound,binds,param);
 }
 
 void abbreviation(Parser& p){
@@ -38,7 +42,6 @@ void abbreviation(Parser& p){
         vars[v.tag]=ty;
     }
     auto body=resolveAbbreviation(p.expr(),vars);
-    p.expect(";");
     if(result.empty()){
         result=sortOf(body,vars);
         require(sorts.count(result),"unknown abbreviation sort");
@@ -47,7 +50,37 @@ void abbreviation(Parser& p){
     }
     require(accepts(sortOf(body,vars,lang,lang),result),"abbreviation result mismatch");
     bool binds=false;
-    inspectTemplate(body,{},binds);
+    string param;
+    if(p.take("as")){
+        require(!p.restricted&&p.quoted(),"expected public quoted abbreviation operator");
+        auto q=p.peek();++p.pos;
+        auto symbol=q.substr(1,q.size()-2),kind=p.name();
+        bool scoped=localOps.count(lang);
+        if(scoped)p.ops=localOps.at(lang);
+        require(!symbol.empty()&&!p.ops.count(symbol),"duplicate or empty operator "+symbol);
+        require(Parser::unicodeMark(symbol)||Parser::operatorWord(symbol)||symbol=="->"||
+                (symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos),"unsupported operator "+symbol);
+        require(category(scoped?lang+"."+symbol:symbol).empty(),"operator shadows identifier");
+        for(auto& item:p.ops)for(auto& sep:item.second.after)
+            require(symbol!=sep,"operator conflicts with separator "+symbol);
+        require(kind=="prefix"||kind=="binder"||kind=="left"||kind=="right"||kind=="non","invalid operator form");
+        require(params.args.size()==(kind=="prefix"?1u:2u),"abbreviation operator arity");
+        if(kind=="binder"){
+            param=params.args[0].tag;
+            require(params.args[1].args[0].tag==result,"binder must bind its result category");
+            std::function<bool(const Tree&)> uses=[&](const Tree& t){
+                if(binders.count(t.tag)&&t.args[0].tag==param)return true;
+                for(auto& a:t.args)if(uses(a))return true;
+                return false;
+            };
+            require(uses(body),"missing parameter binder");
+        }
+        p.notation(n,symbol,kind);
+        if(scoped){localOps[lang]=move(p.ops);p.ops=ops;}
+        else ops=p.ops;
+    }
+    p.expect(";");
+    inspectTemplate(body,{},binds,param);
     macros.emplace(n,Macro{move(params),move(body),binds,result});
 }
 
@@ -83,6 +116,11 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
     Tree result(t.tag);
     if(binders.count(t.tag)){
         auto original=t.args[0].tag;
+        if(original.front()=='$'&&args.count(original)){
+            result.args.push_back(args.at(original));
+            result.args.push_back(instantiate(t.args[1],args,move(renaming),avoid,used));
+            return result;
+        }
         auto chosen=avoid.count(original)?unused(original,used):original;
         used.insert(chosen);
         renaming[original]=chosen;

@@ -1,5 +1,10 @@
 ok reject removed mode --legacy
 ok reject removed mode --v06
+ok abbreviation operators and display
+ok invalid unary infix
+ok missing binder
+ok display outside notation
+ok unterminated display
 ok direct program guide
 ok lesson 1
 ok lesson 2
@@ -852,4 +857,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-854 tests passed
+859 tests passed

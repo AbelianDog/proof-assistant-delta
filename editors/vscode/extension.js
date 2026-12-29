@@ -50,7 +50,7 @@ exports.activate = function(context) {
   }
   function refresh() {
     const doc = editor?.document
-    const {word,range} = doc ? lookup(doc,editor.selection.active,true) : {}
+    const {range} = doc ? lookup(doc,editor.selection.active,true) : {}
     if (editor) editor.setDecorations(mark,range?[range]:[])
     const state = doc && states.get(key(doc))
     const position=doc && sessions.get(key(doc))?.view(state)
@@ -58,11 +58,11 @@ exports.activate = function(context) {
     if (!panel) return
     const line = editor?.selection.active.line
     if (state && state===lastState) {
-      panel.webview.postMessage({cursor:line,word})
+      panel.webview.postMessage({cursor:line})
       return
     }
     lastState = state
-    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure,word,position})
+    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure,position})
   }
   function invalidate() {
     states.clear()
@@ -173,9 +173,29 @@ exports.activate = function(context) {
     v.languages.registerHoverProvider('delta',{provideHover(d,p){
       const {word,range} = lookup(d,p)
       if (!word) return
-      const md = new v.MarkdownString().appendText(word.rule?.label || word.text)
+      const md = new v.MarkdownString()
+      const math=(tex,fallback)=>{
+        let image
+        try {
+          const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
+          image=require('./math')(tex,light)
+        } catch { /* Unsupported TeX retains a readable fallback. */ }
+        if(image) md.appendMarkdown(image)
+        else md.appendText(fallback)
+      }
+      if(word.alias) {
+        for(const part of word.alias) {
+          if(part.math) math(part.text,part.text)
+          else md.appendText(part.text)
+        }
+        if(word.kind==='记号') md.appendCodeblock(word.detail,'delta')
+        return new v.Hover(md,range)
+      }
+      md.appendText(word.rule?.label || word.text)
       if (word.rule) {
-        md.appendCodeblock(word.rule.plain,'text')
+        md.appendMarkdown('\n\n')
+        math(word.rule.tex,word.rule.plain)
+        md.appendMarkdown('\n\n')
         if(word.rule.note) md.appendText(word.rule.note)
       }
       else md.appendCodeblock(word.detail,'delta')

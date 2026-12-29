@@ -23,6 +23,18 @@ function card(title,text,kind='') {
 
 function showWord(node,word,hover=false) {
   node.classList.toggle("rule-card",!!word.rule)
+  if(word.alias) {
+    for(const part of word.alias) {
+      if(!part.math) node.append(part.text)
+      else {
+        const span=document.createElement('span')
+        try {katex.render(part.text,span,{output:'mathml',trust:false,strict:'ignore',maxExpand:300,maxSize:20})} catch {span.textContent=part.text}
+        node.append(span)
+      }
+    }
+    if (word.kind==='记号') node.append('\n'+word.detail)
+    return
+  }
   if (word.definition) {
     showRuleTitle(node,{label:(word.kind==='系统'?'System ':'Language ')+word.text})
     node.append('\n\n'+word.detail)
@@ -73,7 +85,7 @@ function controls(view) {
   if (view?.error) bands.push('linear-gradient(transparent 0 '+y(view.error-1)+'px,#ed48483d 0 '+y(view.error)+'px,transparent 0)')
   input.style.backgroundImage=bands.join(',')
 }
-function render({name,line,state,failure,word,position}) {
+function render({name,line,state,failure,position}) {
   const view=host?position:manual?.view(state)
   controls(view)
   if (view) line=Math.max(0,(view.error||view.limit)-1)
@@ -90,11 +102,6 @@ function render({name,line,state,failure,word,position}) {
   }
   if (view && state && !problem && !state.checking) statusLabel.textContent='✓ 已核验至第 '+view.passed+' 行'
   if (failure) return card('服务消息',failure)
-  if (word && (!view || word.rule || word.file || word.definition)) {
-    if (word.rule || word.definition) info.append(document.createElement('pre'))
-    else card(word.text,'')
-    showWord(info.lastChild,word)
-  }
   if (!state) return
   if (view && !problem && !state.checking && !state.lines[line] && !Object.values(state.proofs||{}).some(p=>p.end===line)) return card('当前位置','已核验至第 '+view.limit+' 行。点击“下一步”继续。')
   const open = Object.keys(state.lines).filter(i=>state.lines[i].startsWith('Target in '))
@@ -174,7 +181,7 @@ function cursor() {
   caret = inspect(offset,true)
   window.designer?.preview()
   mark(caret)
-  render({...current,word:caret,line:input.value.slice(0,offset).split('\n').length-1})
+  render({...current,line:input.value.slice(0,offset).split('\n').length-1})
 }
 async function request(load,id) {
   try {
@@ -254,7 +261,6 @@ if (host) {
   window.addEventListener('message',event=>{
     if (Number.isInteger(event.data.cursor)) {
       current.line = event.data.cursor
-      current.word = event.data.word
     }
     else current = event.data
     render(current)

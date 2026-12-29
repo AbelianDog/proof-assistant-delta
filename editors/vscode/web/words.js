@@ -61,6 +61,8 @@ function inference(entry) {
   const commands={'→':'to','∀':'forall','∃':'exists','¬':'neg','∧':'land','∨':'lor','↔':'leftrightarrow',
     '⊥':'bot','⊤':'top','∈':'in','⊢':'vdash','⇒':'Rightarrow','≤':'le','≥':'ge','≠':'ne'}
   const literal=s=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
+    const alias=entry.aliases?.get(t)
+    if(alias) return alias.map(part=>part.math?'{'+part.text+'}':'\\text{'+part.text.replace(/[\\{}%#&_]/g,'\\$&')+'}').join('')
     if(t==='->') return '\\to '
     if(t==='=>') return '\\Rightarrow '
     if(/^[A-Za-z_$]/.test(t) && t!=='$') {
@@ -86,6 +88,10 @@ function deltaWords(source, imports=[], collect) {
     language:'声明形式语言及其句法范畴。', system:'声明形式系统及其推导规则。',
     derive:'限制规则结论的句法范畴。', using:'指定系统使用的形式语言。',
     extends:'继承已有定义。', rule:'声明推导规则。应用时按顺序提供前提的证明。',
+    condition:'声明系统的侧条件。规则用 where 调用，核验时按该系统的实现检查。源码中的声明本身不提供证明。',
+    fresh:'FOL.fresh(x, p) 检查变量 x 是否不在公式 p 中自由出现。其他系统以各自实现为准。',
+    instance:'FOL.instance(x, t, p, q) 检查把公式 p 中自由出现的 x 替换为项 t 后是否得到 q，并检查变量捕获。其他系统以各自实现为准。',
+    display:'为记号指定显示别名。成对的 $ 包围数学片段，其他文字照原样显示。',
     axiom:'声明零前提规则。', premise:'声明应用规则时需要的一个前提。',
     conclude:'声明应用规则后得到的结论。', proof:'给出证明，或引用已有证明。',
     by:'给出这一步的证明依据。', in:'指定证明所在的系统。',
@@ -125,10 +131,23 @@ function deltaWords(source, imports=[], collect) {
     const entry = {name,kind,snippet,row:t.row,owner,scope,private:tokens[first-1]?.text==="private"}
     if (!defs.has(name)) defs.set(name,[])
     entry.nat=numerals.get(owner)
+    entry.aliases=aliases
     defs.get(name).push(entry)
     return entry
   }
   const at = i => tokens[i]?.text
+  const aliases=new Map()
+  for(let i=0;i<tokens.length;i++) {
+    if(at(i)!=='display' || !at(i+1)?.startsWith('"')) continue
+    let j=i-1
+    while(j>=0 && !at(j).startsWith('"') && ![';','{','}','|'].includes(at(j))) j--
+    if(!at(j)?.startsWith('"')) continue
+    const alias=at(i+1).slice(1,-1)
+    if (alias.split('$').length%2===0) continue
+    const parts=alias.split('$').map((text,n)=>({text,math:n%2===1}))
+    aliases.set(at(j).slice(1,-1),parts)
+    tokens[i+1].alias=parts
+  }
   const numerals=new Map()
   let system, proof, language
   let boundary = tokens.length
@@ -166,6 +185,7 @@ function deltaWords(source, imports=[], collect) {
       if (at(j)===':=') j=tokens[j+1]?.boundary??tokens.length
       add(k,'参数',i,i+2,null,[t.start,tokens[tokens[j]?.close??j]?.end??source.length])
     }
+    if(k==='as' && at(i+1)?.startsWith('"')) add(at(i+1).slice(1,-1),'记号',i,i+1)
     if (at(i+1)==='::=') {
       const end=t.boundary
       for (let j=i+2;j<end;j++) {
@@ -301,7 +321,9 @@ function deltaWords(source, imports=[], collect) {
     const entry=matches.length===1?matches[0]:null
     const definition=entry && ['系统','语言'].includes(entry.kind)
     if(definition) detail=entry.grammar||entry.snippet
-    return {start,end,text,detail,rule,definition,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
+    const alias=t.alias||aliases.get(name)||entry?.aliases.get(name)||
+      (entry?.kind==='记号'?[{text:name,math:false}]:undefined)
+    return {start,end,text,detail,alias,rule,definition,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
 }
 deltaWords.sameSources=(a,b)=>a?.length===b.length && b.every((d,i)=>

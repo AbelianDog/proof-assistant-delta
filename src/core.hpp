@@ -238,8 +238,11 @@ struct Parser{
         bool binder=left.empty()&&args.size()==2;
         require(binder?kind=="binder":left.empty()?kind=="prefix":
             (kind=="left"||kind=="right"||kind=="non"),"invalid operator form");
+        return notation(ctor,symbol,kind);
+    }
+    Op notation(const string& ctor,const string& symbol,const string& kind){
         int power=0;
-        if(!binder){
+        if(kind!="binder"){
             require(isdigit((unsigned char)peek()[0]),"expected precedence");
             power=stoi(peek());++pos;
             require(power>0&&power<=999,"precedence outside 1..999");
@@ -248,6 +251,16 @@ struct Parser{
                 if(o.power==power&&kind!="prefix"&&o.kind!="prefix")
                     require(o.kind==kind,"mixed associativity");
             }
+        }
+        if(take("display")){
+            require(quoted()&&peek().size()>2,"expected quoted display alias");
+            auto q=peek();++pos;
+            bool math=false;
+            for(size_t i=1;i+1<q.size();++i)if(q[i]=='$'){
+                require(math||q[i+1]!='$',"empty math segment");
+                math=!math;
+            }
+            require(!math,"unclosed math segment");
         }
         return ops[symbol]={ctor,kind,power};
     }
