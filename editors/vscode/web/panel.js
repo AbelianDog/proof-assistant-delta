@@ -38,7 +38,24 @@ function showMath(node,rule) {
   }
   node.append(math)
 }
-function render({name,line,state,failure,word}) {
+let manual
+function controls(view) {
+  const toggle=find('[data-action=toggle]')
+  toggle.setAttribute('aria-pressed',String(!!view))
+  toggle.textContent=view?'切回自动':'手动模式'
+  find('#position').textContent=view ? (view.limit?'已提交至第 '+view.limit+' 行':'尚未运行') : '自动核验'
+  if (host) return
+  const style=getComputedStyle(input)
+  const y=n=>parseFloat(style.paddingTop)+n*parseFloat(style.lineHeight)-input.scrollTop
+  const bands=[]
+  if (view?.passed) bands.push('linear-gradient(#20bb7728 0 '+y(view.passed)+'px,transparent 0)')
+  if (view?.error) bands.push('linear-gradient(transparent 0 '+y(view.error-1)+'px,#ed48483d 0 '+y(view.error)+'px,transparent 0)')
+  input.style.backgroundImage=bands.join(',')
+}
+function render({name,line,state,failure,word,position}) {
+  const view=host?position:manual?.view(state)
+  controls(view)
+  if (view) line=Math.max(0,(view.error||view.limit)-1)
   find('#name').textContent = name || ''
   links.replaceChildren()
   info.replaceChildren()
@@ -46,12 +63,18 @@ function render({name,line,state,failure,word}) {
   statusLabel.dataset.type = failure || problem?.severity===1 ? 'bad' : problem || state?.checking ? 'warn' : state ? 'ok' : ''
   statusLabel.textContent = failure ? '连接失败' : !name ? '请选择 Delta 文件' :
     !state ? '核验中…' : state.checking ? '已核验至第 '+state.checking+' 行，继续检查中…' : !problem ? '✓ 核验通过' : problem.severity===1 ? '核验失败' : '未完成'
+  if (view && !failure && !view.limit) {
+    statusLabel.textContent='手动模式'
+    return card('尚未运行','点击“下一步”开始核验。')
+  }
+  if (view && state && !problem && !state.checking) statusLabel.textContent='✓ 已核验至第 '+view.passed+' 行'
   if (failure) return card('服务消息',failure)
-  if (word) {
+  if (word && !view) {
     card(word.text,'')
     showWord(info.lastChild,word)
   }
   if (!state) return
+  if (view && !problem && !state.checking && !state.lines[line] && !Object.values(state.proofs||{}).some(p=>p.end===line)) return card('当前位置','已核验至第 '+view.limit+' 行。点击“下一步”继续。')
   const open = Object.keys(state.lines).filter(i=>state.lines[i].startsWith('Target in '))
   const rows = open.length ? open.map(Number) : problem ? [problem.range.start.line] : []
   for (const row of rows) {
@@ -130,7 +153,7 @@ function cursor() {
 async function request(load,id) {
   try {
     const response = await fetch('check',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(load?{stream:true}:{text:input.value,stream:true})})
+      body:JSON.stringify(load?{stream:true}:{text:manual?manual.source():input.value,stream:true})})
     if (!response.ok) throw Error('HTTP '+response.status)
     if (response.headers.get('Content-Type')?.includes('ndjson')) {
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -179,7 +202,25 @@ function update(load) {
   input.disabled = load
   current = {name:current.name || 'Delta'}
   cursor()
-  timer = setTimeout(()=>request(load,id),load?0:60)
+  if (!load && manual && !manual.limit) return
+  timer = setTimeout(()=>request(load,id),load||manual?0:60)
+}
+find('#controls').onclick = e=>{
+  const action=e.target.dataset.action
+  if (!action) return
+  if (host) return host.postMessage({action})
+  if (input.disabled) return
+  if (action==='toggle' && manual) manual=undefined
+  else {
+    const previous=manual && current.state
+    if (!manual) manual=new DeltaManual(input.value)
+    manual.move(action,input.value.slice(0,input.selectionStart).split('\n').length-1,previous)
+    if (manual.limit && action!=='to') {
+      const height=parseFloat(getComputedStyle(input).lineHeight)
+      input.scrollTop=Math.max(0,manual.limit*height-input.clientHeight/2)
+    }
+  }
+  update(false)
 }
 if (host) {
   window.addEventListener('message',event=>{
@@ -194,7 +235,14 @@ if (host) {
 } else {
   find('main').className = 'local'
   find('section').hidden = false
-  input.oninput = ()=>update(false)
+  input.oninput = ()=>{
+    if (manual) {
+      const prefix=manual.source()
+      manual.edit(input.value)
+      if (manual.source()===prefix) return cursor()
+    }
+    update(false)
+  }
   input.onmousemove = event=>{
     clearTimeout(hoverTimer)
     if (event.buttons || !inspect) return
@@ -218,6 +266,7 @@ if (host) {
   }
   input.onmouseleave = ()=>mark(caret)
   input.onscroll = ()=>{
+    controls(manual?.view(current.state))
     mirror.scrollTop = input.scrollTop
     mirror.scrollLeft = input.scrollLeft
     mark(caret)
@@ -228,6 +277,6 @@ if (host) {
     input.onscroll()
   }).observe(input)
   input.onclick = input.onkeyup = input.onselect = cursor
-  find('#reset').onclick = ()=>{if(confirm('放弃临时修改并从磁盘重新读取？')) update(true)}
+  find('#reset').onclick = ()=>{if(confirm('放弃临时修改并从磁盘重新读取？')) {manual=undefined; update(true)}}
   update(true)
 }

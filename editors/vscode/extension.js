@@ -2,6 +2,7 @@ const v = require('vscode')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const DeltaManual = require('./web/manual')
 const deltaWords = require('./web/words')
 
 exports.activate = function(context) {
@@ -19,6 +20,14 @@ exports.activate = function(context) {
   const docs = new Map(), states = new Map()
   let panel, editor, failure, lastState
   const key = d => d.uri.toString()
+  const sessions=new Map(), versions=new Map()
+  let serial=0
+  const passed=win.createTextEditorDecorationType({isWholeLine:true,backgroundColor:'#20bb7728'})
+  const failed=win.createTextEditorDecorationType({isWholeLine:true,backgroundColor:'#ed48483d'})
+  function paint(e,view) {
+    e.setDecorations(passed,view?.passed?[new v.Range(0,0,view.passed-1,0)]:[])
+    e.setDecorations(failed,view?.error?[new v.Range(view.error-1,0,view.error-1,0)]:[])
+  }
   const indexes = new WeakMap()
   const mark = v.window.createTextEditorDecorationType({
     backgroundColor:new v.ThemeColor('editor.wordHighlightStrongBackground'),
@@ -38,15 +47,17 @@ exports.activate = function(context) {
     const doc = editor?.document
     const {word,range} = doc ? lookup(doc,editor.selection.active,true) : {}
     if (editor) editor.setDecorations(mark,range?[range]:[])
-    if (!panel) return
     const state = doc && states.get(key(doc))
+    const position=doc && sessions.get(key(doc))?.view(state)
+    if (editor) paint(editor,position)
+    if (!panel) return
     const line = editor?.selection.active.line
     if (state && state===lastState) {
       panel.webview.postMessage({cursor:line,word})
       return
     }
     lastState = state
-    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure,word})
+    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure,word,position})
   }
   function invalidate() {
     states.clear()
@@ -55,7 +66,7 @@ exports.activate = function(context) {
   }
   const client = require('./client').start(config.get('python'),server,binary,root.toString(),state=>{
     const doc = docs.get(state.uri)
-    if (!doc || doc.version !== state.version) return
+    if (!doc || versions.get(state.uri) !== state.version) return
     states.set(state.uri,state)
     diagnostics.set(doc.uri,state.diagnostics.map(d=>{
       const {start:a,end:b} = d.range
@@ -74,11 +85,17 @@ exports.activate = function(context) {
       if (doc.languageId!=='delta' || w.getWorkspaceFolder(doc.uri)?.uri.toString()!==root.toString()) return
       docs.set(uri,doc)
     } else if (!docs.has(uri)) return
-    const textDocument = {uri,version:doc.version}
+    const session=sessions.get(uri)
+    if (session && action==='didChange') session.edit(doc.getText())
+    const textDocument = {uri,version:++serial}
+    versions.set(uri,serial)
+    if (session) textDocument.deltaLines=session.limit
     const params = {textDocument}
     if (action==='didOpen') Object.assign(textDocument,{text:doc.getText(),languageId:'delta'})
     if (action==='didChange') params.contentChanges = [{text:doc.getText()}]
     if (action==='didClose') {
+      sessions.delete(uri)
+      versions.delete(uri)
       docs.delete(uri)
       if (editor?.document===doc) editor = undefined
     }
@@ -87,9 +104,22 @@ exports.activate = function(context) {
   }
   function select(e) {
     if (!e) return
-    if (editor && e!==editor) editor.setDecorations(mark,[])
+    if (editor && e!==editor) {editor.setDecorations(mark,[]);paint(editor)}
     editor = docs.has(key(e.document)) ? e : undefined
     refresh()
+  }
+  function control(action) {
+    if (!editor) return
+    const doc=editor.document, uri=key(doc)
+    const previous=sessions.get(uri)
+    if (action==='toggle' && previous) sessions.delete(uri)
+    else {
+      const session=previous || new DeltaManual(doc.getText())
+      session.move(action,editor.selection.active.line,previous && states.get(uri))
+      sessions.set(uri,session)
+      if (session.limit && action!=='to') editor.revealRange(doc.lineAt(session.limit-1).range)
+    }
+    sync(doc,'didChange')
   }
   function show() {
     if (panel) return panel.reveal(v.ViewColumn.Beside,true)
@@ -97,8 +127,15 @@ exports.activate = function(context) {
     panel = win.createWebviewPanel('delta.proofs','Delta · Proof State',
       {viewColumn:v.ViewColumn.Beside,preserveFocus:true},
       {enableScripts:true,localResourceRoots:[folder]})
-    panel.onDidDispose(()=>{ panel = undefined })
+    panel.onDidDispose(()=>{
+      panel = undefined
+      for (const uri of [...sessions.keys()]) {
+        sessions.delete(uri)
+        if (docs.has(uri)) sync(docs.get(uri),'didChange')
+      }
+    })
     panel.webview.onDidReceiveMessage(msg=>{
+      if (msg.action) return control(msg.action)
       if (msg.ready) {
         lastState = undefined
         refresh()
@@ -114,7 +151,7 @@ exports.activate = function(context) {
       .replaceAll('NONCE',nonce)
       .replaceAll('ASSET/',panel.webview.asWebviewUri(folder).toString()+'/')
   }
-  context.subscriptions.push(client,diagnostics,mark,
+  context.subscriptions.push(client,diagnostics,mark,passed,failed,
     {dispose(){panel?.dispose()}},
     v.commands.registerCommand('delta.showProof',show),
     w.onDidOpenTextDocument(d=>sync(d,'didOpen')),

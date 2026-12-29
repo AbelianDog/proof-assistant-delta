@@ -28,6 +28,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;padding:12px 15p
 pre.goal{border-color:var(--vscode-editorWarning-foreground,#ffc574)}
 .inference{display:block;overflow-x:auto;padding:10px 0;font:18px/1.5 Georgia,serif}
 .inference annotation{display:none}
+#controls{padding:8px 18px;gap:6px}
+#controls [aria-pressed=true]{background:#227960;color:white}
 #source{position:relative}
 #source textarea{position:relative;display:block;z-index:1}
 #mirror{position:absolute;inset:0;overflow:hidden;white-space:pre;font:14px/1.65 Consolas,monospace;tab-size:4;color:transparent;padding:14px;border:1px solid transparent;pointer-events:none}
@@ -39,6 +41,15 @@ pre.goal{border-color:var(--vscode-editorWarning-foreground,#ffc574)}
 </head>
 <body>
 <header><b>Δ DELTA</b><span id="name"></span><span id="status" role="status"></span></header>
+<nav id="controls">
+<button data-action="toggle" aria-pressed="false">手动模式</button>
+<button data-action="back">◀ 上一步</button>
+<button data-action="next">下一步 ▶</button>
+<button data-action="to">运行至光标</button>
+<button data-action="all">运行全部</button>
+<button data-action="clear">重置</button>
+<small id="position"></small>
+</nav>
 <main>
 <section hidden><nav><button id="reset">从磁盘重读</button><small>临时编辑 · 不写回文件</small></nav>
 <div id="source"><div id="mirror" aria-hidden="true"></div><div id="highlight" hidden></div>
@@ -48,6 +59,7 @@ pre.goal{border-color:var(--vscode-editorWarning-foreground,#ffc574)}
 </main>
 <script nonce="NONCE" src="ASSET/katex.min.js"></script>
 <script nonce="NONCE" src="ASSET/words.js"></script>
+<script nonce="NONCE" src="ASSET/manual.js"></script>
 <script nonce="NONCE" src="ASSET/panel.js"></script>
 </body>
 </html>

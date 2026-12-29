@@ -70,6 +70,8 @@ class Handler(BaseHTTPRequestHandler):
             page = page.replace("</body>", '<script nonce="NONCE" src="design.js"></script></body>')
             page = page.replace("NONCE", secrets.token_hex(16)).replace("ASSET/", "")
             self.reply(page.encode(), "text/html")
+        elif self.valid("manual.js"):
+            self.reply((WEB / "manual.js").read_bytes(), "text/javascript")
         elif self.valid("panel.js"):
             self.reply((WEB / "panel.js").read_bytes(), "text/javascript")
         elif self.valid("design.js"):

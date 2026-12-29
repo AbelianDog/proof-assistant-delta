@@ -1,6 +1,25 @@
 # Delta 交互式核验与运行时设计
 
-## 0.49.0 快速开始
+## 0.50.0 快速开始
+
+### 手动操作
+
+用 `python -B src/panel.py examples/proofs/steps.delta` 启动网页，或在 VS Code 打开同一文件并执行 `Delta: Show Proof State`。默认自动核验。点“手动模式”后从空环境开始，移动光标不会推进。
+
+| 按钮 | 效果 |
+| --- | --- |
+| 下一步 | 跳过空行和注释，提交下一段声明或下一行证明 |
+| 上一步 | 回到上一处，出错时退到错误之前 |
+| 运行至光标 | 提交截至光标行的最后一个完整停靠点 |
+| 运行全部 | 请求核验整个文件，遇错停止 |
+| 重置 | 回到文件起点，保留编辑内容 |
+| 切回自动 | 恢复整篇自动核验 |
+
+试把第 21 行的 MP 改成 Unknown。点“运行至光标”到第 20 行，前三步仍然有效。点击“下一步”才会报告第 21 行错误。绿色标出已核验范围，红色指示错误行。证明尚未写完时会显示待证目标。改动前面的步骤会回退到改动之前。VS Code 关闭证明面板后恢复自动核验。
+
+导航按行工作，同一行的多步一起提交。语言、系统声明等通常整块提交。复杂的跨行记号可能被提前截断，可用“运行至光标”直接跳到完整表达式末尾。导入的文件仍整份加载。
+
+### 自动模式与安装
 
 输入时面板自动接收已通过的步骤，无需移动光标触发核验。较快的连续更新会合并显示。只有最终结果显示整份文件通过。更新时请同时替换扩展和工作区的 Delta 可执行文件。
 
@@ -8,7 +27,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.49.0.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.50.0.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。

@@ -1,0 +1,70 @@
+'use strict'
+
+// These are navigation boundaries only. Delta checks the actual source prefix.
+class DeltaManual {
+  constructor(text) {
+    this.limit = 0
+    this.edit(text)
+  }
+  edit(text) {
+    const lines = text.split(/\r?\n/)
+    let same = 0
+    while (same<this.limit && lines[same]===this.lines[same]) same++
+    this.lines = lines
+    this.stops = [0]
+    let braces=0, proof=false, parens=0, declaration=''
+    for (let i=0; i<lines.length; i++) {
+      const code = lines[i].replace(/"(?:\\.|[^"\\])*"|\/\/.*/g,m=>m.startsWith('/')?'':'""').trim()
+      if (!code) continue
+      if (!declaration) declaration=code
+      for (const ch of code) {
+        if (ch==='{') {
+          if (!braces) proof=/^(private\s+)?proof\s+(?!schema\b)/.test(declaration) && !/\bsolving\b/.test(code)
+          braces++
+        }
+        if (ch==='}') braces--
+        if (ch==='(') parens++
+        if (ch===')') parens--
+      }
+      if (parens>0 || braces>Number(proof) || /\bby$/.test(code)) continue
+      if (/^by\b/.test(code) && this.stops.at(-1)===i && i>0 && !/[;{]$/.test(lines[i-1].trim()))
+        this.stops.pop()
+      if (braces===1 && proof && !code.endsWith('{') && !/\bby\b|;$/.test(code)) continue
+      if (!braces && !/[;}]$/.test(code) && !/(:=|\bby\b)/.test(code) &&
+          /^(private\s+)?(language|system|rule|proof|tactic|translation|ruleset)\s/.test(declaration)) continue
+      this.stops.push(i+1)
+      if (!braces) declaration=''
+    }
+    if (this.stops.at(-1)!==lines.length && lines.slice(this.stops.at(-1)).some(l=>l.trim()&&!l.trim().startsWith('//')))
+      this.stops.push(lines.length)
+    this.limit=this.before(same)
+  }
+  before(n) { return this.stops.filter(i=>i<=n).at(-1) ?? 0 }
+  move(action, cursor, state) {
+    const issue=state?.diagnostics[0]
+    if (action==='next') {
+      if (issue?.severity===1) return
+      this.limit=this.stops.find(i=>i>this.limit) ?? this.limit
+    }
+    if (action==='back') this.limit=this.before(issue?.severity===1 ? issue.range.start.line : this.limit-1)
+    if (action==='to') this.limit=this.before(cursor+1)
+    if (action==='all') this.limit=this.stops.at(-1)
+    if (action==='clear') this.limit=0
+  }
+  source() { return this.lines.slice(0,this.limit).join('\n') }
+  view(state) {
+    const issue=state?.diagnostics[0]
+    const error=issue?.severity===1 ? Math.min(this.limit,issue.range.start.line+1) : 0
+    let passed=0
+    if (state && !state.checking) {
+      if (error) passed=this.before(error-1)
+      else if (!issue) passed=this.limit
+      else if (/Goal \d+ \|-/.test(issue.message)) {
+        const rows=Object.values(state.proofs||{}).flatMap(p=>p.rows||[])
+        passed=rows.reduce((n,i)=>Math.max(n,i+1),this.before(issue.range.start.line))
+      }
+    }
+    return {limit:this.limit,passed,error}
+  }
+}
+if (typeof module!=='undefined') module.exports=DeltaManual

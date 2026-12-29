@@ -9,6 +9,25 @@ const vscodeURI = file => pathToFileURL(file).href.replace(/^file:\/\/\/([A-Za-z
 const uri = vscodeURI(file)
 const text = fs.readFileSync(file,'utf8')
 const timer = setTimeout(()=>{throw Error('No proof state received')},15000)
+const Manual = require('../editors/vscode/web/manual')
+const steps = fs.readFileSync(path.join(root,'examples/proofs/steps.delta'),'utf8')
+const manual = new Manual(steps)
+assert.deepEqual(manual.stops,[0,3,15,17,18,19,20,21,23])
+manual.move('to',18)
+const prefix = manual.source()
+manual.edit(steps.replace('MP 2 3;', 'Unknown;'))
+assert.equal(manual.source(),prefix)
+manual.move('next')
+assert.equal(manual.limit,20)
+manual.move('back')
+assert.equal(manual.source(),prefix)
+manual.edit(steps.replace('by PC1;', 'by Unknown;'))
+assert.equal(manual.limit,17)
+manual.move('clear')
+assert.equal(manual.source(),'')
+const bad = text+'\n"unterminated'
+const change = (version,deltaLines)=>client.send('textDocument/didChange',{
+  textDocument:{uri,version,deltaLines},contentChanges:[{text:bad}]})
 let preview = false
 const client = require('../editors/vscode/client').start(process.argv[3]||'python',
   path.join(root,'src/lsp.py'),path.resolve(process.argv[2]),vscodeURI(root),
@@ -23,12 +42,24 @@ const client = require('../editors/vscode/client').start(process.argv[3]||'pytho
       assert.equal(state.diagnostics[0].severity,2)
       assert.ok(Object.values(state.lines).some(s=>s.includes('Goal 1 |- P')))
       client.send('textDocument/didChange',{textDocument:{uri,version:2},contentChanges:[{text}]})
-    } else {
-      assert.equal(state.version,2)
+    } else if (state.version===2) {
       assert.deepEqual(state.diagnostics,[])
       assert.ok(Object.values(state.lines).includes('Logic.Direct : Q'))
       assert.ok(Object.values(state.proofs).some(p=>p.steps.join('|')==='1.1  P → Q|1.2  P|1  Q'))
       assert.ok(preview)
+      change(3,15)
+    } else if (state.version===3) {
+      assert.deepEqual(state.diagnostics,[])
+      assert.ok(Object.values(state.lines).includes('Logic.Direct : Q'))
+      assert.ok(!Object.values(state.lines).some(s=>s.includes('Logic.Steps')))
+      change(4,0)
+    } else if (state.version===4) {
+      assert.deepEqual(state.lines,{})
+      assert.deepEqual(state.diagnostics,[])
+      change(5,undefined)
+    } else {
+      assert.equal(state.version,5)
+      assert.equal(state.diagnostics[0].severity,1)
       clearTimeout(timer)
       client.dispose()
       console.log('VS Code client integration passed')

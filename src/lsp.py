@@ -129,6 +129,7 @@ class Server:
         self.exe = executable
         self.root = None
         self.docs = {}
+        self.limits = {}
         self.generation = 0
         self.lock = threading.Lock()
         self.timer = self.active = None
@@ -163,17 +164,24 @@ class Server:
                 self.workers.pop(path).stop()
         self.active = None
         if self.docs and not self.shutdown:
-            self.timer = threading.Timer(0.08, self.check, (self.generation, self.docs.copy()))
+            self.timer = threading.Timer(0.08, self.check, (self.generation, self.docs.copy(), self.limits.copy()))
             self.timer.daemon = True
             self.timer.start()
 
-    def check(self, generation, docs):
-        data = bytearray()
+    def check(self, generation, docs, limits):
+        # Only the entry is truncated. Imports always see the full overlay.
+        buffers = {}
         for path, (_, _, text) in docs.items():
             raw = text.encode()
-            data.extend(f"{path}\n{len(raw)}\n".encode())
-            data.extend(raw)
+            buffers[path] = f"{path}\n{len(raw)}\n".encode()+raw
         for index, (path, (uri, version, text)) in enumerate(reversed(docs.items())):
+            if path in limits:
+                text = "\n".join(text.split("\n")[:limits[path]])
+                raw = text.encode()
+                entry = f"{path}\n{len(raw)}\n".encode()+raw
+                data = b"".join(entry if k==path else buf for k,buf in buffers.items())
+            else:
+                data = b"".join(buffers.values())
             problems, lines = [], {}
             proofs = {}
             worker = None
@@ -250,6 +258,11 @@ class Server:
                 raise ValueError("full document synchronization required")
             self.docs.pop(path)
             self.docs[path] = (uri, item["version"], changes[-1]["text"])
+        if method != "textDocument/didSave":
+            self.limits.pop(path, None)
+            limit = item.get("deltaLines")
+            if path in self.docs and type(limit) is int and limit >= 0:
+                self.limits[path] = limit
         self.invalidate()
 
     def handle(self, msg):

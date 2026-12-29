@@ -27,6 +27,9 @@ try:
         html = page.read().decode()
         assert "NONCE" not in html and 'src="panel.js"' in html
         assert 'src="design.js"' in html
+    assert 'src="manual.js"' in html and 'data-action="back"' in html
+    with urlopen(url+"manual.js", timeout=5) as script:
+        assert b"class DeltaManual" in script.read()
     with urlopen(url+"design.js", timeout=5) as script:
         assert b"delta-panel/1" in script.read()
         assert html.index('src="katex.min.js"') < html.index('src="words.js"') < html.index('src="panel.js"')
