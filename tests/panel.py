@@ -43,6 +43,17 @@ try:
         assert error.code == 403
     initial = check({})
     assert not initial["state"]["diagnostics"]
+    sequence = (root/"examples/proofs/steps.delta").read_text(encoding="utf-8")
+    result = check({"text":sequence})["state"]
+    assert not result["diagnostics"], result
+    row = sequence.splitlines().index("proof SelfLaw in PC: A -> A :=")
+    proof = result["proofs"][str(row)]
+    assert proof["end"] == row+4
+    assert [s.split()[0] for s in proof["steps"]] == ["1","2","3.1","3","4"], proof
+    assert proof["steps"][-1] == "4  A -> A", proof
+    partial = check({"text":sequence.replace("MP 2 3;", "MP 2 ?;")})["state"]
+    assert partial["diagnostics"][0]["severity"] == 2
+    assert partial["proofs"][str(row+1)]["steps"] == proof["steps"][:-1]
     text = initial["text"]
     draft = check({"text": text.replace("MP Link Given", "MP Link ?")})["state"]
     assert draft["diagnostics"][0]["severity"] == 2

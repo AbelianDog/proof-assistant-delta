@@ -19,7 +19,7 @@ class Preview(Server):
         self.ready = threading.Event()
 
     def publish(self, uri, version, diagnostics):
-        self.result = dict(diagnostics=diagnostics, lines=self.hovers[uri])
+        self.result = dict(diagnostics=diagnostics, lines=self.hovers[uri], proofs=self.proofs[uri])
         self.ready.set()
 
     def preview(self, text):

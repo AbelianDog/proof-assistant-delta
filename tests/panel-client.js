@@ -21,6 +21,7 @@ const client = require('../editors/vscode/client').start(process.argv[3]||'pytho
       assert.equal(state.version,2)
       assert.deepEqual(state.diagnostics,[])
       assert.ok(Object.values(state.lines).includes('Logic.Direct : Q'))
+      assert.ok(Object.values(state.proofs).some(p=>p.steps.join('|')==='1.1  P → Q|1.2  P|1  Q'))
       clearTimeout(timer)
       client.dispose()
       console.log('VS Code client integration passed')

@@ -90,9 +90,14 @@ class Worker:
         status, reused, checked, length, count = map(int, header.split())
         message = read(length)
         lines = {}
+        self.proofs = {}
         for _ in range(count):
             row, size = map(int, proc.stdout.readline().split())
-            lines[row-1] = read(size)
+            line, marker, data = read(size).partition("\n#steps ")
+            lines[row-1] = line
+            if marker:
+                end, *steps = data.split("\n")
+                self.proofs[row-1] = dict(end=int(end)-1, steps=steps)
         return status, message, lines, reused, checked
 
 
@@ -106,6 +111,7 @@ class Server:
         self.timer = self.active = None
         self.workers = {}
         self.hovers = {}
+        self.proofs = {}
         self.proof_states = False
         self.shutdown = False
 
@@ -116,11 +122,12 @@ class Server:
         send(method="textDocument/publishDiagnostics", params=params)
         if self.proof_states and version is not None:
             send(method="delta/proofState", params=dict(
-                **params, lines=self.hovers.get(uri, {})))
+                **params, lines=self.hovers.get(uri, {}), proofs=self.proofs.get(uri, {})))
 
     def invalidate(self):
         self.generation += 1
         self.hovers.clear()
+        self.proofs.clear()
         if self.timer:
             self.timer.cancel()
         # Only an in-flight worker must be discarded. Idle environments are
@@ -142,6 +149,7 @@ class Server:
             data.extend(raw)
         for index, (path, (uri, version, text)) in enumerate(reversed(docs.items())):
             problems, lines = [], {}
+            proofs = {}
             worker = None
             try:
                 with self.lock:
@@ -162,6 +170,7 @@ class Server:
                 watchdog.start()
                 try:
                     status, message, lines, _, _ = worker.request(f"{path}\n".encode() + data)
+                    proofs = worker.proofs
                 finally:
                     watchdog.cancel()
                     watchdog.join()
@@ -187,6 +196,7 @@ class Server:
                 if last + 1 in lines:
                     lines[last] = lines.pop(last + 1)
                 self.hovers[uri] = lines
+                self.proofs[uri] = proofs
                 self.publish(uri, version, problems)
 
     def update(self, method, params):

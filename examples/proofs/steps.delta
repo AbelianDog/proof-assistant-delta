@@ -1,0 +1,23 @@
+language Prop {
+    Fm ::= ident::BigLetter | Fm "->" Fm as Imp right 20;
+}
+
+system PC using Prop {
+    derive Fm;
+    axiom PC1($A:Fm,$B:Fm): $A -> ($B -> $A);
+    axiom PC2($A:Fm,$B:Fm,$C:Fm):
+        ($A -> ($B -> $C)) -> (($A -> $B) -> ($A -> $C));
+    rule MP($A:Fm,$B:Fm) {
+        premise $A;
+        premise $A -> $B;
+        conclude $B;
+    }
+}
+
+proof SelfLaw in PC: A -> A :=
+    A -> ((A -> A) -> A) by PC1;
+    A -> (A -> A) by PC1;
+    (A -> (A -> A)) -> (A -> A) by MP 1 PC2;
+    A -> A by MP 2 3;
+
+proof Again in PC: A -> A := proof PC.SelfLaw;

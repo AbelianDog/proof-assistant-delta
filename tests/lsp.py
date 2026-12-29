@@ -144,6 +144,11 @@ def incremental(root, exe):
         full = earlier + "proof Two in S : A := proof S.One;"
         check(full, True, 0, 4)
         check(full, True, 4, 0)
+        seq = prefix + "proof Steps in S : A := A by X;"
+        check(seq, True)
+        check(seq+"\nB by X;",False)
+        check(seq+"\nA by X;",True)
+        check(full,True)
         bad = full.replace("Two in S : A", "Two in S : B")
         assert check(bad, False, 3, 0) == {2: "S.One : A"}
         check(full, True, 3, 1)

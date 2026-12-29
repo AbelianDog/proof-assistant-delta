@@ -762,6 +762,14 @@ ok transfer cannot reuse old axiom
 ok transfer preserves literal
 ok transfer rejects wrong source
 ok transfer fixed meta system
+ok implicit proof lines and nested prefix term
+ok implicit proof lines reject forward references
+ok display substeps are not references
+ok hierarchical labels are display only
+ok implicit lines accept from
+ok implicit proof lines expose checked premises
+ok implicit proof verifies last conclusion
+ok optional numbers in braces
 ok complete repaired transfer
 ok two coupled goals
 ok later premise constrains earlier goal
@@ -802,4 +810,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-804 tests passed
+812 tests passed

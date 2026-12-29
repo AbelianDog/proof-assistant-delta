@@ -215,6 +215,18 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
 #include "search.inc"
 #include "transfer.inc"
 bool trackProofs=false;
+bool endsSteps=false;
+// A sequence after := continues only while the next statement has a by
+// delimiter. Never look across a declaration body or another assignment.
+static bool startsStep(const vector<pair<string,int>>& tokens,size_t pos){
+    for(++pos;pos<tokens.size();++pos){
+        const auto& t=tokens[pos].first;
+        if(t=="by")return true;
+        if(t==";"||t=="{"||t=="}"||t=="<end>"||
+           (t==":"&&pos+1<tokens.size()&&tokens[pos+1].first=="="))return false;
+    }
+    return false;
+}
 map<int,string> verifiedLines;
 bool smallPreview(const Tree& tree,size_t& remaining)const{
     if(remaining<tree.tag.size()+1)return false;
@@ -226,6 +238,22 @@ void rememberLine(int line,const string& label,const Tree& goal){
     size_t remaining=1500;
     if(verifiedLines.size()<2000)
         verifiedLines[line]=label+" : "+(smallPreview(goal,remaining)?surface(goal):"...");
+}
+// Only the last node of each group is referenceable from source.
+void appendSteps(string& view,const Script& script,const vector<size_t>& written,int end)const{
+    view+="\n#steps "+to_string(end);
+    size_t begin=0;
+    for(size_t i=0;i<written.size();++i){
+        for(size_t j=begin;j<=written[i];++j){
+            if(view.size()>65536){view+="\n...";return;}
+            size_t budget=1500;
+            const auto& goal=script.lines[j].goal;
+            view+="\n"+to_string(i+1);
+            if(j!=written[i])view+="."+to_string(j-begin+1);
+            view+="  "+(smallPreview(goal,budget)?surface(goal):"...");
+        }
+        begin=written[i]+1;
+    }
 }
 void proofDef(Parser& p){
     auto header=p.tokens.at(p.pos-1).second;
@@ -248,26 +276,30 @@ void proofDef(Parser& p){
         validateDomain(s,script.goal,vars);
     }
     vector<size_t> written;
+    bool assigned=!inferred&&p.take(":");
+    if(assigned)p.expect("=");
+    bool sequence=assigned&&startsStep(p.tokens,p.pos);
     if(inferred){
         require(!schema,"transfer requires a concrete proof");
         p.expect("transfer");
         transferProof(p,script);
         p.expect(";");
-    }else if(p.take(":")){
-        p.expect("=");
+    }else if(assigned&&!sequence){
         if(!runStrategy(p,script,written,script.goal,key))proofTerm(p,script,vars,written,script.goal,&origin);
         p.expect(";");
     }else{
-        p.expect("{");
-        while(!p.take("}")){
+        if(!sequence)p.expect("{");
+        while(sequence?startsStep(p.tokens,p.pos):!p.take("}")){
             if(!schema&&(p.peek()=="<end>"||p.peek()=="?")){
                 TermState state;
                 state.pending.push_back({p.tokens.at(p.pos).second,script.goal,{}});
                 showGoals(p,script,written,script.lines.size(),state);
             }
             Line line;line.at=p.location();
-            require(number(p)==written.size()+1,"expected consecutive proof lines");
-            p.expect(".");
+            if(!sequence&&isdigit((unsigned char)p.peek()[0])&&p.tokens.at(p.pos+1).first=="."){
+                require(number(p)==written.size()+1,"expected consecutive proof lines");
+                p.expect(".");
+            }
             if(schema&&p.peek()=="premise"&&!p.ops.count("premise")){
                 ++p.pos;
                 require(script.lines.size()==script.premises,"schema premises must come first");
@@ -279,8 +311,10 @@ void proofDef(Parser& p){
             line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
             p.expect("by");
             bool solved=runStrategy(p,script,written,line.goal,key);
-            if(solved||p.peek()=="("||p.peek()=="?"||p.peek()=="<end>"){
+            bool from=sequence&&!solved&&p.pos+1<p.tokens.size()&&p.tokens[p.pos+1].first=="from";
+            if((sequence&&!from)||solved||p.peek()=="("||p.peek()=="?"||p.peek()=="<end>"){
                 if(!solved)proofTerm(p,script,vars,written,line.goal);
+                if(sequence)script.lines.back().at=line.at;
                 p.expect(";");
                 written.push_back(script.lines.size()-1);
                 continue;
@@ -320,6 +354,7 @@ void proofDef(Parser& p){
             p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
         }
     }
+    endsSteps=sequence;
     require(!script.lines.empty(),"empty proof");
     p.ops=ops;
     if(!schema){
@@ -337,6 +372,10 @@ void proofDef(Parser& p){
                 rememberLine(row,key+" #"+to_string(i+1)+" by "+step.reason,step.goal);
             }
             rememberLine(header,key,script.goal);
+            if(verifiedLines.count(header)){
+                if(written.empty())written.push_back(script.lines.size()-1);
+                appendSteps(verifiedLines.at(header),script,written,p.tokens.at(p.pos-1).second);
+            }
         }
         cout<<"PASS "<<key;
         if(!brief)cout<<" = "<<script.goal;

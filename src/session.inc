@@ -54,6 +54,8 @@ struct EditorSession {
         size_t same=common.first-previous.begin();
         previous=p.tokens;
         while(!points.empty()&&points.back().offset>same)points.pop_back();
+        if(!points.empty()&&points.back().environment->endsSteps&&
+           Runtime::startsStep(previous,points.back().offset))points.pop_back();
         if(points.empty()){
             r->installSyntax();
             r->loadModules();
@@ -80,6 +82,7 @@ struct EditorSession {
         }
         try{
             while(p.peek()!="<end>"){
+                r->endsSteps=false;
                 r->load(p,true);
                 ++checked;
                 save(*r,p,p.pos-(p.tokens.size()-previous.size()));

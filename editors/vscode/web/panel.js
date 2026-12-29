@@ -61,7 +61,12 @@ function render({name,line,state,failure,word}) {
     links.append(button)
   }
   const here = state.lines[line]
-  if (here && !open.includes(String(line))) card('第 '+(line+1)+' 行 · 已核验',here)
+  const sequence=Object.entries(state.proofs||{}).reverse().find(([start,p])=>start<=line && line<=p.end)
+  if (sequence) {
+    const [start,proof]=sequence
+    const name=state.lines[start].split(' : ')[0]
+    card(/^(Checked|Target) in /.test(name)?'已核验的步骤':name+' · 形式证明',proof.steps.join('\n'))
+  } else if (here && !open.includes(String(line))) card('第 '+(line+1)+' 行 · 已核验',here)
   if (open.length) {
     const row = open.includes(String(line)) ? line : Number(open[0])
     const [target,...rest] = state.lines[row].split('\n')
@@ -73,7 +78,7 @@ function render({name,line,state,failure,word}) {
       card(split<0?'待证项':goal.slice(0,split),split<0?goal:goal.slice(split+4),'goal')
     }
   } else if (problem) card('诊断',problem.message,'goal')
-  else if (!here) card('第 '+(line+1)+' 行',window.designer?.label('help')??'将光标移到具体证明或编号步骤，查看已核验的结论。')
+  else if (!here && !sequence) card('第 '+(line+1)+' 行',window.designer?.label('help')??'将光标移到具体证明或编号步骤，查看已核验的结论。')
 }
 
 let current = {}, revision = 0, timer
