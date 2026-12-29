@@ -145,8 +145,8 @@
   el(templates,'small','先点击下方模板，再点字段插入。可自由换行、增删文字或更改顺序。')
   const fields=el(templates,'div')
   fields.className='fields'
-  field(templates,'rule','规则浮窗','{word} · {label}{formula}','multi')
-  field(templates,'axiom','公理浮窗','{word} · {label}{formula}','multi')
+  field(templates,'rule','规则浮窗','{label}{formula}','multi')
+  field(templates,'axiom','公理浮窗','{label}{formula}','multi')
   field(templates,'other','其他词条浮窗','{word} · {detail}','multi')
   field(templates,'panel','证明面板中的词条','{label}{formula}','multi')
   let selected=find('#studio textarea')

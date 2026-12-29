@@ -46,6 +46,9 @@ try:
         assert error.code == 403
     initial = check({})
     assert not initial["state"]["diagnostics"]
+    imported = check({"text":'import "../../theories/classical/pa/logic.delta";'})["state"]["imports"]
+    assert any(i["file"].endswith("pa/logic.delta") and "Refl" in i["text"] for i in imported)
+    assert not check({"text":'import "../../README.md";'})["state"]["imports"]
     sequence = (root/"examples/proofs/steps.delta").read_text(encoding="utf-8")
     packet = json.dumps(dict(text=sequence.replace("MP 2 3;", "Unknown;"), stream=True))
     req = Request(url+"check", data=packet.encode(),

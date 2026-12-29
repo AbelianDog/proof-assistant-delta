@@ -48,6 +48,44 @@ def send(**fields):
     sys.stdout.buffer.flush()
 
 
+def word_sources(root, entry, docs):
+    """Display-only index of workspace imports, including unsaved overlays."""
+    pending = [(entry, docs[entry][2])]
+    seen = {entry}
+    result = []
+    remaining = 4 * 1024 * 1024
+    header = re.compile(r'\s*(?://[^\n]*|module\s+\w+\s*;|import\s+"([^"\r\n]+)"\s*;)')
+    while pending and len(seen) < 256:
+        path, source = pending.pop()
+        pos = 0
+        while len(seen) < 256 and (match := header.match(source, pos)):
+            pos = match.end()
+            name = match[1]
+            if not name or ':' in name or name.startswith(('/', chr(92))):
+                continue
+            try:
+                dep = (path.parent / name).resolve()
+                if dep in seen or dep.suffix != ".delta" or not dep.is_relative_to(root):
+                    continue
+                seen.add(dep)
+                if dep in docs:
+                    text = docs[dep][2]
+                elif dep.is_file() and dep.stat().st_size <= remaining:
+                    text = dep.read_text(encoding="utf-8")
+                else:
+                    continue
+                size = len(text.encode())
+                if size > remaining:
+                    continue
+                remaining -= size
+                pending.append((dep, text))
+                if path == entry or not re.match(r'\s*(?://[^\n]*\s*)*module\s+', text):
+                    result.append(dict(file=dep.relative_to(root).as_posix(), text=text))
+            except (OSError, ValueError, RuntimeError):
+                continue
+    return result
+
+
 def diagnostic(path, text, message, severity):
     matches = re.findall(re.escape(str(path)) + r":(\d+)(?= |:)", message)
     lines = text.split("\n")
@@ -136,6 +174,8 @@ class Server:
         self.workers = {}
         self.hovers = {}
         self.proofs = {}
+        self.word_imports = []
+        self.index_words = False
         self.proof_states = False
         self.shutdown = False
 
@@ -146,7 +186,7 @@ class Server:
         send(method="textDocument/publishDiagnostics", params=params)
         if self.proof_states and version is not None:
             send(method="delta/proofState", params=dict(
-                **params, lines=self.hovers.get(uri, {}), proofs=self.proofs.get(uri, {})))
+                **params, imports=self.word_imports, lines=self.hovers.get(uri, {}), proofs=self.proofs.get(uri, {})))
 
     def progress(self, uri, version, state):
         send(method="delta/proofState", params=dict(uri=uri, version=version, **state))
@@ -222,6 +262,7 @@ class Server:
                     problems.append(diagnostic(path, text, "Incomplete: timeout", 2))
                 else:
                     problems.append(diagnostic(path, text, str(exc), 1))
+            imports = word_sources(self.root, path, docs) if self.proof_states or self.index_words else []
             with self.lock:
                 if generation != self.generation:
                     return
@@ -234,6 +275,7 @@ class Server:
                 last = text.count("\n")
                 if last + 1 in lines:
                     lines[last] = lines.pop(last + 1)
+                self.word_imports = imports
                 self.hovers[uri] = lines
                 self.proofs[uri] = proofs
                 self.publish(uri, version, problems)

@@ -3,6 +3,7 @@
 // These are navigation boundaries only. Delta checks the actual source prefix.
 class DeltaManual {
   constructor(text) {
+    this.passed = 0
     this.limit = 0
     this.edit(text)
   }
@@ -38,6 +39,7 @@ class DeltaManual {
     if (this.stops.at(-1)!==lines.length && lines.slice(this.stops.at(-1)).some(l=>l.trim()&&!l.trim().startsWith('//')))
       this.stops.push(lines.length)
     this.limit=this.before(same)
+    this.passed=Math.min(this.passed,this.limit)
   }
   before(n) { return this.stops.filter(i=>i<=n).at(-1) ?? 0 }
   move(action, cursor, state) {
@@ -55,15 +57,17 @@ class DeltaManual {
   view(state) {
     const issue=state?.diagnostics[0]
     const error=issue?.severity===1 ? Math.min(this.limit,issue.range.start.line+1) : 0
-    let passed=0
+    let passed=Math.min(this.limit,this.passed)
     if (state && !state.checking) {
       if (error) passed=this.before(error-1)
       else if (!issue) passed=this.limit
       else if (/Goal \d+ \|-/.test(issue.message)) {
         const rows=Object.values(state.proofs||{}).flatMap(p=>p.rows||[])
-        passed=rows.reduce((n,i)=>Math.max(n,i+1),this.before(issue.range.start.line))
-      }
+        const header=/^\s*(?:private\s+)?proof\s+.*(?::\s*=|\{)\s*(?:\/\/.*)?$/.test(this.lines[this.limit-1])
+        passed=header?this.limit:rows.reduce((n,i)=>Math.max(n,i+1),this.before(issue.range.start.line))
+      } else passed=0
     }
+    this.passed=passed
     return {limit:this.limit,passed,error}
   }
 }

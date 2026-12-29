@@ -47,7 +47,7 @@ function inference(entry) {
 }
 
 // A source index for display only. Never infer proof validity from a match.
-function deltaWords(source) {
+function deltaWords(source, imports=[], collect) {
   const help = {
     language:'声明形式语言及其句法范畴。', system:'声明形式系统及其推导规则。',
     derive:'限制规则结论的句法范畴。', using:'指定系统使用的形式语言。',
@@ -64,7 +64,7 @@ function deltaWords(source) {
     prefix:'前缀记号。', '::=':'给出句法范畴的产生式。', ':=':'给出定义或证明项。'
   }
   const kinds = {language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
-    translation:'翻译',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
+    translation:'翻译',tactic:'策略',ruleset:'规则集',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
   const tokens = [], defs = new Map(), stack = [], families = []
   const descriptions = {BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
     BigWord:'全大写字母的词',SmallWord:'全小写字母的词',Capitalized:'首字母大写，其后为小写字母',Any:'以字母开头的标识符'}
@@ -88,7 +88,7 @@ function deltaWords(source) {
     const t = tokens[first]
     const end = tokens[last]?.end ?? source.length
     const snippet = source.slice(t.start,Math.min(t.start+650,end)).trim() + (end>t.start+650?'…':'')
-    const entry = {kind,snippet,row:t.row,owner,scope}
+    const entry = {name,kind,snippet,row:t.row,owner,scope,private:tokens[first-1]?.text==="private"}
     if (!defs.has(name)) defs.set(name,[])
     defs.get(name).push(entry)
   }
@@ -109,7 +109,8 @@ function deltaWords(source) {
       t.hint='Delta 记号优先级，不属于对象表达式。'
     if (!t.scope && k==='system') system = at(i+1)
     if (!t.scope && k==='language') language=at(i+1)
-    if (!t.scope && k==='proof' && (!i || [';','}'].includes(at(i-1)))) {
+    const proofHeader=!t.scope && k==='proof' && (at(i+1)==='schema'||at(i+2)==='in')
+    if (proofHeader) {
       for (let j=i+2;j<t.boundary;j++) {
         if (at(j)==='in') { proof=at(j+1); break }
       }
@@ -146,13 +147,34 @@ function deltaWords(source) {
       }
       add(k,'句法范畴',i,end,language)
     }
-    if (!Object.hasOwn(kinds,k) || (k==='proof' && (t.scope || (i && ![';','}'].includes(at(i-1)))))) continue
+    if (!Object.hasOwn(kinds,k) || (k==='proof' && !proofHeader)) continue
+    if ((k==='tactic'||k==='ruleset') && (t.scope || at(i+2)!=='in')) continue
     const n = i+(at(i+1)==='schema'?2:1)
     if (!/^[A-Za-z_$]/.test(at(n)||'')) continue
     const j=t.boundary
     const last = k==='rule' && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
     const owner = ['axiom','rule'].includes(k)?system:k==='proof'?proof:undefined
     add(at(n),kinds[k],i,last,owner)
+  }
+  if (collect) {
+    collect(defs,at(0)==='module'?at(1):'')
+    return
+  }
+  const external=new Map()
+  for (const {file,text} of imports) {
+    deltaWords(text,[],(entries,module)=>{
+      for(const [key,list] of entries) for(const d of list) {
+        if(d.scope || d.private) continue
+        const item={...d,file,module}
+        const aliases=[key]
+        if(d.owner) aliases.push(d.owner+'.'+key)
+        for(const alias of aliases) {
+          const qualified=module?module+'.'+alias:alias
+          if(!external.has(qualified)) external.set(qualified,[])
+          external.get(qualified).push(item)
+        }
+      }
+    })
   }
   return function inspect(offset, trailing=false) {
     let lo=0, hi=tokens.length
@@ -173,12 +195,13 @@ function deltaWords(source) {
       const [owner,key]=name.split('.')
       if (name===owner+'.'+key) matches=(defs.get(key)||[]).filter(d=>d.owner===owner)
     }
+    if (!matches.length) matches=external.get(name)||[]
     const local = matches.filter(d=>d.owner && d.owner===t.owner)
     if (local.length) matches=local
     let detail
     if (matches.length) {
-      detail = matches.slice(0,4).map(d=>d.kind+(d.owner?' · '+d.owner:'')+' · 第 '+d.row+' 行\n'+d.snippet).join('\n\n')
-      if (matches.length>1) detail = '本文件有 '+matches.length+' 个同名候选\n'+detail
+      detail = matches.slice(0,4).map(d=>d.kind+(d.file?' · '+d.file:'')+(d.owner?' · '+d.owner:'')+' · 第 '+d.row+' 行\n'+d.snippet).join('\n\n')
+      if (matches.length>1) detail = '共有 '+matches.length+' 个同名候选\n'+detail
     } else if (Object.hasOwn(help,name)) detail=help[name]
     else if (/^\d+$/.test(name)) detail='数字'
     else if (name.startsWith('$')) detail='元变量或表达式引用'
@@ -188,9 +211,14 @@ function deltaWords(source) {
         f.language+'.'+f.sort+' · ident::'+f.kind+(f.indexed?'[nat]':'')+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
     const rule=matches.length===1?inference(matches[0]):undefined
-    if(rule) rule.label=detail.split('\n')[0]
+    if(rule) {
+      const d=matches[0]
+      rule.label=(d.kind==='规则'?'Rule ':'Axiom ')+[d.module,d.owner,d.name].filter(Boolean).join('.')
+    }
     const entry=matches.length===1?matches[0]:null
-    return {start,end,text,detail,rule,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
+    return {start,end,text,detail,rule,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
 }
+deltaWords.sameSources=(a,b)=>a?.length===b.length && b.every((d,i)=>
+  d.file===a[i].file && d.text===a[i].text)
 if (typeof module!=='undefined') module.exports=deltaWords

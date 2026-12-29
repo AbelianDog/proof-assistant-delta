@@ -24,10 +24,15 @@ exports.activate = function(context) {
   let serial=0
   const passed=win.createTextEditorDecorationType({isWholeLine:true,backgroundColor:'#20bb7728'})
   const failed=win.createTextEditorDecorationType({isWholeLine:true,backgroundColor:'#ed48483d'})
+  const painted=new WeakMap()
   function paint(e,view) {
+    const id=[e.document.version,view?.passed,view?.error].join('/')
+    if (painted.get(e)===id) return
+    painted.set(e,id)
     e.setDecorations(passed,view?.passed?[new v.Range(0,0,view.passed-1,0)]:[])
     e.setDecorations(failed,view?.error?[new v.Range(view.error-1,0,view.error-1,0)]:[])
   }
+  const imports=new Map()
   const indexes = new WeakMap()
   const mark = v.window.createTextEditorDecorationType({
     backgroundColor:new v.ThemeColor('editor.wordHighlightStrongBackground'),
@@ -36,7 +41,7 @@ exports.activate = function(context) {
   function lookup(doc,pos,caret=false) {
     let index = indexes.get(doc)
     if (index?.version!==doc.version) {
-      index = {version:doc.version,inspect:deltaWords(doc.getText())}
+      index = {version:doc.version,inspect:deltaWords(doc.getText(),imports.get(key(doc)))}
       indexes.set(doc,index)
     }
     const word = index.inspect(doc.offsetAt(pos),caret)
@@ -67,6 +72,10 @@ exports.activate = function(context) {
   const client = require('./client').start(config.get('python'),server,binary,root.toString(),state=>{
     const doc = docs.get(state.uri)
     if (!doc || versions.get(state.uri) !== state.version) return
+    if (state.imports && !deltaWords.sameSources(imports.get(state.uri),state.imports)) {
+      imports.set(state.uri,state.imports)
+      indexes.delete(doc)
+    }
     states.set(state.uri,state)
     diagnostics.set(doc.uri,state.diagnostics.map(d=>{
       const {start:a,end:b} = d.range
@@ -96,6 +105,7 @@ exports.activate = function(context) {
     if (action==='didClose') {
       sessions.delete(uri)
       versions.delete(uri)
+      imports.delete(uri)
       docs.delete(uri)
       if (editor?.document===doc) editor = undefined
     }
@@ -163,8 +173,8 @@ exports.activate = function(context) {
     v.languages.registerHoverProvider('delta',{provideHover(d,p){
       const {word,range} = lookup(d,p)
       if (!word) return
-      const md = new v.MarkdownString().appendText(word.text)
-      if (word.rule) md.appendText(' · '+word.rule.label).appendCodeblock(word.rule.plain,'text')
+      const md = new v.MarkdownString().appendText(word.rule?.label || word.text)
+      if (word.rule) md.appendCodeblock(word.rule.plain,'text')
       else md.appendCodeblock(word.detail,'delta')
       const text = states.get(key(d))?.lines[p.line]
       if (text) md.appendCodeblock(text,'delta')

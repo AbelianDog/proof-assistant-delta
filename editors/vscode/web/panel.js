@@ -22,8 +22,9 @@ function card(title,text,kind='') {
 }
 
 function showWord(node,word,hover=false) {
+  node.classList.toggle("rule-card",!!word.rule)
   if (window.designer) return window.designer.format(node,word,hover)
-  if (hover) node.append(word.text+' · ')
+  if (hover && !word.rule) node.append(word.text+' · ')
   if (!word.rule) { node.append(word.detail); return }
   node.append(word.rule.label)
   showMath(node,word.rule)
@@ -69,8 +70,9 @@ function render({name,line,state,failure,word,position}) {
   }
   if (view && state && !problem && !state.checking) statusLabel.textContent='✓ 已核验至第 '+view.passed+' 行'
   if (failure) return card('服务消息',failure)
-  if (word && !view) {
-    card(word.text,'')
+  if (word && (!view || word.rule || word.file)) {
+    if (word.rule) info.append(document.createElement('pre'))
+    else card(word.text,'')
     showWord(info.lastChild,word)
   }
   if (!state) return
@@ -113,7 +115,7 @@ function render({name,line,state,failure,word,position}) {
 
 let current = {}, revision = 0, timer
 const mirror = find('#mirror'), highlight = find('#highlight'), tip = find('#tip')
-let inspect, caret, hoverTimer
+let sources=[], inspect, caret, hoverTimer
 function mark(word,event) {
   clearTimeout(hoverTimer)
   highlight.hidden = tip.hidden = true
@@ -140,9 +142,13 @@ function mark(word,event) {
   }
 }
 function cursor() {
+  if (current.state?.imports && !deltaWords.sameSources(sources,current.state.imports)) {
+    sources=current.state.imports
+    inspect=undefined
+  }
   if (mirror.textContent!==input.value || !inspect) {
     mirror.textContent = input.value
-    inspect = deltaWords(input.value)
+    inspect = deltaWords(input.value,sources)
   }
   const offset = input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd
   caret = inspect(offset,true)
@@ -217,7 +223,9 @@ find('#controls').onclick = e=>{
     manual.move(action,input.value.slice(0,input.selectionStart).split('\n').length-1,previous)
     if (manual.limit && action!=='to') {
       const height=parseFloat(getComputedStyle(input).lineHeight)
-      input.scrollTop=Math.max(0,manual.limit*height-input.clientHeight/2)
+      const bottom=manual.limit*height+14
+      if (bottom>input.scrollTop+input.clientHeight || bottom-height<input.scrollTop)
+        input.scrollTop=Math.max(0,bottom-input.clientHeight/2)
     }
   }
   update(false)

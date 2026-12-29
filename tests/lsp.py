@@ -114,7 +114,10 @@ def test(root, exe):
 def incremental(root, exe):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     # Avoid importing this test module, which has the same basename.
-    from lsp import Worker
+    from lsp import Worker, word_sources
+    entry, dep = root/"editor.delta", root/"other.delta"
+    overlay = {entry: ("", 1, 'import "other.delta";'), dep: ("", 2, 'axiom Overlay: Q;')}
+    assert word_sources(root, entry, overlay) == [dict(file="other.delta", text="axiom Overlay: Q;")]
 
     worker = Worker(exe, root)
     path = root / "session.delta"

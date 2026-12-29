@@ -16,10 +16,11 @@ class Preview(Server):
     def __init__(self, exe, root, path):
         super().__init__(exe)
         self.root, self.path = root, path
+        self.index_words = True
         self.ready = threading.Event()
 
     def publish(self, uri, version, diagnostics):
-        self.result = dict(diagnostics=diagnostics, lines=self.hovers[uri], proofs=self.proofs[uri])
+        self.result = dict(imports=self.word_imports, diagnostics=diagnostics, lines=self.hovers[uri], proofs=self.proofs[uri])
         self.ready.set()
 
     def progress(self, uri, version, state):
