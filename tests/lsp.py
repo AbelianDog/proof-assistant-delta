@@ -198,6 +198,20 @@ proof Here in T : A + A := X;"""
         check(prefix + "system Aborted using L { axiom Partial: A; ", False, 2, 0)
         check(prefix + "proof Fake in Aborted : A := Partial;", False, 2, 0)
         check(prefix + "system Aborted using L { axiom Fixed: B; }", True, 2, 1)
+        digits = ("language Numbers { T ::= Z | S(T); F ::= At(nat,T); }\n"
+                  "system N using Numbers { abbr nat = Z | S; axiom X: At(20,2); }\n"
+                  "proof Two in N: At(20,S(S(Z))) := X;")
+        assert check(digits, True)[2] == "N.Two : At(20, 2)"
+        check(digits.replace("abbr nat = Z | S;", ""), False)
+        assert check(digits, True)[2] == "N.Two : At(20, 2)"
+        guarded = digits + """
+system More extends N {
+    condition isTwenty($i:nat) { eq($i,20) }
+    rule Guard() { where isTwenty(20); conclude At(30,3); }
+}
+proof Three in More: At(30,S(S(S(Z)))) := Guard;"""
+        assert check(guarded, True)[guarded.count("\n")] == "More.Three : At(30, 3)"
+        check(guarded.replace("where isTwenty(20)", "where isTwenty(30)"), False)
         # Changing an imported file in another directory with the same
         # filename must invalidate previous proof results.
         lib.write_text(prefix, encoding="utf-8")

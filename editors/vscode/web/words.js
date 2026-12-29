@@ -101,6 +101,12 @@ function deltaWords(source) {
   }
   for (let i=0;i<tokens.length;i++) {
     const t = tokens[i], k = t.text
+    if(k==='abbr' && at(i+1)==='nat'){
+      tokens[i+1].hint='当前系统的数字缩写。只在对象表达式中展开，不改变优先级或步骤引用。'
+      continue
+    }
+    if(language && /^\d+$/.test(k) && ['right','left','non','prefix'].includes(at(i-1)))
+      t.hint='Delta 记号优先级，不属于对象表达式。'
     if (!t.scope && k==='system') system = at(i+1)
     if (!t.scope && k==='language') language=at(i+1)
     if (!t.scope && k==='proof' && (!i || [';','}'].includes(at(i-1)))) {
@@ -159,6 +165,7 @@ function deltaWords(source) {
     if (trailing && t?.start===offset && /^[;(),{}]$/.test(t.text)) t=tokens[lo-2]
     if (!t || offset>t.end || (!trailing && offset===t.end) || /^[;(),{}]$/.test(t.text)) return
     if(t.family) return t.family
+    if(t.hint) return {start:t.start,end:t.end,text:t.text,detail:t.hint}
     const {start,end,text}=t
     const name = text.replace(/^"|"$/g,'')
     let matches = (defs.get(name)||[]).filter(d=>!d.scope || (start>=d.scope[0] && start<d.scope[1]))

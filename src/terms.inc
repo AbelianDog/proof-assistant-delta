@@ -65,10 +65,10 @@ Tree previewGoal(const Tree& t,const Env& env){
     if(start)extendChecked(checked,script,{},{},"");
     auto row=state.pending.front().row;
     OpenGoals draft{p.file,"Incomplete: "+p.file+":"+to_string(row)+": ",{}};
-    string context="Target in "+script.system+": "+surface(script.goal);
+    string context="Target in "+script.system+": "+surface(script.goal,script.system);
     for(size_t i=0;i<written.size();++i){
         auto& line=script.lines.at(written[i]);
-        auto fact=to_string(i+1)+". "+surface(checked.goals.at(written[i]));
+        auto fact=to_string(i+1)+". "+surface(checked.goals.at(written[i]),script.system);
         context+="\n"+fact;
         if(line.at.rfind(p.file+":",0)==0)
             draft.views[stoi(line.at.substr(p.file.size()+1))]="Checked in "+script.system+"\n"+fact;
@@ -77,7 +77,7 @@ Tree previewGoal(const Tree& t,const Env& env){
     size_t n=0;
     for(auto& pending:state.pending){
         string label=pending.reason.empty()?"Goal "+to_string(++n):pending.reason;
-        auto goal="\n"+label+" |- "+surface(previewGoal(pending.goal,state.solution));
+        auto goal="\n"+label+" |- "+surface(previewGoal(pending.goal,state.solution),script.system);
         draft.message+=goal;
         auto& view=draft.views[pending.row];
         if(view.empty())view=context;

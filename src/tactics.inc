@@ -83,6 +83,8 @@ void tacticDef(Parser& p){
         TacticBranch b;
         if(p.take("match")){
             b.pattern=p.expr();
+            expandNumbers(b.pattern,t.system,domains[t.system]);
+            p.checkHeight(b.pattern);
             patternCtor(b.pattern,lang);
             p.expect("=>");
         }

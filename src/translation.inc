@@ -307,7 +307,7 @@ void foldMap(Parser& p,const string& group,const string& source,const string& ta
         }
         p.expect("=>");
         p.ops=localOps.count(dst)?localOps.at(dst):ops;
-        auto body=object(p,dst,vars);
+        auto body=object(p,dst,vars,target,result);
         require(accepts(sortOf(body,vars),result),"fold result sort "+key);
         if(templated){
             Tree slots=outer;

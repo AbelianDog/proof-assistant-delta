@@ -1,4 +1,5 @@
 system PA extends FOL {
+    abbr nat = Zero | S;
     axiom Nonzero($a:Term): Not(S($a) = Zero);
     axiom Injective($a:Term,$b:Term): S($a) = S($b) ⇒ $a = $b;
     axiom AddZero($a:Term): $a + Zero = $a;

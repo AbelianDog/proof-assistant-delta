@@ -215,6 +215,8 @@ Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="
     };
     auto t=p.expr();
     p.sourceOps={};
+    expandNumbers(t,target,wanted);
+    if(!numerals.empty())p.checkHeight(t);
     if(used){
         auto xs=readings(t,lang,vars,target);
         string ambiguity;

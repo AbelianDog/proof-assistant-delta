@@ -238,6 +238,40 @@ def arithmetic(*names):
     return ''.join(classical('pa/'+name) for name in names)
 fol=arithmetic('logic','substitution')
 pa=fol+arithmetic('pa')
+digits='''
+language L {
+ T ::= Z | S(T) | T "+" T as Add left 70;
+ F ::= At(nat,T) | T "=" T as Equal non 20 | "~" F as Neg prefix 30;
+}
+abbr Same($x:T) = $x = $x;
+system A using L {
+ derive F;
+ abbr nat = Z | S;
+ axiom Base: At(20,2);
+ axiom Reflexive($x:T): Same($x);
+}
+system B extends A {}
+proof Test in B: At(20,S(S(Z))) := Base;
+'''
+run('system numeral preserves nat fields',digits,0,'At(20, S(S(Z)))')
+run('numeral inherits and expands before unification',digits+'proof R in B: 2 = S(S(Z)) := Reflexive;',0,'PASS B.R')
+run('numeral preview and precedence',digits+'proof R in A: ~(1 + 2 = 3) := ?;',2,'Goal 1 |- ~ ((1 + 2) = 3)')
+run('numeral is not evaluation',digits+'proof R in A: 1 + 1 = 2 := Reflexive;',1,'proof term mismatch')
+run('numeral stays local',digits+'system C using L { axiom Bad: At(20,2); }',1,'expected T, got nat')
+run('numeral cannot be redeclared',digits+'system D extends B { abbr nat = Z | S; }',1,'duplicate abbr nat')
+mutation('numeral needs a constant',digits,'Z | S;','S | S;','abbr nat requires')
+mutation('numeral needs unary successor',digits,'Z | S;','Z | Add;','abbr nat requires')
+mutation('numeral needs same result category',digits,'Z | S;','Z | Neg;','abbr nat requires')
+run('large numeral respects height limit',digits+'proof R in A: 99999999999999999999 = 1 := ?;',2,'Incomplete')
+run('numerals across translation endpoints',digits+'''
+language Other { U ::= O | Next(U); }
+system D using Other { abbr nat = O | Next; axiom Three: 3; }
+translation Copy: A -> D {
+ fold convert: T -> U { Z => 1; S($x) => Next($x); Add($x,$y) => 0; }
+}
+proof Cross in D: A[[2]] := Three;
+''',0,'PASS D.Cross = Next(Next(Next(O)))')
+run('PA decimal arithmetic and step references',pa+source('examples/proofs/pa-numerals.delta').split('pa.delta";')[-1],0,'PASS PA.TwoTimesTwo')
 addition=pa+arithmetic('addition')
 project=arithmetic('hilbert')+addition+arithmetic('encoding','example')
 run('PA proves left zero by induction',addition,0,'PASS PA.ZeroPlus')

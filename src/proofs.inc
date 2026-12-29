@@ -37,8 +37,74 @@ Tree syntax(Tree t,const string& l,const Types& vars){
     require(signature.count(t.tag),"unknown object or metavariable "+t.tag);
     return t;
 }
-Tree object(Parser& p,const string& l,const Types& vars){
-    auto t=syntax(p.expr(),l,vars);
+struct Numerals { string zero,succ,type; };
+map<string,Numerals> numerals;
+void numeralDef(Parser& p,const string& system,const string& lang){
+    p.expect("nat");p.expect("=");
+    auto ctor=[&]{
+        auto h=p.reference();
+        if(localOps.count(lang)&&h.find('.')==string::npos)h=lang+"."+h;
+        require(signature.count(h)&&owner.at(h)==lang,"expected local numeral constructor "+h);
+        return h;
+    };
+    auto zero=ctor();p.expect("|");auto succ=ctor();p.expect(";");
+    const auto& z=signature.at(zero);
+    const auto& f=signature.at(succ);
+    require(z.second.empty()&&f.first==z.first&&f.second==vector<string>{z.first},
+            "abbr nat requires Zero:T and S:T -> T");
+    require(numerals.emplace(system,Numerals{zero,succ,z.first}).second,"duplicate abbr nat");
+}
+// Only visit object syntax, never parser tokens, proof references or program counters.
+void expandNumbers(Tree& t,const string& system,const string& expected=""){
+    if(numerals.empty())return;
+    Frame frame(depth);
+    auto it=numerals.find(system);
+    if(numeral(t)){
+        if(it==numerals.end()||expected=="nat")return;
+        const auto& n=it->second;
+        if(!expected.empty()&&!accepts(n.type,expected))return;
+        if(t.tag.size()>3)throw Limit{};
+        int count=stoi(t.tag);
+        if(count>240)throw Limit{};
+        t=Tree(n.zero);
+        while(count--){tick();t=Tree(n.succ,{t});}
+        return;
+    }
+    if(t.args.empty())return;
+    bool quote=t.tag.compare(0,8,"#source:")==0;
+    if(quote||t.tag.compare(0,8,"#inline:")==0){
+        auto name=t.tag.substr(8);
+        auto src=quote?name:endpoints.at(inlineGroup(name)).args[0].tag;
+        const auto* params=functions.count(name)?&functions.at(name).args[1]:nullptr;
+        size_t i=0;
+        for(auto& a:t.args.edit()){
+            auto ty=params&&i<params->args.size()?params->args[i].args[0].tag:string();
+            expandNumbers(a,a.tag=="#actual"?system:src,ty);
+            ++i;
+        }
+        return;
+    }
+    auto head=t.tag;
+    if(it!=numerals.end()){
+        auto& lang=owner.at(it->second.zero);
+        if(localOps.count(lang)&&head.find('.')==string::npos)head=lang+"."+head;
+    }
+    const auto* params=exprTemplates.count(t.tag)?&exprTemplates.at(t.tag).params:
+                       macros.count(t.tag)?&macros.at(t.tag).params:nullptr;
+    auto sig=signature.find(head);
+    for(size_t i=0;i<t.args.size();++i){
+        string type;
+        if(params&&i<params->args.size())type=params->args[i].args[0].tag;
+        else if(sig!=signature.end()&&i<sig->second.second.size())type=sig->second.second[i];
+        else if(t.tag!="#actual"&&numeral(t.args[i]))continue;
+        expandNumbers(t.args.edit()[i],system,type);
+    }
+}
+Tree object(Parser& p,const string& l,const Types& vars,const string& system,const string& expected=""){
+    auto raw=p.expr();
+    expandNumbers(raw,system,expected);
+    if(numerals.count(system))p.checkHeight(raw);
+    auto t=syntax(move(raw),l,vars);
     auto ty=sortOf(t,vars,l,l);
     require(inLanguage(ty,l),"expected object expression");
     return t;

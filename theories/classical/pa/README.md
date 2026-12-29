@@ -2,6 +2,8 @@
 
 ## 自然数上的八条定理
 
+[pa.delta](pa.delta) 在系统内声明 `abbr nat = Zero | S;`。先看 [1 + 1 = 2](../../../examples/proofs/pa-numerals.delta) 如何通过递归公理和等号替换得到。数字缩写本身不计算加法。
+
 打开 [numbers.delta](numbers.delta) 即可运行全部证明。变量只取自然数。零和后继是原始符号，1 表示零的后继，2 表示 1 的后继。加法和乘法由 [PA 公理](pa.delta) 约束。等号替换和反证所需的逻辑推导见 [logic.delta](logic.delta)。本例不依赖集合论。
 
 ```powershell

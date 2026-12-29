@@ -437,7 +437,9 @@ struct Runtime : WitnessIO {
         if(!base.empty()){
             parent[s]=base;
             domains[s]=domains[base];
+            if(numerals.count(base))numerals.emplace(s,numerals.at(base));
         }
+        if(p.take("abbr"))numeralDef(p,s,l);
         if(p.take("derive")){
             require(base.empty(),"cannot change inherited derive");
             auto ty=p.reference();p.expect(";");
@@ -447,6 +449,7 @@ struct Runtime : WitnessIO {
         }
 
         while(!p.take("}")){
+            if(p.take("abbr")){numeralDef(p,s,l);continue;}
             if(p.take("condition")){condition(p,s,l,def);continue;}
             if(p.take("import")){
                 auto rule=importRule(p,l,s);
@@ -462,15 +465,20 @@ struct Runtime : WitnessIO {
             auto vars=parameters(pars,l);
             Tree pre("Premises"),cond("Conditions");p.expect(ax?":":"{");
             if(!ax){
-                while(p.take("premise")){pre.args.push_back(object(p,l,vars));p.expect(";");}
+                while(p.take("premise")){pre.args.push_back(object(p,l,vars,s));p.expect(";");}
                 while(p.take("where")){
                     auto name=conditionName(s,p.name());
-                    Tree call(name,p.list([&]{return object(p,l,vars);}));
+                    const auto& params=declarations.at(name).args[1].args;
+                    size_t index=0;
+                    Tree call(name,p.list([&]{
+                        require(index<params.size(),"condition arity "+name);
+                        return object(p,l,vars,s,params[index++].args[0].tag);
+                    }));
                     validateCall(call,vars);cond.args.push_back(call);p.expect(";");
                 }
                 p.expect("conclude");
             }
-            auto end=object(p,l,vars);p.expect(";");
+            auto end=object(p,l,vars,s,domains[s]);p.expect(";");
             validateDomain(s,end,vars);
             if(!ax)p.expect("}");
             def.args.emplace_back("Rule",vector<Tree>{Tree(h),pars,pre,cond,end});
@@ -651,6 +659,13 @@ struct Runtime : WitnessIO {
         require(!outputSlots.count(n)||inLanguage(ty,langOf(target)),"expected target expression");
         Tree def("Function",{Tree(n),pars,Tree(ty)});
         mapBody(p,def);
+        if(numerals.count(target)&&inLanguage(ty,langOf(target))&&ty!="nat"){
+            for(size_t i=4;i<def.args.size();++i){
+                auto& rhs=def.args.edit()[i].args.edit()[1];
+                expandNumbers(rhs,target,ty);
+                p.checkHeight(rhs);
+            }
+        }
         functions[n]=def;
     }
     void patternNames(Tree& t,const string& lang){

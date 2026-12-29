@@ -48,6 +48,11 @@ const text = [
   'proof Last in Two : A := ?;'
 ].join('\r\n')
 const find = index(text)
+assert.match(find(text.indexOf('10')).detail,/优先级/)
+const notation='system A using L { abbr nat = Z | S; } language M { I ::= N(nat); }'
+const hint=index(notation)
+assert.match(hint(notation.indexOf('nat')).detail,/数字缩写/)
+assert.doesNotMatch(hint(notation.lastIndexOf('nat')).detail,/数字缩写/)
 const indexed='language L { F ::= ident::BigLetter[nat]; } A123'
 assert.equal(index(indexed)(indexed.indexOf('nat')).text,'ident::BigLetter[nat]')
 assert.match(index(indexed)(indexed.indexOf('A123')).detail,/L.F · ident::BigLetter\[nat\]/)

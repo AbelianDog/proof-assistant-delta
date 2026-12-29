@@ -1,0 +1,19 @@
+import "../../theories/classical/pa/logic.delta";
+import "../../theories/classical/pa/substitution.delta";
+import "../../theories/classical/pa/pa.delta";
+
+// The number after Forward refers to a proof step.
+proof OnePlusOne in PA : 1 + 1 = 2 :=
+    1 + 0 = 1 by AddZero;
+    1 + 1 = S(1 + 0) by AddSucc;
+    1 + 1 = 2 by proof FOL.Forward 1 2;
+
+proof TwoPlusTwo in PA : 2 + 2 = 4 :=
+    2 + 0 = 2 by AddZero;
+    2 + 1 = S(2 + 0) by AddSucc;
+    2 + 1 = 3 by proof FOL.Forward 1 2;
+    2 + 2 = S(2 + 1) by AddSucc;
+    2 + 2 = 4 by proof FOL.Forward 3 4;
+
+proof TwoTimesTwo in PA : 2 × 2 = 4 :=
+    simp via proof FOL.Backward using (MulZero, MulSucc, AddZero, AddSucc) close Refl;

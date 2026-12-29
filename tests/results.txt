@@ -98,6 +98,18 @@ ok duplicate identifier
 ok symbol name conflicts with notation
 ok scoped symbol families
 ok open identifiers avoid capture
+ok system numeral preserves nat fields
+ok numeral inherits and expands before unification
+ok numeral preview and precedence
+ok numeral is not evaluation
+ok numeral stays local
+ok numeral cannot be redeclared
+ok numeral needs a constant
+ok numeral needs unary successor
+ok numeral needs same result category
+ok large numeral respects height limit
+ok numerals across translation endpoints
+ok PA decimal arithmetic and step references
 ok PA proves left zero by induction
 ok PA distinguishes actual letter codes
 ok PA distinguishes implication and first letter
@@ -818,4 +830,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-820 tests passed
+832 tests passed

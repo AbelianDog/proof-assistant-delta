@@ -148,7 +148,7 @@ void extendChecked(CheckedLines& checked,const Script& script,const Env& args,
                 auto pos=line.at.rfind(':');
                 int row=stoi(line.at.substr(pos+1));
                 string message="transfer step "+to_string(line.transferStep)+" ("+line.reason+
-                    ", "+e.what()+")\n"+s+" |- "+surface(line.goal);
+                    ", "+e.what()+")\n"+s+" |- "+surface(line.goal,s);
                 throw OpenGoals{line.at.substr(0,pos),"Incomplete: "+line.at+": "+message,{{row,message}}};
             }
             throw ConditionRejected(line.at+" "+e.what());
@@ -234,10 +234,10 @@ bool smallPreview(const Tree& tree,size_t& remaining)const{
     for(auto& child:tree.args)if(!smallPreview(child,remaining))return false;
     return true;
 }
-void rememberLine(int line,const string& label,const Tree& goal){
+void rememberLine(const string& system,int line,const string& label,const Tree& goal){
     size_t remaining=1500;
     if(verifiedLines.size()<2000)
-        verifiedLines[line]=label+" : "+(smallPreview(goal,remaining)?surface(goal):"...");
+        verifiedLines[line]=label+" : "+(smallPreview(goal,remaining)?surface(goal,system):"...");
 }
 // Only the last node of each group is referenceable from source.
 void appendSteps(string& view,const Script& script,const vector<size_t>& written,int end)const{
@@ -250,7 +250,7 @@ void appendSteps(string& view,const Script& script,const vector<size_t>& written
             const auto& goal=script.lines[j].goal;
             view+="\n"+to_string(i+1);
             if(j!=written[i])view+="."+to_string(j-begin+1);
-            view+="  "+(smallPreview(goal,budget)?surface(goal):"...");
+            view+="  "+(smallPreview(goal,budget)?surface(goal,script.system):"...");
         }
         begin=written[i]+1;
     }
@@ -369,9 +369,9 @@ void proofDef(Parser& p){
                 auto& step=script.lines.at(written[i]);
                 if(step.at.rfind(p.file+":",0)!=0)continue;
                 auto row=stoi(step.at.substr(p.file.size()+1));
-                rememberLine(row,key+" #"+to_string(i+1)+" by "+step.reason,step.goal);
+                rememberLine(s,row,key+" #"+to_string(i+1)+" by "+step.reason,step.goal);
             }
-            rememberLine(header,key,script.goal);
+            rememberLine(s,header,key,script.goal);
             if(verifiedLines.count(header)){
                 if(written.empty())written.push_back(script.lines.size()-1);
                 appendSteps(verifiedLines.at(header),script,written,p.tokens.at(p.pos-1).second);
@@ -422,6 +422,12 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
             auto group=t.tag.substr(0,t.tag.rfind('.'));
             require(endpoints.count(group)&&endpoints.at(group).args[0].tag==proof.system,"wrong translation source");
             env[key]=proof.record;
+        }else if(numeral(a)){
+            auto group=inlineGroup(t.tag);
+            Tree value=a;
+            if(endpoints.count(group))
+                expandNumbers(value,endpoints.at(group).args[0].tag,params[i].args[0].tag);
+            env[key]=move(value);
         }else env[key]=observe(a);
         if(inputs)inputs->push_back(params[i].args[0].tag=="Proof"?scripts.at(a.tag).goal:env[key]);
         call.args.emplace_back(key);
@@ -430,7 +436,18 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
 }
 
 // Print the declared notation, keeping nested operators explicitly grouped.
-string surface(const Tree& t,bool nested=false)const{
+string surface(const Tree& t,const string& system,bool nested=false)const{
+    auto it=numerals.find(system);
+    if(it!=numerals.end()){
+        const auto& n=it->second;
+        const Tree* node=&t;
+        size_t count=0;
+        while(node->tag==n.succ&&node->args.size()==1){
+            ++count;
+            node=&node->args[0];
+        }
+        if(node->tag==n.zero&&node->args.empty())return to_string(count);
+    }
     if(t.args.empty())return t.tag[0]=='@'?t.tag.substr(1):t.tag;
     if(owner.count(t.tag)){
         auto& lang=owner.at(t.tag);
@@ -440,7 +457,7 @@ string surface(const Tree& t,bool nested=false)const{
             if(op.ctor==t.tag&&op.kind=="mixfix"){
                 string out=entry.first;
                 for(size_t i=0;i<t.args.size();++i){
-                    out+=" "+surface(t.args[i],true);
+                    out+=" "+surface(t.args[i],system,true);
                     if(!op.after[i].empty())out+=" "+op.after[i];
                 }
                 return nested?"("+out+")":out;
@@ -448,14 +465,14 @@ string surface(const Tree& t,bool nested=false)const{
             if(op.ctor!=t.tag||t.args.size()!=(op.kind=="prefix"?1u:2u))continue;
             string value;
             if(op.kind=="binder")
-                value=entry.first+(isalpha((unsigned char)entry.first[0])?" ":"")+surface(t.args[0])+", "+surface(t.args[1]);
-            else if(op.kind=="prefix")value=entry.first+" "+surface(t.args[0],true);
-            else value=surface(t.args[0],true)+" "+entry.first+" "+surface(t.args[1],true);
+                value=entry.first+(isalpha((unsigned char)entry.first[0])?" ":"")+surface(t.args[0],system)+", "+surface(t.args[1],system);
+            else if(op.kind=="prefix")value=entry.first+" "+surface(t.args[0],system,true);
+            else value=surface(t.args[0],system,true)+" "+entry.first+" "+surface(t.args[1],system,true);
             return nested?"("+value+")":value;
         }
     }
     string value=t.tag+"(";
-    for(size_t i=0;i<t.args.size();++i)value+=(i?", ":"")+surface(t.args[i]);
+    for(size_t i=0;i<t.args.size();++i)value+=(i?", ":"")+surface(t.args[i],system);
     return value+")";
 }
 #include "translation.inc"
@@ -494,9 +511,9 @@ void translateBlock(Parser& p){
             if(i)cout<<", ";
             if(def[1].args[i].args[0].tag=="Proof")cout<<call.args[i].tag<<" : ";
             if(def[1].args[i].args[0].tag=="Code")cout<<call.args[i];
-            else cout<<surface(inputs[i]);
+            else cout<<surface(inputs[i],ends[0].tag);
         }
-        cout<<" ↦ "<<surface(result)<<"    ["<<name<<" : "<<type<<"]\n";
+        cout<<" ↦ "<<surface(result,ends[1].tag)<<"    ["<<name<<" : "<<type<<"]\n";
         expressions.emplace(name,move(result));
     }
 }

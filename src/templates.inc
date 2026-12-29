@@ -26,18 +26,25 @@ void abbreviation(Parser& p){
             !signature.count(n),"invalid abbreviation "+n);
     auto params=p.params();
     require(!params.args.empty(),"abbreviation needs a parameter");
-    p.expect(":");auto result=p.reference();p.expect("=");
-    require(sorts.count(result),"unknown abbreviation sort");
-    string lang=sorts.at(result);
+    auto result=p.take(":")?p.reference():string();p.expect("=");
+    require(result.empty()||sorts.count(result),"unknown abbreviation sort");
+    string lang=result.empty()?string():sorts.at(result);
     map<string,string> vars;
     for(auto& v:params.args){
         auto ty=v.args[0].tag;
+        if(result.empty()&&lang.empty()&&ty!="nat"&&sorts.count(ty))lang=sorts.at(ty);
         require(v.tag!="true"&&v.tag!="false"&&
             inLanguage(ty,lang),"bad abbreviation parameter");
         vars[v.tag]=ty;
     }
     auto body=resolveAbbreviation(p.expr(),vars);
     p.expect(";");
+    if(result.empty()){
+        result=sortOf(body,vars);
+        require(sorts.count(result),"unknown abbreviation sort");
+        if(lang.empty())lang=sorts.at(result);
+        require(inLanguage(result,lang),"foreign abbreviation result");
+    }
     require(accepts(sortOf(body,vars,lang,lang),result),"abbreviation result mismatch");
     bool binds=false;
     inspectTemplate(body,{},binds);
