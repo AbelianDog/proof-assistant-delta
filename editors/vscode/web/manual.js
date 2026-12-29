@@ -28,6 +28,7 @@ class DeltaManual {
         if (ch===')') parens--
       }
       if (parens>0 || braces>Number(proof) || /\bby$/.test(code)) continue
+      if (!braces && /^(private\s+)?abbr\b/.test(declaration) && !code.endsWith(';')) continue
       if (/^by\b/.test(code) && this.stops.at(-1)===i && i>0 && !/[;{]$/.test(lines[i-1].trim()))
         this.stops.pop()
       if (braces===1 && proof && !code.endsWith('{') && !/\bby\b|;$/.test(code)) continue
