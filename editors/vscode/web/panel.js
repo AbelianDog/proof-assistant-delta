@@ -26,8 +26,17 @@ function showWord(node,word,hover=false) {
   if (window.designer) return window.designer.format(node,word,hover)
   if (hover && !word.rule) node.append(word.text+' · ')
   if (!word.rule) { node.append(word.detail); return }
-  node.append(word.rule.label)
+  showRuleTitle(node,word.rule)
   showMath(node,word.rule)
+}
+function showRuleTitle(node,rule) {
+  const title=document.createElement('span')
+  title.className='rule-title'
+  const kind=document.createElement('strong')
+  const [type,name]=rule.label.split(' ')
+  kind.textContent=type
+  title.append(kind,' ',name)
+  node.append(title)
 }
 function showMath(node,rule) {
   const math=document.createElement('span')

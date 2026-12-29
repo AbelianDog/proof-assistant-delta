@@ -179,7 +179,8 @@
       premises:word.rule?.premises,conclusion:word.rule?.conclusion,conditions:word.rule?.conditions,
       label:word.rule?.label||word.detail,source:word.snippet,detail:word.detail}
     for(const part of config[key].split(/(\{[a-z]+\})/g)) {
-      if(part==='{formula}') {
+      if(part==='{label}' && word.rule) showRuleTitle(node,word.rule)
+      else if(part==='{formula}') {
         if(word.rule) showMath(node,word.rule)
       } else {
         const k=part.slice(1,-1)
