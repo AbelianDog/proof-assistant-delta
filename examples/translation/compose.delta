@@ -1,4 +1,4 @@
-// Three independent languages. Translate both the formula and its evidence.
+// A → One → Red。三套系统各自定义语言和公理。
 language Letters { Letter ::= A | B; }
 language Numbers { Number ::= One | Two; }
 language Colors { Color ::= Red | Blue; }
@@ -7,9 +7,9 @@ system Start using Letters { derive Letter; axiom First: A; }
 system Middle using Numbers { derive Number; axiom Unit: One; }
 system End using Colors { derive Color; axiom Stop: Red; }
 
-proof Input in Start : A { 1. A by First; }
-proof Single in Middle : One { 1. One by Unit; }
-proof Output in End : Red { 1. Red by Stop; }
+theorem Input in Start : A := First
+lemma Single in Middle : One := Unit
+lemma Output in End : Red := Stop
 
 translation Count: Start -> Middle {
     fold number: Letter -> Number { A => One; B => Two; }
@@ -30,7 +30,7 @@ translation Direct: Start -> End {
     compose keep = Stay.keep then Direct.send;
 }
 
-// The intermediate results are visible only on the step-by-step path.
+// 先分两次翻译，得到 End.StepTwo。再直接使用复合翻译，得到 End.Result。
 translate Count {
     $one = number(Start.Input);
     proof StepOne = send(Start.Input);
@@ -45,8 +45,9 @@ translate Direct {
     proof Result = send(Start.Input);
     proof WithIdentity = keep(Start.Input);
 }
-proof Compare in End : $stepwise {
-    1. $direct by proof End.StepTwo;
-    2. $same by proof End.Result;
-    3. $stepwise by proof End.WithIdentity;
-}
+
+// 交叉核对。每行用一条路径的证明，核验另一条路径得到的公式。
+theorem Compare in End : $stepwise :=
+    $direct by End.StepTwo
+    $same by End.Result
+    $stepwise by End.WithIdentity

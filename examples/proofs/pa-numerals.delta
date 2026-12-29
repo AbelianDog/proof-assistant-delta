@@ -4,11 +4,15 @@ import "../../theories/classical/pa/pa.delta";
 import "../../theories/classical/pa/fol-simp.delta";
 import "../../theories/classical/pa/norm-num.delta";
 
-// The number after Forward refers to a proof step.
+// 手动核验到第 2 步。第 3 步用第 1 步的等式，改写第 2 步中 S 括号里的项。
 lemma OnePlusOne in PA : 1 + 1 = 2 :=
     1 + 0 = 1 by AddZero
     1 + 1 = S(1 + 0) by AddSucc
     1 + 1 = 2 by FOL.Forward 1 2
+
+// 同一个目标也能交给 PA 里定义的化简策略。
+theorem OnePlusOneAuto in PA : 1 + 1 = 2 :=
+    simp
 
 theorem TwoPlusTwo in PA : 2 + 2 = 4 :=
     2 + 0 = 2 by AddZero

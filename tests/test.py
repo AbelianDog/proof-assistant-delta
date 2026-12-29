@@ -800,8 +800,8 @@ mutation('no recursive composition',compose,'Count.number then Paint.color','Dir
 run('reject different systems sharing one language',compose.replace('translation Paint: Middle','system Another using Numbers {}\ntranslation Paint: Another').replace('proofmap send via color { Unit => End.Output; }',''),1,'composition endpoint mismatch')
 mutation('composition checks intermediate sort',compose,'fold color: Number -> Color { One => Red; Two => Blue; }','map color($n:nat)->Color { Red }','composition sort mismatch')
 mutation('composition checks arity',compose.replace('proofmap send via color { Unit => End.Output; }',''),'fold color: Number -> Color { One => Red; Two => Blue; }','map color($n:Number,$m:Number)->Color { Red }','requires unary')
-directOnly=compose.split('// The intermediate')[0]+'translate Direct { proof Alone = send(Start.Input); }'
-mutation('cannot discard invalid intermediate evidence',directOnly.replace('system Middle using Numbers { derive Number;', 'system Middle using Numbers { derive Number; axiom Bad: Two;').replace('Unit => End.Output;', 'Unit => End.Output; Bad => End.Output;'),'Single in Middle : One { 1. One by Unit;', 'Single in Middle : Two { 1. Two by Bad;', 'translated conclusion mismatch First')
+directOnly=compose.split('translate Count {')[0]+'translate Direct { proof Alone = send(Start.Input); }'
+mutation('cannot discard invalid intermediate evidence',directOnly.replace('system Middle using Numbers { derive Number;', 'system Middle using Numbers { derive Number; axiom Bad: Two;').replace('Unit => End.Output;', 'Unit => End.Output; Bad => End.Output;'),'Single in Middle : One := Unit', 'Single in Middle : Two := Bad', 'translated conclusion mismatch First')
 roundtrip=glivenko+source('theories/glivenko/roundtrip.delta')
 run('Glivenko then inclusion requires classical recovery',roundtrip,0,'PASS CPL.RecoverElimination',fuel=2000000)
 run('round trip is not identity',roundtrip.replace('1. $returned by proof CPL.Returned','1. DNE($p) by proof CPL.Returned'),1,'line goal mismatch',fuel=2000000)
