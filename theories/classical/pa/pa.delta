@@ -1,21 +1,21 @@
 system PA extends FOL {
     abbr nat = Zero | S;
-    axiom Nonzero($a:Term): Not(S($a) = Zero);
+    axiom Nonzero($a:Term): Not(S($a) = 0);
     axiom Injective($a:Term,$b:Term): S($a) = S($b) ⇒ $a = $b;
-    axiom AddZero($a:Term): $a + Zero = $a;
+    axiom AddZero($a:Term): $a + 0 = $a;
     axiom AddSucc($a:Term,$b:Term): $a + S($b) = S($a + $b);
-    axiom MulZero($a:Term): $a × Zero = Zero;
+    axiom MulZero($a:Term): $a × 0 = 0;
     axiom MulSucc($a:Term,$b:Term): $a × S($b) = ($a × $b) + $a;
 
     // The two instances must be substitutions in exactly the same formula.
     rule Induction($x:Var,$p:Formula,$base:Formula,$step:Formula) {
-        where instance($x,Zero,$p,$base);
+        where instance($x,0,$p,$base);
         where instance($x,S($x),$p,$step);
         conclude $base ⇒ ((∀$x, $p ⇒ $step) ⇒ (∀$x, $p));
     }
 }
 
-proof schema Induct($x:Var,$p:Formula,$base:Formula,$next:Formula) in PA : ∀$x, $p {
+lemma schema Induct($x:Var,$p:Formula,$base:Formula,$next:Formula) in PA : ∀$x, $p {
     1. premise $base;
     2. premise $p ⇒ $next;
     3. ∀$x, $p ⇒ $next by Gen from 2;

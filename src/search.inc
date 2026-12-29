@@ -49,7 +49,7 @@ Choice readChoice(Parser& p,const string& system,size_t earlier){
         require(n>0&&n<=earlier,"expected earlier line");
         return {to_string(n),to_string(n),0};
     }
-    if(p.take("proof")){
+    if(p.takeProof()){
         auto name=p.reference();
         require(scripts.count(name),"unknown qualified proof "+name);
         auto& src=scripts.at(name);

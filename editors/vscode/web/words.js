@@ -5,7 +5,11 @@ function inference(entry) {
   const source=snippet.replace(/\/\/[^\n]*/g,' ').replace(/\s+/g,' ')
   const premises=[],conditions=[]
   let bottom
-  if(kind==='公理') bottom=source.match(/^axiom [\w.]+\s*(?:\([^()]*\))?\s*:\s*([^;]+);$/)?.[1]
+  const bar=kind==='规则'||entry.schema
+  if(entry.statement) {
+    bottom=entry.statement
+    premises.push(...entry.premises)
+  } else if(kind==='公理') bottom=source.match(/^axiom [\w.]+\s*(?:\([^()]*\))?\s*:\s*([^;]+);$/)?.[1]
   else if(kind==='规则') {
     const body=source.match(/\{([^{}]*)\}$/)?.[1]
     if (!body) return
@@ -20,12 +24,30 @@ function inference(entry) {
     }
   }
   if(!bottom) return
+  if(entry.nat) {
+    const {zero,succ}=entry.nat
+    const compact=text=>{
+      const tokens=text.match(/\$?[\w.]+|\s+|./gu)||[]
+      for(let i=0;i<tokens.length;i++) {
+        if(tokens[i]!==zero) continue
+        let a=i,b=i,n=0
+        while(tokens[a-1]==='(' && tokens[a-2]===succ && tokens[b+1]===')') {
+          a-=2;b++;n++
+        }
+        tokens.splice(a,b-a+1,String(n))
+        i=a
+      }
+      return tokens.join('')
+    }
+    bottom=compact(bottom)
+    for(const group of [premises,conditions]) group.forEach((v,i)=>group[i]=compact(v))
+  }
   const display=s=>s.replace(/\$(?=[A-Za-z_])/g,'')
   const top=display(premises.join('    ')),side=display(conditions.join(', '))
   const conclusion=display(bottom)
   const width=Math.max(top.length,conclusion.length)+2
   const center=s=>' '.repeat(Math.floor((width-s.length)/2))+s
-  const plain=(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(conclusion)
+  const plain=!bar?conclusion:(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(conclusion)
   // Only generated commands enter KaTeX. Object-language symbols are data.
   const commands={'→':'to','∀':'forall','∃':'exists','¬':'neg','∧':'land','∨':'lor','↔':'leftrightarrow',
     '⊥':'bot','⊤':'top','∈':'in','⊢':'vdash','⇒':'Rightarrow','≤':'le','≥':'ge','≠':'ne'}
@@ -41,14 +63,15 @@ function inference(entry) {
     if(/[{}$%#&]/.test(t)) return '\\'+t
     return ({'\\':'\\text{\\textbackslash{}}','~':'\\sim ','^':'\\text{\\textasciicircum{}}'}[t] || t)
   })
-  const tex='\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
+  const tex=!bar?literal(bottom):'\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
     (side?'\\quad '+conditions.map(literal).join(', '):'')
-  return {tex,plain,premises:top,conclusion,conditions:side}
+  return {tex,plain,bar,premises:top,conclusion,conditions:side}
 }
 
 // A source index for display only. Never infer proof validity from a match.
 function deltaWords(source, imports=[], collect) {
   const help = {
+    theorem:'定理',lemma:'引理',proposition:'命题',scheme:'证明模式',schema:'证明模式',
     language:'声明形式语言及其句法范畴。', system:'声明形式系统及其推导规则。',
     derive:'限制规则结论的句法范畴。', using:'指定系统使用的形式语言。',
     extends:'继承已有定义。', rule:'声明推导规则。应用时按顺序提供前提的证明。',
@@ -63,7 +86,7 @@ function deltaWords(source, imports=[], collect) {
     nat:'自然数。', ident:'标识符类别。', right:'右结合记号。', left:'左结合记号。',
     prefix:'前缀记号。', '::=':'给出句法范畴的产生式。', ':=':'给出定义或证明项。'
   }
-  const kinds = {language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
+  const kinds = {theorem:'定理',lemma:'引理',proposition:'命题',language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
     translation:'翻译',tactic:'策略',ruleset:'规则集',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
   const tokens = [], defs = new Map(), stack = [], families = []
   const descriptions = {BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
@@ -90,9 +113,12 @@ function deltaWords(source, imports=[], collect) {
     const snippet = source.slice(t.start,Math.min(t.start+650,end)).trim() + (end>t.start+650?'…':'')
     const entry = {name,kind,snippet,row:t.row,owner,scope,private:tokens[first-1]?.text==="private"}
     if (!defs.has(name)) defs.set(name,[])
+    entry.nat=numerals.get(owner)
     defs.get(name).push(entry)
+    return entry
   }
   const at = i => tokens[i]?.text
+  const numerals=new Map()
   let system, proof, language
   let boundary = tokens.length
   for (let i=tokens.length-1;i>=0;i--) {
@@ -102,6 +128,8 @@ function deltaWords(source, imports=[], collect) {
   for (let i=0;i<tokens.length;i++) {
     const t = tokens[i], k = t.text
     if(k==='abbr' && at(i+1)==='nat'){
+      if(system && at(i+2)==='=' && at(i+4)==='|')
+        numerals.set(system,{zero:at(i+3),succ:at(i+5)})
       tokens[i+1].hint='当前系统的数字缩写。只在对象表达式中展开，不改变优先级或步骤引用。'
       continue
     }
@@ -109,7 +137,9 @@ function deltaWords(source, imports=[], collect) {
       t.hint='Delta 记号优先级，不属于对象表达式。'
     if (!t.scope && k==='system') system = at(i+1)
     if (!t.scope && k==='language') language=at(i+1)
-    const proofHeader=!t.scope && k==='proof' && (at(i+1)==='schema'||at(i+2)==='in')
+    const theorem=['proof','theorem','lemma','proposition'].includes(k)
+    const schema=['schema','scheme'].includes(at(i+1))
+    const proofHeader=!t.scope && theorem && (schema||at(i+2)==='in')
     if (proofHeader) {
       for (let j=i+2;j<t.boundary;j++) {
         if (at(j)==='in') { proof=at(j+1); break }
@@ -147,14 +177,31 @@ function deltaWords(source, imports=[], collect) {
       }
       add(k,'句法范畴',i,end,language)
     }
-    if (!Object.hasOwn(kinds,k) || (k==='proof' && !proofHeader)) continue
+    if (!Object.hasOwn(kinds,k) || (theorem && !proofHeader)) continue
     if ((k==='tactic'||k==='ruleset') && (t.scope || at(i+2)!=='in')) continue
-    const n = i+(at(i+1)==='schema'?2:1)
+    const n = i+(schema?2:1)
     if (!/^[A-Za-z_$]/.test(at(n)||'')) continue
     const j=t.boundary
     const last = k==='rule' && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
-    const owner = ['axiom','rule'].includes(k)?system:k==='proof'?proof:undefined
-    add(at(n),kinds[k],i,last,owner)
+    const owner = ['axiom','rule'].includes(k)?system:theorem?proof:undefined
+    const entry=add(at(n),kinds[k],i,last,owner)
+    if (entry && theorem && (at(j)==='{'||at(j)===':=')) {
+      const colon=tokens.slice(n,j).find(x=>x.text==='in')
+      if (!colon) continue
+      const header=source.slice(colon.end,tokens[j].start).replace(/\/\/[^\n]*/g,' ')
+      const statement=header.match(/^\s*[\w.]+\s*:\s*([\s\S]+)$/)?.[1].trim()
+      if (!statement) continue
+      entry.statement=statement
+      entry.schema=schema
+      entry.premises=[]
+      if (schema && at(j)==='{') {
+        const end=tokens[tokens[j].close]?.start??source.length
+        const body=source.slice(tokens[j].end,end).replace(/\/\/[^\n]*/g,'')
+        const premise=/\s*(?:\d+\.\s*)?premise\s+([^;]+?)(?:;|\n(?=\s*(?:\d+\.|premise\b|[^\n;]*\bby\b))|$)/y
+        let match
+        while ((match=premise.exec(body))) entry.premises.push(match[1].trim())
+      }
+    }
   }
   if (collect) {
     collect(defs,at(0)==='module'?at(1):'')
@@ -213,7 +260,8 @@ function deltaWords(source, imports=[], collect) {
     const rule=matches.length===1?inference(matches[0]):undefined
     if(rule) {
       const d=matches[0]
-      rule.label=(d.kind==='规则'?'Rule ':'Axiom ')+[d.module,d.owner,d.name].filter(Boolean).join('.')
+      const title={规则:'Rule',公理:'Axiom',定理:'Theorem',引理:'Lemma',命题:'Proposition',证明:'Theorem'}[d.kind]
+      rule.label=title+(d.schema?' Schema ':' ')+[d.module,d.owner,d.name].filter(Boolean).join('.')
     }
     const entry=matches.length===1?matches[0]:null
     return {start,end,text,detail,rule,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}

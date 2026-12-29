@@ -33,9 +33,9 @@ function showRuleTitle(node,rule) {
   const title=document.createElement('span')
   title.className='rule-title'
   const kind=document.createElement('strong')
-  const [type,name]=rule.label.split(' ')
+  const [type,...rest]=rule.label.split(' ')
   kind.textContent=type
-  title.append(kind,' ',name)
+  title.append(kind,' ',rest.join(' '))
   node.append(title)
 }
 function showMath(node,rule) {

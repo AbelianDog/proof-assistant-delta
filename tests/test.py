@@ -1516,6 +1516,11 @@ run("unfinished line sequence",live.split("    (A -> (A -> A))")[0],2,"Goal 1 |-
 run("same line needs delimiter",live.replace("by PC1\n    A","by PC1 A"),1,"expected ;")
 run("line steps reject forward references",live.replace("MP 1 PC2","MP 3 PC2"),1,"expected earlier line")
 run("system still requires delimiter",live.replace("derive Fm;","derive Fm"),1,"expected ;")
+for keyword in ('theorem','lemma','proposition'):
+    named=steps.replace('proof ',keyword+' ')
+    run(keyword+' declaration and citation',named,0,'PASS PC.Again')
+    run(keyword+' rejects wrong evidence',named.replace('MP 2 3;', 'MP 1 3;'),1)
+run('scheme alias',pa.replace('lemma schema Induct','theorem scheme Induct'),0)
 run('implicit proof lines and nested prefix term',steps,contains='PASS PC.Again')
 run('implicit proof lines reject forward references',steps.replace('MP 1 PC2','MP 3 PC2'),1,'expected earlier line')
 run('display substeps are not references',steps.replace('MP 2 3;', 'MP 2 4;'),1,'expected earlier line')

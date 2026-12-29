@@ -164,7 +164,7 @@ void verifyTactic(Parser& p){
     require(tactics.count(name),"unknown tactic "+name);
     auto& t=tactics.at(name);
     require(!t.format.empty()&&t.certificate.empty(),"no pending termination obligation");
-    p.expect("by");p.expect("proof");
+    p.expect("by");require(p.takeProof(),"expected proof");
     auto key=p.reference();p.expect(";");
     require(scripts.count(key),"unknown qualified proof "+key);
     auto& proof=scripts.at(key);
@@ -294,7 +294,7 @@ bool runStrategy(Parser& p,Script& script,const vector<size_t>& written,const Tr
         return true;
     }
     bool explicitCall=p.peek()=="tactic";
-    if(!explicitCall&&(!tactics.count(p.qualify(p.peek()))||p.peek()=="proof"))return false;
+    if(!explicitCall&&(!tactics.count(p.qualify(p.peek()))||Parser::proofKeyword(p.peek())))return false;
     for(auto& r:systems.at(script.system).args)
         if(r.tag=="Rule"&&r.args[0].tag==p.peek())return false;
     if(explicitCall)++p.pos;

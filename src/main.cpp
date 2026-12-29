@@ -775,7 +775,7 @@ struct Runtime : WitnessIO {
             if(p.restricted){
                 require(!p.module.empty(),"private declaration requires module");
                 auto kind=p.peek();
-                require(kind=="language"||kind=="system"||kind=="proof"||kind=="translation"||
+                require(kind=="language"||kind=="system"||Parser::proofKeyword(kind)||kind=="translation"||
                         kind=="abbr"||kind=="tactic"||kind=="ruleset"||kind=="representation","invalid private declaration "+kind);
             }
             if(p.take("language"))language(p);
@@ -793,7 +793,7 @@ struct Runtime : WitnessIO {
             else if(p.take("tactic"))tacticDef(p);
             else if(p.take("ruleset"))ruleSetDef(p);
             else if(p.take("simp"))simpDef(p);
-            else if(p.take("proof"))proofDef(p);
+            else if(p.takeProof())proofDef(p);
             else if(p.take("implement")){implement(p,p.reference());validateRecursion();}
             else if(p.take("translate"))translateBlock(p);
             else if(p.take("translation")){

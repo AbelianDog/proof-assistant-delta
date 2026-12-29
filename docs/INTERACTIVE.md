@@ -1,6 +1,6 @@
 # Delta 交互式核验与运行时设计
 
-## 0.50.1 快速开始
+## 0.51.0 快速开始
 
 ### 手动操作
 
@@ -27,7 +27,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.50.1.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.51.0.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -90,7 +90,7 @@ proof SelfLaw in PC: A -> A :=
 
 浏览器中鼠标停留 350 毫秒后高亮并显示浮窗，移动、滚动或离开时取消等待。键盘光标仍即时响应。VS Code 使用自身的 `editor.hover.delay` 设置。
 
-前提按顺序排在横线上方，结论在下方，公理上方留空。试在 [fol.delta](../theories/fol.delta) 查看含有 `where` 的规则，侧条件显示在横线右侧。浏览器和证明面板用 KaTeX 排版，VS Code 原生浮窗使用等宽横线。无法唯一识别或片段不完整时显示普通词条。
+规则和定理模式的前提按顺序排在横线上方，结论在下方。公理与普通定理只显示结论，不画横线。打开 pa-numerals.delta，分别悬停 AddZero、OnePlusOne 和 FOL.Forward 查看公理、引理和定理模式。试在 [fol.delta](../theories/fol.delta) 查看含有 `where` 的规则，侧条件显示在横线右侧。浏览器和证明面板用 KaTeX 排版，VS Code 原生浮窗使用等宽横线。无法唯一识别或片段不完整时显示普通词条。
 
 可以在 [pa-numerals.delta](../examples/proofs/pa-numerals.delta) 指向 AddZero 查看导入的公理。词条按当前文件和工作区内导入文件的文本生成，未完成的声明也可能显示。对于同名声明，优先显示当前系统的匹配，其余有歧义时列出候选。开放标识符按拼写提示候选范畴。这里不完整模拟继承或模块可见性。核验结果见独立的证明状态和诊断。
 

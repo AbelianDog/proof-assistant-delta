@@ -20,7 +20,7 @@ class DeltaManual {
       if (!declaration) declaration=code
       for (const ch of code) {
         if (ch==='{') {
-          if (!braces) proof=/^(private\s+)?proof\s+(?!schema\b)/.test(declaration) && !/\bsolving\b/.test(code)
+          if (!braces) proof=/^(private\s+)?(?:proof|theorem|lemma|proposition)\s+(?!(?:schema|scheme)\b)/.test(declaration) && !/\bsolving\b/.test(code)
           braces++
         }
         if (ch==='}') braces--
@@ -32,7 +32,7 @@ class DeltaManual {
         this.stops.pop()
       if (braces===1 && proof && !code.endsWith('{') && !/\bby\b|;$/.test(code)) continue
       if (!braces && !/[;}]$/.test(code) && !/(:=|\bby\b)/.test(code) &&
-          /^(private\s+)?(language|system|rule|proof|tactic|translation|ruleset)\s/.test(declaration)) continue
+          /^(private\s+)?(language|system|rule|proof|theorem|lemma|proposition|tactic|translation|ruleset)\s/.test(declaration)) continue
       this.stops.push(i+1)
       if (!braces) declaration=''
     }
@@ -63,7 +63,7 @@ class DeltaManual {
       else if (!issue) passed=this.limit
       else if (/Goal \d+ \|-/.test(issue.message)) {
         const rows=Object.values(state.proofs||{}).flatMap(p=>p.rows||[])
-        const header=/^\s*(?:private\s+)?proof\s+.*(?::\s*=|\{)\s*(?:\/\/.*)?$/.test(this.lines[this.limit-1])
+        const header=/^\s*(?:private\s+)?(?:proof|theorem|lemma|proposition)\s+.*(?::\s*=|\{)\s*(?:\/\/.*)?$/.test(this.lines[this.limit-1])
         passed=header?this.limit:rows.reduce((n,i)=>Math.max(n,i+1),this.before(issue.range.start.line))
       } else passed=0
     }

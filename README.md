@@ -1,4 +1,6 @@
-# Delta 0.50.1
+# Delta 0.51.0
+
+0.51.0 用 `theorem`、`lemma` 或 `proposition` 声明和引用已证结果。三者共用核验流程，信息框保留声明时的称呼。见 [PA 算术示例](examples/proofs/pa-numerals.delta)。旧写法 `proof` 仍可用。
 
 0.50.1 更新规则卡片和跨文件提示。手动模式读入证明标题后绿色区域会推进，等待下一步时保留上次的进度。
 

@@ -129,6 +129,10 @@ struct Parser{
     }
     string peek()const{return tokens.at(pos).first;}
     string location()const{return file+":"+to_string(tokens.at(pos).second);}
+    static bool proofKeyword(const string& k){
+        return k=="proof"||k=="theorem"||k=="lemma"||k=="proposition";
+    }
+    bool takeProof(){if(!proofKeyword(peek()))return false;++pos;return true;}
     bool take(string s){if(peek()!=s)return false;++pos;return true;}
     void expect(string s){require(take(s),"expected "+s);}
     string name(){

@@ -276,7 +276,7 @@ void appendSteps(string& view,const Script& script,const vector<size_t>& written
 }
 void proofDef(Parser& p){
     auto header=p.tokens.at(p.pos-1).second;
-    bool schema=p.take("schema");
+    bool schema=p.take("schema")||p.take("scheme");
     auto name=p.name();Script script;
     if(schema){
         script.params=p.params();
@@ -377,7 +377,7 @@ void proofDef(Parser& p){
                     acceptStep();
                     continue;
                 }
-                line.citation=p.take("proof");
+                line.citation=p.takeProof();
                 if(!line.citation)p.take("rule");
                 line.reason=line.citation?p.reference():p.name();
                 if(line.citation){
@@ -559,7 +559,7 @@ void translateBlock(Parser& p){
     p.expect("{");
     cout<<group<<" : "<<ends[0].tag<<" -> "<<ends[1].tag<<"\n";
     while(!p.take("}")){
-        if(p.take("proof")){translatedProof(p,group);continue;}
+        if(p.takeProof()){translatedProof(p,group);continue;}
         auto name=p.metaName();p.expect("=");
         require(!expressions.count(name)&&!exprTemplates.count(name),"duplicate expr "+name);
         auto mapName=p.name(),key=group+"."+mapName;

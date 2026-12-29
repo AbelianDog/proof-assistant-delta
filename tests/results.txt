@@ -795,6 +795,13 @@ ok unfinished line sequence
 ok same line needs delimiter
 ok line steps reject forward references
 ok system still requires delimiter
+ok theorem declaration and citation
+ok theorem rejects wrong evidence
+ok lemma declaration and citation
+ok lemma rejects wrong evidence
+ok proposition declaration and citation
+ok proposition rejects wrong evidence
+ok scheme alias
 ok implicit proof lines and nested prefix term
 ok implicit proof lines reject forward references
 ok display substeps are not references
@@ -843,4 +850,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-845 tests passed
+852 tests passed

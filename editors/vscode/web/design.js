@@ -174,7 +174,7 @@
   file.accept='.json'
   file.hidden=true
   function format(node,word,hover) {
-    const key=!hover?'panel':!word.rule?'other':word.kind==='公理'?'axiom':'rule'
+    const key=!hover?'panel':!word.rule?'other':word.rule.bar?'rule':'axiom'
     const values={word:word.text,kind:word.kind,owner:word.owner,line:word.row,
       premises:word.rule?.premises,conclusion:word.rule?.conclusion,conditions:word.rule?.conditions,
       label:word.rule?.label||word.detail,source:word.snippet,detail:word.detail}
