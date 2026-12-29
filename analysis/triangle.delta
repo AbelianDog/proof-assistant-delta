@@ -1,18 +1,18 @@
-// A1. 只取证明所需的序与加法规则。Abs(t) 是 t 和 -t 的最小上界。
+// A1. 只取证明所需的序与加法规则。|t| 是 t 和 -t 的最小上界。
 language Bounds {
-    Term ::= ident::SmallLetter | Abs(Term)
+    Term ::= ident::SmallLetter | "|" Term "|" as Abs display "$\vert$"
            | "-" Term as Neg prefix 70
            | Term "+" Term as Add left 60;
     Formula ::= Term "≤" Term as Le non 40;
 }
 system OrderedSums using Bounds {
     derive Formula;
-    axiom Upper($a:Term): $a ≤ Abs($a);
-    axiom Lower($a:Term): -$a ≤ Abs($a);
+    axiom Upper($a:Term): $a ≤ |$a|;
+    axiom Lower($a:Term): -$a ≤ |$a|;
     rule Least($a:Term,$b:Term) {
         premise $a ≤ $b;
         premise -$a ≤ $b;
-        conclude Abs($a) ≤ $b;
+        conclude |$a| ≤ $b;
     }
     rule AddBounds($a:Term,$b:Term,$c:Term,$d:Term) {
         premise $a ≤ $b;
@@ -27,11 +27,11 @@ system OrderedSums using Bounds {
 }
 
 theorem schema Triangle($a:Term,$b:Term) in OrderedSums :
-    Abs($a + $b) ≤ Abs($a) + Abs($b) :=
-    $a + $b ≤ Abs($a) + Abs($b) by AddBounds Upper Upper
-    -$a + -$b ≤ Abs($a) + Abs($b) by AddBounds Lower Lower
-    -($a + $b) ≤ Abs($a) + Abs($b) by NegateSum 2
-    Abs($a + $b) ≤ Abs($a) + Abs($b) by Least 1 3
+    |$a + $b| ≤ |$a| + |$b| :=
+    $a + $b ≤ |$a| + |$b| by AddBounds Upper Upper
+    -$a + -$b ≤ |$a| + |$b| by AddBounds Lower Lower
+    -($a + $b) ≤ |$a| + |$b| by NegateSum 2
+    |$a + $b| ≤ |$a| + |$b| by Least 1 3
 
-theorem Example in OrderedSums : Abs(x + y) ≤ Abs(x) + Abs(y) :=
+theorem Example in OrderedSums : |x + y| ≤ |x| + |y| :=
     OrderedSums.Triangle

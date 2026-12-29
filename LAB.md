@@ -29,7 +29,7 @@
 
 ### A1 的证明范围
 
-OrderedSums 把 Abs(a) 规定为 a 和 −a 的最小上界。先证明 a+b 和 (−a)+(−b) 都不超过 Abs(a)+Abs(b)，再用 NegateSum 和最小上界规则收尾。NegateSum 目前是原始规则。未构造实数，也未假定完备性。反例检查可把最后的 Least 1 3 换成 Least 1 1，具体实例应被拒绝。
+OrderedSums 把 `|a|`（构造子 `Abs`）规定为 a 和 −a 的最小上界。先证明 a+b 和 (−a)+(−b) 都不超过 `|a| + |b|`，再用 NegateSum 和最小上界规则收尾。NegateSum 目前是原始规则。未构造实数，也未假定完备性。反例检查可把最后的 Least 1 3 换成 Least 1 1，具体实例应被拒绝。
 
 ## 反推数学
 

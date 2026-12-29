@@ -211,7 +211,7 @@ struct Parser{
             require(symbol!=sep||symbol=="[","operator conflicts with separator "+symbol);
         // A quoted separator after the first hole selects a mixfix production.
         if(left.empty()&&pos+1<tokens.size()&&tokens.at(pos+1).first.front()=='"'){
-            require(mark||symbol=="[","invalid mixfix opener");
+            require(mark||symbol=="["||symbol=="|","invalid mixfix opener");
             vector<string> after;
             do{
                 args.push_back(name());
@@ -219,15 +219,19 @@ struct Parser{
                 if(quoted()){
                     auto token=peek();++pos;
                     sep=token.substr(1,token.size()-2);
-                    require(operatorWord(sep)||unicodeMark(sep)||sep=="["||sep=="]"||sep==","||sep==":",
+                    bool paired=after.empty()&&sep==symbol&&peek()=="as"&&(unicodeMark(symbol)||symbol=="|");
+                    require(paired||operatorWord(sep)||unicodeMark(sep)||sep=="["||sep=="]"||sep==","||sep==":",
                             "invalid mixfix separator "+sep);
-                    require((!ops.count(sep)&&sep!=symbol)||sep=="[","separator conflicts with operator "+sep);
+                    require(paired||(!ops.count(sep)&&sep!=symbol)||sep=="[","separator conflicts with operator "+sep);
                 }
                 after.push_back(sep);
                 if(sep.empty())break;
             }while(peek()!="as");
             expect("as");
-            return {name(),"mixfix",0,move(after)};
+            auto ctor=name();
+            require(symbol!="|"||(after.size()==1&&after.front()==symbol),"expected paired delimiter");
+            if(after.size()==1&&after.front()==symbol)displayAlias();
+            return {ctor,"mixfix",0,move(after)};
         }
         require(mark||(symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos)
                 ||symbol=="->","unsupported operator "+symbol);
@@ -252,6 +256,10 @@ struct Parser{
                     require(o.kind==kind,"mixed associativity");
             }
         }
+        displayAlias();
+        return ops[symbol]={ctor,kind,power};
+    }
+    void displayAlias(){
         if(take("display")){
             require(quoted()&&peek().size()>2,"expected quoted display alias");
             auto q=peek();++pos;
@@ -262,7 +270,6 @@ struct Parser{
             }
             require(!math,"unclosed math segment");
         }
-        return ops[symbol]={ctor,kind,power};
     }
     string metaName(){
         expect("$");

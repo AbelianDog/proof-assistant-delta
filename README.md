@@ -1,4 +1,6 @@
-# Delta 0.54.1
+# Delta 0.54.2
+
+0.54.2 支持对称定界符。[三角不等式](analysis/triangle.delta)用 `|x + y|` 表示 `Abs(x + y)`，悬停时按 LaTeX 排版。
 
 0.54.1 修复[三角不等式](analysis/triangle.delta)等多行证明模式在标题后被提前截断的问题。
 
