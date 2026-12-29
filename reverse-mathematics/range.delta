@@ -1,22 +1,8 @@
-import "comprehension.delta";
+import "basic.delta";
 
-// Forward. Only graph existence is needed.
-theorem schema Range($f:Pred) in Arithmetic : Has(Project($f)) :=
-    premise Injection($f)
-    Has($f) by Graph 1
-    Has(Project($f)) by Exists 2
+lemma Image in ACA0 : RangeExists(F) :=
+    Arithmetic
 
-// Reverse. An arbitrary predicate may have many witnesses per output.
-lemma schema Encoder($p:Pred) in Ranges : Injection(Tag(First($p))) :=
-    premise Has($p)
-    Has(First($p)) by Least 1
-    Function(Tag(First($p))) by Branch 2
-    Injection(Tag(First($p))) by Separate 3 Unique
-
-theorem schema Projection($p:Pred) in Ranges : Has(Project($p)) :=
-    premise Has($p)
-    Injection(Tag(First($p))) by Ranges.Encoder 1
-    Has(Project(Tag(First($p)))) by Image 2
-    Has(Even(Project(Tag(First($p))))) by Pull 3
-    Has(Project(First($p))) by Ext 4 Decode
-    Has(Project($p)) by Ext 5 (Minimum 1)
+theorem Forward in ACA0 : allSet F, Injection(F) -> RangeExists(F) :=
+    Injection(F) -> RangeExists(F) by MP K ACA0.Image
+    allSet F, Injection(F) -> RangeExists(F) by GenSet 1

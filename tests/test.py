@@ -612,13 +612,34 @@ mix='''language L {
 }
 expr $V:F = [P] if Q then P else Q [Q];
 print $V;'''
-rm='\n'.join('\n'.join(line for line in source('reverse-mathematics/'+name+'.delta').splitlines()
-                      if not line.startswith('import '))
-             for name in ['comprehension','formulas','range','transfer','main'])
-run('range and comprehension proof maps',rm,0,'PASS Arithmetic.CheckForward')
-mutation('arbitrary witnesses can collide',rm,'Image Separate (Branch (Least Given)) Unique','Image Separate (Branch Given) Unique','mismatch')
-mutation('range cannot assume projection',rm,'by Image 2','by Exists 2','unknown rule')
-mutation('wrong image of an atomic predicate',rm,'Atom($i) => Parameter($i)','Atom($i) => Parameter(0)','mismatch')
+def rm_source(*names):
+    return '\n'.join('\n'.join(line for line in source('reverse-mathematics/'+name+'.delta').splitlines()
+                               if not line.startswith('import ')) for name in names)+'\n'
+rm=rm_source('formulas','logic','comprehension')
+run('RCA0 and the injection range principle',rm+rm_source('basic','range','transfer','graph','reverse','main'),
+    0,'PASS ACA0.CheckInstance',fuel=5000000)
+run('IR image needs a proof of the full axiom',
+    rm+rm_source('basic','range','transfer','graph','reverse','main').replace(
+        'RangePrinciple => ACA0.Forward','RangePrinciple => ACA0.Image'),
+    1,'translated conclusion mismatch RangePrinciple',fuel=5000000)
+def rm_check(title,stmt,error=''):
+    run(title,rm+stmt,1 if error else 0,error or 'PASS',fuel=1000000)
+rm_check('RCA0 sigma induction',
+         'theorem ExInd in RCA0 : (ex y, y = Zero) -> ((all x, (ex y, y = x) -> (ex y, y = S(x))) -> (all x, ex y, y = x)) := Induction')
+rm_check('RCA0 excludes unbounded universal induction',
+         'theorem Bad in RCA0 : (all y, y = Zero) -> ((all x, (all y, y = x) -> (all y, y = S(x))) -> (all x, all y, y = x)) := Induction','sigma')
+rm_check('no self-referential arithmetic comprehension',
+         'theorem Bad in ACA0 : exSet R, all x, Iff(x in R,Not(x in R)) := Arithmetic','freshSet')
+rm_check('no set quantifier in arithmetic comprehension',
+         'theorem Bad in ACA0 : exSet R, all x, Iff(x in R,(allSet F, x in F)) := Arithmetic','arithmetic')
+rm_check('no self-bound number in Delta matrix',
+         'theorem Bad in RCA0 : (all x, Iff((all y, y < y -> y = x),Not(Bot))) -> (exSet R, all x, Iff(x in R,(all y, y < y -> y = x))) := Delta','sigma')
+rm_check('Delta requires both definitions',
+         'theorem Bad in RCA0 : (all x, Iff(Bot,Not(all y, y = x))) -> (exSet R, all x, Iff(x in R,Bot)) := Delta','sigma')
+rm_check('set substitution cannot capture',
+         'theorem Bad in Logic : (allSet F R, x in F) -> (allSet R, x in R) := SpecSet with $t := R','instanceSet')
+rm_check('RCA0 cannot invoke arithmetic comprehension',
+         'theorem Bad in RCA0 : RangeExists(F) := Arithmetic','unknown rule')
 triangle=source('analysis/triangle.delta').replace('import "bounds.delta";',source('analysis/bounds.delta'))
 run('paired delimiter triangle',triangle,0,'PASS OrderedSums.Example = Le(Abs(Add(@x, @y)), Add(Abs(@x), Abs(@y)))')
 run('nested paired delimiters',triangle+'\nexpr $A:Term = ||x||; print $A;',0,'Abs(Abs(@x))')

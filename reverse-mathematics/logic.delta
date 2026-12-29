@@ -1,0 +1,57 @@
+import "formulas.delta";
+
+system Logic using SecondOrder {
+    derive Fm;
+    abbr nat = Zero | S;
+    axiom K($p:Fm,$q:Fm): $p -> ($q -> $p);
+    axiom Compose($p:Fm,$q:Fm,$r:Fm):
+        ($p -> ($q -> $r)) -> (($p -> $q) -> ($p -> $r));
+    axiom Classical($p:Fm,$q:Fm): (Not($p) -> Not($q)) -> ($q -> $p);
+    axiom Explosion($p:Fm): Bot -> $p;
+    rule MP($p:Fm,$q:Fm) {
+        premise $p -> $q;
+        premise $p;
+        conclude $q;
+    }
+    axiom Refl($t:Term): $t = $t;
+    condition instance($x:Num,$t:Term,$p:Fm,$q:Fm);
+    rule Replace($x:Num,$a:Term,$b:Term,$p:Fm,$u:Fm,$v:Fm) {
+        where instance($x,$a,$p,$u);
+        where instance($x,$b,$p,$v);
+        conclude ($a = $b) -> ($u -> $v);
+    }
+
+    condition fresh($x:Num,$p:Fm);
+    rule Gen($x:Num,$p:Fm) {
+        premise $p;
+        conclude all $x, $p;
+    }
+    rule Spec($x:Num,$t:Term,$p:Fm,$q:Fm) {
+        where instance($x,$t,$p,$q);
+        conclude (all $x, $p) -> $q;
+    }
+    rule Dist($x:Num,$p:Fm,$q:Fm) {
+        where fresh($x,$p);
+        conclude (all $x, $p -> $q) -> ($p -> (all $x, $q));
+    }
+
+    condition instanceSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm);
+    condition freshSet($x:SetVar,$p:Fm);
+    rule GenSet($x:SetVar,$p:Fm) {
+        premise $p;
+        conclude allSet $x, $p;
+    }
+    rule SpecSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm) {
+        where instanceSet($x,$t,$p,$q);
+        conclude (allSet $x, $p) -> $q;
+    }
+    rule DistSet($x:SetVar,$p:Fm,$q:Fm) {
+        where freshSet($x,$p);
+        conclude (allSet $x, $p -> $q) -> ($p -> (allSet $x, $q));
+    }
+}
+
+implement Logic.instance { Syntax.instance($p,$x,$t,$q) }
+implement Logic.instanceSet { Syntax.instance($p,$x,$t,$q) }
+implement Logic.fresh { Syntax.fresh($x,$p) }
+implement Logic.freshSet { Syntax.fresh($x,$p) }

@@ -1,0 +1,19 @@
+import "comprehension.delta";
+
+// P is a set of pairs (n,m). Only the least witness m is marked.
+// In the graph, t is the input and u the output.
+symbol t, u, n, m, j, a, b : Num;
+symbol P, G, E : SetVar;
+
+abbr First($n:Term,$m:Term,$P:SetVar):Fm =
+    And(Pair($n,$m) in $P,(all j, j < $m -> Not(Pair($n,j) in $P)));
+abbr Skip($t:Term,$P:SetVar):Fm =
+    all n, n < S($t) -> (all m, m < S($t) ->
+        (Pair(n,m) = $t -> Not(First(n,m,$P))));
+abbr Tagged($t:Term,$u:Term,$P:SetVar):Fm =
+    And((Skip($t,$P) -> $u = S($t + $t)),
+        (all n, n < S($t) -> (all m, m < S($t) ->
+            (Pair(n,m) = $t -> (First(n,m,$P) -> $u = n + n)))));
+abbr Edge($a:Term,$P:SetVar):Fm =
+    Not(all t, t < S($a) -> (all u, u < S($a) ->
+        (Pair(t,u) = $a -> Not(Tagged(t,u,$P)))));

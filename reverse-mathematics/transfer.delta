@@ -1,125 +1,62 @@
 import "range.delta";
 
-// Proofmap requires a target-local schema for each inherited inference.
+// Common axioms are rechecked by shared axioms. Derived cases replay
+// the ordinary logical rules, including the original substitution data.
+lemma schema Keep($p:Fm) in ACA0 : $p :=
+    premise $p
+    $p by MP Logic.Id 1
 
-lemma schema UseGiven($i:nat) in Ranges : Has(Parameter($i)) := Given
-lemma schema UseUnique($p:Pred) in Ranges : Single(First($p)) := Unique
-lemma schema UseMinimum($p:Pred) in Ranges : Same(Project(First($p)),Project($p)) :=
-    premise Has($p)
-    Same(Project(First($p)),Project($p)) by Minimum 1
-lemma schema UseDecode($p:Pred) in Ranges : Same(Even(Project(Tag($p))),Project($p)) := Decode
+lemma schema Detach($p:Fm,$q:Fm) in ACA0 : $q :=
+    premise $p -> $q
+    premise $p
+    $q by MP 1 2
 
-lemma schema UseNeg($p:Pred) in Ranges : Has(Complement($p)) :=
-    premise Has($p)
-    Has(Complement($p)) by Neg 1
+lemma schema Generalize($x:Num,$p:Fm) in ACA0 : all $x, $p :=
+    premise $p
+    all $x, $p by Gen 1
 
-lemma schema UseBoth($p:Pred,$q:Pred) in Ranges : Has(Meet($p,$q)) :=
-    premise Has($p)
-    premise Has($q)
-    Has(Meet($p,$q)) by Both 1 2
+lemma schema GeneralizeSet($x:SetVar,$p:Fm) in ACA0 : allSet $x, $p :=
+    premise $p
+    allSet $x, $p by GenSet 1
 
-lemma schema UseLeast($p:Pred) in Ranges : Has(First($p)) :=
-    premise Has($p)
-    Has(First($p)) by Least 1
+lemma schema Instantiate($x:Num,$t:Term,$p:Fm,$q:Fm) in ACA0 :
+    (all $x, $p) -> $q :=
+    (all $x, $p) -> $q by Spec with $t := $t
 
-lemma schema UseBranch($p:Pred) in Ranges : Function(Tag($p)) :=
-    premise Has($p)
-    Function(Tag($p)) by Branch 1
+lemma schema InstantiateSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm) in ACA0 :
+    (allSet $x, $p) -> $q :=
+    (allSet $x, $p) -> $q by SpecSet with $t := $t
 
-lemma schema UseSeparate($p:Pred) in Ranges : Injection(Tag($p)) :=
-    premise Function(Tag($p))
-    premise Single($p)
-    Injection(Tag($p)) by Separate 1 2
+lemma schema Shift($x:Num,$p:Fm,$q:Fm) in ACA0 :
+    (all $x, $p -> $q) -> ($p -> (all $x, $q)) := Dist
 
-lemma schema UseGraph($f:Pred) in Ranges : Has($f) :=
-    premise Injection($f)
-    Has($f) by Graph 1
+lemma schema ShiftSet($x:SetVar,$p:Fm,$q:Fm) in ACA0 :
+    (allSet $x, $p -> $q) -> ($p -> (allSet $x, $q)) := DistSet
 
-lemma schema UsePull($p:Pred) in Ranges : Has(Even($p)) :=
-    premise Has($p)
-    Has(Even($p)) by Pull 1
+lemma schema Leibniz($x:Num,$a:Term,$b:Term,$p:Fm,$u:Fm,$v:Fm) in ACA0 :
+    ($a = $b) -> ($u -> $v) :=
+    ($a = $b) -> ($u -> $v) by Replace with $x := $x, $p := $p
 
-lemma schema UseExt($p:Pred,$q:Pred) in Ranges : Has($q) :=
-    premise Has($p)
-    premise Same($p,$q)
-    Has($q) by Ext 1 2
+lemma schema Induct($x:Num,$p:Fm,$base:Fm,$step:Fm) in ACA0 :
+    $base -> ((all $x, $p -> $step) -> (all $x, $p)) := Induction
 
-lemma schema UseGiven($i:nat) in Arithmetic : Has(Parameter($i)) := Given
-lemma schema UseUnique($p:Pred) in Arithmetic : Single(First($p)) := Unique
-lemma schema UseMinimum($p:Pred) in Arithmetic : Same(Project(First($p)),Project($p)) :=
-    premise Has($p)
-    Same(Project(First($p)),Project($p)) by Minimum 1
-lemma schema UseDecode($p:Pred) in Arithmetic : Same(Even(Project(Tag($p))),Project($p)) := Decode
+lemma schema Comprehend($x:Num,$X:SetVar,$p:Fm,$q:Fm) in ACA0 :
+    (all $x, Iff($p,Not($q))) -> (exSet $X, all $x, Iff($x in $X,$p)) := Delta
 
-lemma schema UseNeg($p:Pred) in Arithmetic : Has(Complement($p)) :=
-    premise Has($p)
-    Has(Complement($p)) by Neg 1
-
-lemma schema UseBoth($p:Pred,$q:Pred) in Arithmetic : Has(Meet($p,$q)) :=
-    premise Has($p)
-    premise Has($q)
-    Has(Meet($p,$q)) by Both 1 2
-
-lemma schema UseLeast($p:Pred) in Arithmetic : Has(First($p)) :=
-    premise Has($p)
-    Has(First($p)) by Least 1
-
-lemma schema UseBranch($p:Pred) in Arithmetic : Function(Tag($p)) :=
-    premise Has($p)
-    Function(Tag($p)) by Branch 1
-
-lemma schema UseSeparate($p:Pred) in Arithmetic : Injection(Tag($p)) :=
-    premise Function(Tag($p))
-    premise Single($p)
-    Injection(Tag($p)) by Separate 1 2
-
-lemma schema UseGraph($f:Pred) in Arithmetic : Has($f) :=
-    premise Injection($f)
-    Has($f) by Graph 1
-
-lemma schema UsePull($p:Pred) in Arithmetic : Has(Even($p)) :=
-    premise Has($p)
-    Has(Even($p)) by Pull 1
-
-lemma schema UseExt($p:Pred,$q:Pred) in Arithmetic : Has($q) :=
-    premise Has($p)
-    premise Same($p,$q)
-    Has($q) by Ext 1 2
-
-translation Reverse: Arithmetic -> Ranges {
-    map claim($c:Claim)->Claim { $c }
-    proofmap replay via claim {
-        Given => Ranges.UseGiven;
-        Unique => Ranges.UseUnique;
-        Minimum => Ranges.UseMinimum;
-        Decode => Ranges.UseDecode;
-        Neg => Ranges.UseNeg;
-        Both => Ranges.UseBoth;
-        Least => Ranges.UseLeast;
-        Branch => Ranges.UseBranch;
-        Separate => Ranges.UseSeparate;
-        Graph => Ranges.UseGraph;
-        Pull => Ranges.UsePull;
-        Ext => Ranges.UseExt;
-        Exists => Ranges.Projection;
-    }
-}
-
-translation Forward: Ranges -> Arithmetic {
-    map claim($c:Claim)->Claim { $c }
-    proofmap replay via claim {
-        Given => Arithmetic.UseGiven;
-        Unique => Arithmetic.UseUnique;
-        Minimum => Arithmetic.UseMinimum;
-        Decode => Arithmetic.UseDecode;
-        Neg => Arithmetic.UseNeg;
-        Both => Arithmetic.UseBoth;
-        Least => Arithmetic.UseLeast;
-        Branch => Arithmetic.UseBranch;
-        Separate => Arithmetic.UseSeparate;
-        Graph => Arithmetic.UseGraph;
-        Pull => Arithmetic.UsePull;
-        Ext => Arithmetic.UseExt;
-        Image => Arithmetic.Range;
+translation ReadIR: IR -> ACA0 {
+    map formula($p:Fm)->Fm { $p }
+    proofmap replay via formula {
+        shared axioms => ACA0.Keep;
+        MP => ACA0.Detach;
+        Gen => ACA0.Generalize;
+        GenSet => ACA0.GeneralizeSet;
+        Spec => ACA0.Instantiate with $t := $t;
+        SpecSet => ACA0.InstantiateSet with $t := $t;
+        Dist => ACA0.Shift;
+        DistSet => ACA0.ShiftSet;
+        Replace => ACA0.Leibniz with $x := $x, $p := $p;
+        Induction => ACA0.Induct;
+        Delta => ACA0.Comprehend;
+        RangePrinciple => ACA0.Forward;
     }
 }

@@ -1,0 +1,37 @@
+import "comprehension.delta";
+
+lemma schema Id($p:Fm) in Logic : $p -> $p :=
+    $p -> (($p -> $p) -> $p) by K
+    ($p -> ($p -> $p)) -> ($p -> $p) by MP Compose 1
+    $p -> $p by MP 2 K
+
+lemma schema Apply($p:Fm,$q:Fm,$r:Fm) in Logic : $p -> $r :=
+    premise $p -> ($q -> $r)
+    premise $q
+    $p -> $q by MP K 2
+    $p -> $r by MP (MP Compose 1) 3
+
+lemma schema Flip($p:Fm,$q:Fm) in Logic : $p -> (($p -> $q) -> $q) :=
+    $p -> (($p -> $q) -> $p) by K
+    (($p -> $q) -> $p) -> (($p -> $q) -> $q) by MP Compose Logic.Id
+    $p -> ((($p -> $q) -> $p) -> (($p -> $q) -> $q)) by MP K 2
+    $p -> (($p -> $q) -> $q) by MP (MP Compose 3) 1
+
+lemma schema Double($p:Fm) in Logic : Iff($p,Not(Not($p))) :=
+    $p -> Not(Not($p)) by Logic.Flip
+    Not(Not($p)) -> $p by MP Classical Logic.Flip
+    (($p -> Not(Not($p))) -> Not(Not(Not($p)) -> $p)) -> Not(Not(Not($p)) -> $p) by MP Logic.Flip 1
+    Iff($p,Not(Not($p))) by Logic.Apply 3 2
+
+theorem Copy in RCA0 : exSet R, all x, Iff(x in R,x in F) :=
+    (all x, Iff(x in F,Not(Not(x in F)))) -> (exSet R, all x, Iff(x in R,x in F)) by Delta
+    exSet R, all x, Iff(x in R,x in F) by MP 1 (Gen Logic.Double)
+
+theorem AddLeftZero in RCA0 : all x, Zero + x = x :=
+    Zero + Zero = Zero by AddZero
+    Zero + S(x) = S(Zero + x) by AddSucc
+    (Zero + x = x) -> (Zero + S(x) = S(Zero + x) -> Zero + S(x) = S(x)) by Replace with $x := y, $p := Zero + S(x) = S(y)
+    Zero + x = x -> Zero + S(x) = S(x) by Logic.Apply 3 2
+    all x, Zero + x = x -> Zero + S(x) = S(x) by Gen 4
+    Zero + Zero = Zero -> ((all x, Zero + x = x -> Zero + S(x) = S(x)) -> (all x, Zero + x = x)) by Induction
+    all x, Zero + x = x by MP (MP 6 1) 5

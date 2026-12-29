@@ -8,10 +8,10 @@
 
 ```powershell
 .\delta.exe --brief analysis/triangle.delta
-.\delta.exe --brief reverse-mathematics/main.delta
+.\delta.exe --brief --fuel=5000000 reverse-mathematics/main.delta
 ```
 
-第一条应通过 OrderedSums.Example，第二条应通过 Ranges.CheckReverse 和 Arithmetic.CheckForward。也可打开文件用 Ctrl+↓ 逐步核验。证明模式至少检查一个具体实例。
+第一条应通过 OrderedSums.Example，第二条应通过 ACA0.CheckForward 和 ACA0.CheckInstance。也可打开文件用 Ctrl+↓ 逐步核验。证明模式至少检查一个具体实例。
 
 ## 分析学
 
@@ -37,7 +37,7 @@ OrderedSums 把 `|a|`（构造子 `Abs`）规定为 a 和 −a 的最小上界�
 
 | 编号 | 实验 | 验收与进度 |
 | --- | --- | --- |
-| R10 | 单射值域存在与 ACA₀ | [双向迁移](reverse-mathematics/main.delta)已核验。[基理论引理](reverse-mathematics/README.md)有纸笔证明，尚未从 RCA₀ 原始公理逐条核验 |
+| R10 | 单射值域存在与 ACA₀ | [正向证明及推导迁移](reverse-mathematics/main.delta)已核验。[反向](reverse-mathematics/reverse.delta)完成图集合与偶数部分的存在证明，未完成等价性 |
 | R5 | 不相交单射值域的分离与 WKL₀ | 待做。构造有限分离近似树，反向由分离集构造路径 |
 | R6 | 可数命题逻辑紧致性与 WKL₀ | 待做。在有限赋值和树节点之间转换，两个方向均需核验 |
 | R12 | 单调有界收敛与 ACA₀ | 待做。编码有理数列及其实数极限，反向从极限恢复单射值域 |
@@ -46,7 +46,7 @@ OrderedSums 把 `|a|`（构造子 `Abs`）规定为 a 和 −a 的最小上界�
 
 ### R10 的证明范围
 
-从算术公式的构造推导生成集合存在证明，再把投影步骤迁移为单射值域证明。反方向将单射图投影。见[证明、预设与反例](reverse-mathematics/README.md)。两个方向共用同一声明语言，公式可直接保留，推导会改变。
+[RCA₀](reverse-mathematics/comprehension.delta) 采用受限归纳和条件理解公理模式。正向将 IR 推导中的单射值域公理替换为 ACA₀ 证明。反向仍须证明编码图刻画了单射并从其值域恢复一般算术理解。见[核验范围](reverse-mathematics/README.md)。
 
 ## 建议顺序与记录要求
 

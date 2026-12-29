@@ -263,10 +263,16 @@ ok prefix wrong premise order
 ok prefix schema with premises
 ok implicit atom reflected
 ok case sensitive metavariables
-ok range and comprehension proof maps
-ok arbitrary witnesses can collide
-ok range cannot assume projection
-ok wrong image of an atomic predicate
+ok RCA0 and the injection range principle
+ok IR image needs a proof of the full axiom
+ok RCA0 sigma induction
+ok RCA0 excludes unbounded universal induction
+ok no self-referential arithmetic comprehension
+ok no set quantifier in arithmetic comprehension
+ok no self-bound number in Delta matrix
+ok Delta requires both definitions
+ok set substitution cannot capture
+ok RCA0 cannot invoke arithmetic comprehension
 ok paired delimiter triangle
 ok nested paired delimiters
 ok unclosed paired delimiter
@@ -864,4 +870,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-866 tests passed
+872 tests passed

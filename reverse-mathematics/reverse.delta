@@ -1,0 +1,16 @@
+import "basic.delta";
+import "graph.delta";
+
+theorem MakeGraph in RCA0 : exSet G, all a, Iff(a in G,Edge(a,P)) :=
+    (all a, Iff(Edge(a,P),Not(Not(Edge(a,P))))) ->
+        (exSet G, all a, Iff(a in G,Edge(a,P))) by Delta
+    exSet G, all a, Iff(a in G,Edge(a,P)) by MP 1 (Gen Logic.Double)
+
+theorem EvenPart in RCA0 : exSet E, all n, Iff(n in E,n + n in R) :=
+    (all n, Iff(n + n in R,Not(Not(n + n in R)))) ->
+        (exSet E, all n, Iff(n in E,n + n in R)) by Delta
+    exSet E, all n, Iff(n in E,n + n in R) by MP 1 (Gen Logic.Double)
+
+theorem UseRange in IR : Injection(G) -> RangeExists(G) :=
+    (allSet F, Injection(F) -> RangeExists(F)) -> (Injection(G) -> RangeExists(G)) by SpecSet with $t := G
+    Injection(G) -> RangeExists(G) by MP 1 RangePrinciple

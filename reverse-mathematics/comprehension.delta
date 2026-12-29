@@ -1,71 +1,82 @@
-// Pred denotes a predicate on codes. Has(P) means its extension exists.
-// A graph contains pair(output,input). Project drops the second coordinate.
-language Sets {
-    Pred ::= Parameter(nat) | Complement(Pred) | Meet(Pred,Pred)
-           | Project(Pred) | First(Pred) | Tag(Pred) | Even(Pred);
-    Claim ::= Has(Pred) | Single(Pred) | Function(Pred) | Injection(Pred)
-            | Same(Pred,Pred);
-}
+import "logic.delta";
 
-// Derived facts used from RCA0. See README for their mathematical proofs.
-system Base using Sets {
-    derive Claim;
-    axiom Given($i:nat): Has(Parameter($i));
-    rule Neg($p:Pred) {
-        premise Has($p);
-        conclude Has(Complement($p));
+system RCA0 extends Logic {
+    axiom Nonzero($t:Term): Not(S($t) = Zero);
+    axiom Injective($s:Term,$t:Term): S($s) = S($t) -> $s = $t;
+    axiom AddZero($t:Term): $t + Zero = $t;
+    axiom AddSucc($s:Term,$t:Term): $s + S($t) = S($s + $t);
+    axiom MulZero($t:Term): $t * Zero = Zero;
+    axiom MulSucc($s:Term,$t:Term): $s * S($t) = $s * $t + $s;
+    axiom BelowZero($t:Term): Not($t < Zero);
+    axiom BelowSucc($s:Term,$t:Term): Iff($s < S($t), (Not($s < $t) -> $s = $t));
+
+    condition sigma($p:Fm);
+    rule Induction($x:Num,$p:Fm,$base:Fm,$step:Fm) {
+        where sigma($p);
+        where instance($x,Zero,$p,$base);
+        where instance($x,S($x),$p,$step);
+        conclude $base -> ((all $x, $p -> $step) -> (all $x, $p));
     }
-    rule Both($p:Pred,$q:Pred) {
-        premise Has($p);
-        premise Has($q);
-        conclude Has(Meet($p,$q));
-    }
-    rule Least($p:Pred) {
-        premise Has($p);
-        conclude Has(First($p));
-    }
-    // At most one witness per output.
-    axiom Unique($p:Pred): Single(First($p));
-    rule Minimum($p:Pred) {
-        premise Has($p);
-        conclude Same(Project(First($p)),Project($p));
-    }
-    // On input pair(n,m), return 2n if selected and 2*input+1 otherwise.
-    rule Branch($p:Pred) {
-        premise Has($p);
-        conclude Function(Tag($p));
-    }
-    rule Separate($p:Pred) {
-        premise Function(Tag($p));
-        premise Single($p);
-        conclude Injection(Tag($p));
-    }
-    rule Graph($f:Pred) {
-        premise Injection($f);
-        conclude Has($f);
-    }
-    rule Pull($p:Pred) {
-        premise Has($p);
-        conclude Has(Even($p));
-    }
-    axiom Decode($p:Pred): Same(Even(Project(Tag($p))),Project($p));
-    rule Ext($p:Pred,$q:Pred) {
-        premise Has($p);
-        premise Same($p,$q);
-        conclude Has($q);
+    rule Delta($x:Num,$X:SetVar,$p:Fm,$q:Fm) {
+        where sigma($p);
+        where sigma($q);
+        where freshSet($X,$p);
+        where freshSet($X,$q);
+        conclude (all $x, Iff($p,Not($q))) -> (exSet $X, all $x, Iff($x in $X,$p));
     }
 }
 
-system Arithmetic extends Base {
-    rule Exists($p:Pred) {
-        premise Has($p);
-        conclude Has(Project($p));
+implement RCA0.sigma {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private bounded($p:Fm)->Bool {
+        match $p {
+            Bot => true,
+            Equal($a,$b) => true,
+            Less($a,$b) => true,
+            Member($a,$B) => true,
+            Imp($a,$b) => both(bounded($a),bounded($b)),
+            All($x,Imp(Less($y,$t),$a)) =>
+                both(eq($x,$y),both(Syntax.fresh($x,$t),bounded($a))),
+            _ => false
+        }
+    }
+    match $p {
+        Imp(All($x,Imp($a,Bot)),Bot) => sigma($a),
+        _ => bounded($p)
     }
 }
 
-system Ranges extends Base {
-    rule Image($f:Pred) {
-        premise Injection($f);
-        conclude Has(Project($f));
+system ACA0 extends RCA0 {
+    condition arithmetic($p:Fm);
+    rule Arithmetic($x:Num,$X:SetVar,$p:Fm) {
+        where arithmetic($p);
+        where freshSet($X,$p);
+        conclude exSet $X, all $x, Iff($x in $X,$p);
     }
+}
+
+implement ACA0.arithmetic {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    match $p {
+        Every($X,$a) => false,
+        All($x,$a) => arithmetic($a),
+        Imp($a,$b) => both(arithmetic($a),arithmetic($b)),
+        _ => true
+    }
+}
+
+// Pair(input,output) belongs to the graph. All variables except F are bound.
+symbol x, y, z : Num;
+symbol R, F : SetVar;
+abbr Total($F:SetVar):Fm = all x, ex y, Pair(x,y) in $F;
+abbr Functional($F:SetVar):Fm =
+    all x y z, Pair(x,y) in $F -> (Pair(x,z) in $F -> y = z);
+abbr OneToOne($F:SetVar):Fm =
+    all x y z, Pair(x,z) in $F -> (Pair(y,z) in $F -> x = y);
+abbr Injection($F:SetVar):Fm = And(Total($F),And(Functional($F),OneToOne($F)));
+abbr RangeExists($F:SetVar):Fm =
+    exSet R, all y, Iff(y in R,(ex x, Pair(x,y) in $F));
+
+system IR extends RCA0 {
+    axiom RangePrinciple: allSet F, Injection(F) -> RangeExists(F);
 }

@@ -387,4 +387,4 @@ theories 下的系统都用分行证明语法。FOL 共享规则，两种语言�
 
 ## R10 的信任边界
 
-[实验入口](reverse-mathematics/main.delta)用 fold 转换公式树，用 proofmap 重建推导。两个扩展共享 Base 的数学假设。核验成功没有消除这些假设。原子下标通过 with 明确传给目标模板，避免只从译文反推下标。
+[实验](reverse-mathematics/README.md)以两类变量的一阶推演规则表述二阶算术。公式分类、自由出现和代入是规则侧条件。理解模式的结论是集合存在公式。Delta 不执行集合运算。IR 与 ACA0 具有相同语言。ReadIR 保持公式，按规则重建证明，把 RangePrinciple 替换为 ACA0.Forward。每次重放仍要核验侧条件。
