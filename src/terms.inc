@@ -83,11 +83,6 @@ Tree previewGoal(const Tree& t,const Env& env){
         if(view.empty())view=context;
         view+=goal;
     }
-    if(trackProofs&&!written.empty()){
-        auto& at=script.lines.at(written.front()).at;
-        if(at.rfind(p.file+":",0)==0)
-            appendSteps(draft.views[stoi(at.substr(p.file.size()+1))],script,written,row);
-    }
     throw draft;
 }
 // Read the number of children from the declared premises, not the formula parameters.

@@ -1,8 +1,10 @@
-# Delta 0.47.0
+# Delta 0.48.0
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 [纯 PA 数论示例](theories/classical/pa/numbers.delta)用自动编号的多步证明推导加法消去律、乘法分配律等八条定理。可从[四步归纳证明](theories/classical/pa/README.md)读起。
+
+0.48.0 支持[逐步核验证明](docs/INTERACTIVE.md)。在[算术示例](examples/proofs/pa-numerals.delta)中，光标移到某一步即可查看截至该行的已证公式。证明中完整的步骤可以用换行分隔，同一行的多步仍用分号。系统声明的语法不变。
 
 0.47.0 在系统内用 `abbr nat = Zero | S;` 声明[对象数字缩写](examples/proofs/pa-numerals.delta)。PA 中的 `2` 展开为 `S(S(Zero))`。优先级、证明行号和声明为 `nat` 的参数继续使用 Delta 数字。普通参数化 `abbr` 可省略结果范畴。
 

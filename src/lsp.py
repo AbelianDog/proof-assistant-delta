@@ -97,7 +97,11 @@ class Worker:
             lines[row-1] = line
             if marker:
                 end, *steps = data.split("\n")
-                self.proofs[row-1] = dict(end=int(end)-1, steps=steps)
+                proof = dict(end=int(end)-1, steps=steps)
+                if steps and steps[0].startswith("#cursor "):
+                    _, reused_steps, *rows = steps.pop(0).split()
+                    proof.update(rows=[int(n)-1 for n in rows], reused=int(reused_steps))
+                self.proofs[row-1] = proof
         return status, message, lines, reused, checked
 
 

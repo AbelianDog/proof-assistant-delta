@@ -782,6 +782,12 @@ ok transfer cannot reuse old axiom
 ok transfer preserves literal
 ok transfer rejects wrong source
 ok transfer fixed meta system
+ok line breaks close proof steps
+ok multiline proof step
+ok unfinished line sequence
+ok same line needs delimiter
+ok line steps reject forward references
+ok system still requires delimiter
 ok implicit proof lines and nested prefix term
 ok implicit proof lines reject forward references
 ok display substeps are not references
@@ -830,4 +836,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-832 tests passed
+838 tests passed

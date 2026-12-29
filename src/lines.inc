@@ -63,6 +63,19 @@ struct CheckedLines {
     vector<Tree> records,goals;
     void truncate(size_t n){records.resize(n);goals.resize(n);}
 };
+// Session-local preview only. A finished theorem always replays independently.
+struct StepCache {
+    string key;
+    CheckedLines checked;
+    vector<pair<size_t,size_t>> ends; // original token offset, expanded length
+    size_t reused=0;
+    void trim(size_t count){
+        ends.resize(count);
+        checked.truncate(count?ends.back().second:0);
+    }
+};
+StepCache* stepCache=nullptr;
+size_t insertedTokens=0;
 void extendChecked(CheckedLines& checked,const Script& script,const Env& args,
                    const vector<const Tree*>& supplied,const string& target){
     Frame frame(depth);tick();
@@ -240,8 +253,13 @@ void rememberLine(const string& system,int line,const string& label,const Tree& 
         verifiedLines[line]=label+" : "+(smallPreview(goal,remaining)?surface(goal,system):"...");
 }
 // Only the last node of each group is referenceable from source.
-void appendSteps(string& view,const Script& script,const vector<size_t>& written,int end)const{
+void appendSteps(string& view,const Script& script,const vector<size_t>& written,int end,
+                 const vector<int>& rows={},size_t reused=0)const{
     view+="\n#steps "+to_string(end);
+    if(!rows.empty()){
+        view+="\n#cursor "+to_string(reused);
+        for(int row:rows)view+=" "+to_string(row);
+    }
     size_t begin=0;
     for(size_t i=0;i<written.size();++i){
         for(size_t j=begin;j<=written[i];++j){
@@ -279,79 +297,126 @@ void proofDef(Parser& p){
     bool assigned=!inferred&&p.take(":");
     if(assigned)p.expect("=");
     bool sequence=assigned&&startsStep(p.tokens,p.pos);
+    vector<int> rows;
+    int startRow=p.tokens.at(p.pos).second;
+    auto finish=[&]{
+        if(p.take(";")||p.peek()=="<end>"||p.peek()=="}")return;
+        auto row=p.tokens.at(p.pos).second;
+        require(row>p.tokens.at(p.pos-1).second&&p.indent.at(row)<=p.indent.at(startRow),"expected ;");
+    };
+    StepCache cold;
+    auto& progress=stepCache?*stepCache:cold;
+    bool interactive=!schema&&!workspace.empty()&&(sequence||(!assigned&&!inferred));
+    if(interactive){
+        if(progress.key!=key)progress=StepCache{};
+        progress.key=key;
+        progress.reused=0;
+    }
+    auto acceptStep=[&]{
+        finish();
+        size_t i=written.size();
+        auto stop=make_pair(p.pos-insertedTokens,script.lines.size());
+        if(interactive){
+            if(i<progress.ends.size()&&progress.ends[i]==stop)++progress.reused;
+            else{
+                progress.trim(i);
+                extendChecked(progress.checked,script,{},{},"");
+                progress.ends.push_back(stop);
+            }
+        }
+        written.push_back(script.lines.size()-1);
+        rows.push_back(p.tokens.at(p.pos-1).second);
+    };
     if(inferred){
         require(!schema,"transfer requires a concrete proof");
         p.expect("transfer");
         transferProof(p,script);
-        p.expect(";");
+        finish();
     }else if(assigned&&!sequence){
         if(!runStrategy(p,script,written,script.goal,key))proofTerm(p,script,vars,written,script.goal,&origin);
-        p.expect(";");
+        finish();
     }else{
         if(!sequence)p.expect("{");
-        while(sequence?startsStep(p.tokens,p.pos):!p.take("}")){
-            if(!schema&&(p.peek()=="<end>"||p.peek()=="?")){
+        try{
+            while(sequence?startsStep(p.tokens,p.pos):!p.take("}")){
+                startRow=p.tokens.at(p.pos).second;
+                if(!schema&&(p.peek()=="<end>"||p.peek()=="?")){
+                    TermState state;
+                    state.pending.push_back({p.tokens.at(p.pos).second,script.goal,{}});
+                    showGoals(p,script,written,script.lines.size(),state);
+                }
+                Line line;line.at=p.location();
+                if(!sequence&&isdigit((unsigned char)p.peek()[0])&&p.tokens.at(p.pos+1).first=="."){
+                    require(number(p)==written.size()+1,"expected consecutive proof lines");
+                    p.expect(".");
+                }
+                if(schema&&p.peek()=="premise"&&!p.ops.count("premise")){
+                    ++p.pos;
+                    require(script.lines.size()==script.premises,"schema premises must come first");
+                    line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
+                    script.lines.push_back(move(line));++script.premises;
+                    acceptStep();
+                    continue;
+                }
+                line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
+                p.expect("by");
+                bool solved=runStrategy(p,script,written,line.goal,key);
+                bool from=sequence&&!solved&&p.pos+1<p.tokens.size()&&p.tokens[p.pos+1].first=="from";
+                if((sequence&&!from)||solved||p.peek()=="("||p.peek()=="?"||p.peek()=="<end>"){
+                    if(!solved)proofTerm(p,script,vars,written,line.goal);
+                    if(sequence)script.lines.back().at=line.at;
+                    acceptStep();
+                    continue;
+                }
+                line.citation=p.take("proof");
+                if(!line.citation)p.take("rule");
+                line.reason=line.citation?p.reference():p.name();
+                if(line.citation){
+                    require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
+                    auto& src=scripts.at(line.reason);
+                    requireProofSource(s,src.system);
+                    bool explicitArgs=p.peek()=="(";
+                    if(explicitArgs){
+                        size_t index=0;
+                        line.actual=p.list([&]{
+                            require(index<src.params.args.size(),"proof arity");
+                            return inlineObject(p,l,vars,src.params.args[index++].args[0].tag,s);
+                        });
+                    }
+                    if(explicitArgs||!src.premises)
+                        require(src.params.args.size()==line.actual.size(),"proof arity");
+                    if(src.premises){
+                        if(p.take("from"))do{
+                            line.refs.push_back(premiseRef(p,script,written,vars));
+                        }while(p.take(","));
+                        require(line.refs.size()==src.premises,"wrong schema premise count");
+                        if(!explicitArgs)lineBindings(p,line,src.params,l,vars,s);
+                    }
+                }else{
+                    auto& r=ruleOf(s,line.reason).args;
+                    if(p.take("from"))do{
+                        line.refs.push_back(premiseRef(p,script,written,vars));
+                    }while(p.take(","));
+                    require(line.refs.size()==r[2].args.size(),"wrong premise count");
+                    lineBindings(p,line,r[1],l,vars,s);
+                }
+                script.lines.push_back(move(line));
+                acceptStep();
+            }
+            if(!schema&&sequence&&!(script.lines.back().goal==script.goal)){
+                require(p.peek()=="<end>","final goal mismatch");
                 TermState state;
                 state.pending.push_back({p.tokens.at(p.pos).second,script.goal,{}});
                 showGoals(p,script,written,script.lines.size(),state);
             }
-            Line line;line.at=p.location();
-            if(!sequence&&isdigit((unsigned char)p.peek()[0])&&p.tokens.at(p.pos+1).first=="."){
-                require(number(p)==written.size()+1,"expected consecutive proof lines");
-                p.expect(".");
+        }catch(...){
+            if(interactive)progress.trim(written.size());
+            if(trackProofs&&!written.empty()){
+                rememberLine(s,header,key,script.goal);
+                if(verifiedLines.count(header))
+                    appendSteps(verifiedLines.at(header),script,written,p.tokens.at(p.pos).second,rows,progress.reused);
             }
-            if(schema&&p.peek()=="premise"&&!p.ops.count("premise")){
-                ++p.pos;
-                require(script.lines.size()==script.premises,"schema premises must come first");
-                line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
-                p.expect(";");written.push_back(script.lines.size());
-                script.lines.push_back(move(line));++script.premises;
-                continue;
-            }
-            line.goal=inlineObject(p,l,vars,domains[s],s);validateDomain(s,line.goal,vars);
-            p.expect("by");
-            bool solved=runStrategy(p,script,written,line.goal,key);
-            bool from=sequence&&!solved&&p.pos+1<p.tokens.size()&&p.tokens[p.pos+1].first=="from";
-            if((sequence&&!from)||solved||p.peek()=="("||p.peek()=="?"||p.peek()=="<end>"){
-                if(!solved)proofTerm(p,script,vars,written,line.goal);
-                if(sequence)script.lines.back().at=line.at;
-                p.expect(";");
-                written.push_back(script.lines.size()-1);
-                continue;
-            }
-            line.citation=p.take("proof");
-            if(!line.citation)p.take("rule");
-            line.reason=line.citation?p.reference():p.name();
-            if(line.citation){
-                require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
-                auto& src=scripts.at(line.reason);
-                requireProofSource(s,src.system);
-                bool explicitArgs=p.peek()=="(";
-                if(explicitArgs){
-                    size_t index=0;
-                    line.actual=p.list([&]{
-                        require(index<src.params.args.size(),"proof arity");
-                        return inlineObject(p,l,vars,src.params.args[index++].args[0].tag,s);
-                    });
-                }
-                if(explicitArgs||!src.premises)
-                    require(src.params.args.size()==line.actual.size(),"proof arity");
-                if(src.premises){
-                    if(p.take("from"))do{
-                        line.refs.push_back(premiseRef(p,script,written,vars));
-                    }while(p.take(","));
-                    require(line.refs.size()==src.premises,"wrong schema premise count");
-                    if(!explicitArgs)lineBindings(p,line,src.params,l,vars,s);
-                }
-            }else{
-                auto& r=ruleOf(s,line.reason).args;
-                if(p.take("from"))do{
-                    line.refs.push_back(premiseRef(p,script,written,vars));
-                }while(p.take(","));
-                require(line.refs.size()==r[2].args.size(),"wrong premise count");
-                lineBindings(p,line,r[1],l,vars,s);
-            }
-            p.expect(";");written.push_back(script.lines.size());script.lines.push_back(move(line));
+            throw;
         }
     }
     endsSteps=sequence;
@@ -374,7 +439,8 @@ void proofDef(Parser& p){
             rememberLine(s,header,key,script.goal);
             if(verifiedLines.count(header)){
                 if(written.empty())written.push_back(script.lines.size()-1);
-                appendSteps(verifiedLines.at(header),script,written,p.tokens.at(p.pos-1).second);
+                appendSteps(verifiedLines.at(header),script,written,p.tokens.at(p.pos-1).second,rows,
+                            interactive?progress.reused:0);
             }
         }
         cout<<"PASS "<<key;

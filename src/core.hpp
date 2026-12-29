@@ -89,6 +89,7 @@ struct Frame {
 };
 struct Parser{
     vector<pair<string,int>> tokens;
+    vector<int> indent{0};
     size_t pos=0;
     int depth=0;
     string file;
@@ -97,6 +98,13 @@ struct Parser{
         string line;int n=0;
         while(getline(f,line)){
             ++n;
+            int column=0;
+            for(char ch:line){
+                if(ch==' ')++column;
+                else if(ch=='\t')column+=4-column%4;
+                else break;
+            }
+            indent.push_back(column);
             for(size_t i=0;i<line.size();){
                 unsigned char c=line[i];
                 if(isspace(c)){++i;continue;}
@@ -117,6 +125,7 @@ struct Parser{
             }
         }
         tokens.emplace_back("<end>",n+1);
+        indent.push_back(0);
     }
     string peek()const{return tokens.at(pos).first;}
     string location()const{return file+":"+to_string(tokens.at(pos).second);}

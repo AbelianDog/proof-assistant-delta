@@ -62,11 +62,18 @@ function render({name,line,state,failure,word}) {
   }
   const here = state.lines[line]
   const sequence=Object.entries(state.proofs||{}).reverse().find(([start,p])=>start<=line && line<=p.end)
+  const beforeOpen = sequence && open.length && line < Number(open[0])
   if (sequence) {
     const [start,proof]=sequence
     const name=state.lines[start].split(' : ')[0]
-    card(/^(Checked|Target) in /.test(name)?'已核验的步骤':name+' · 形式证明',proof.steps.join('\n'))
+    const count=proof.rows?.filter(row=>row<=line).length
+    const steps=proof.rows && Number(start)!==line ?
+      proof.steps.filter(s=>parseInt(s,10)<=count) : proof.steps
+    if (proof.rows && (line<proof.end || (problem && problem.range.start.line<=proof.end)) && (!open.length || beforeOpen))
+      card('证明目标',state.lines[start].split(' : ').slice(1).join(' : '))
+    if (steps.length) card(/^(Checked|Target) in /.test(name)?'已核验的步骤':name+' · 形式证明',steps.join('\n'))
   } else if (here && !open.includes(String(line))) card('第 '+(line+1)+' 行 · 已核验',here)
+  if (beforeOpen) return
   if (open.length) {
     const row = open.includes(String(line)) ? line : Number(open[0])
     const [target,...rest] = state.lines[row].split('\n')

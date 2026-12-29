@@ -53,7 +53,23 @@ try:
     assert proof["steps"][-1] == "4  A -> A", proof
     partial = check({"text":sequence.replace("MP 2 3;", "MP 2 ?;")})["state"]
     assert partial["diagnostics"][0]["severity"] == 2
-    assert partial["proofs"][str(row+1)]["steps"] == proof["steps"][:-1]
+    assert partial["proofs"][str(row)]["steps"] == proof["steps"][:-1]
+    assert proof["rows"] == list(range(row+1,row+5))
+    live = sequence[:sequence.index("proof SelfLaw")]+sequence[sequence.index("proof SelfLaw"):].replace(";","")
+    prefix = live.split("    A -> A by MP")[0]
+    draft = check({"text":prefix})["state"]
+    assert draft["diagnostics"][0]["severity"] == 2, draft
+    broken = check({"text":live.replace("MP 2 3","Unknown")})["state"]
+    assert broken["diagnostics"][0]["severity"] == 1, broken
+    assert broken["proofs"][str(row)]["steps"] == proof["steps"][:-1], broken
+    restored = check({"text":live})["state"]
+    assert restored["proofs"][str(row)]["reused"] == 3, restored
+    deeper = live.replace("\n    A -> (A -> A) by", "\n        A -> (A -> A) by")
+    assert check({"text":deeper})["state"]["diagnostics"][0]["severity"] == 1
+    assert not check({"text":live})["state"]["diagnostics"]
+    assert check({"text":live.rstrip()+" extra"})["state"]["diagnostics"][0]["severity"] == 1
+    changed = check({"text":live.replace("by PC1","by Unknown",1)})["state"]
+    assert str(row) not in changed["proofs"], changed
     text = initial["text"]
     draft = check({"text": text.replace("MP Link Given", "MP Link ?")})["state"]
     assert draft["diagnostics"][0]["severity"] == 2

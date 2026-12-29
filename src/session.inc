@@ -6,8 +6,9 @@ struct EditorSession {
         string file;
         set<string> direct;
         Tokens tokens;
+        vector<int> indent;
         bool operator==(const Source& other)const{
-            return file==other.file&&direct==other.direct&&tokens==other.tokens;
+            return file==other.file&&direct==other.direct&&tokens==other.tokens&&indent==other.indent;
         }
     };
     struct Point {
@@ -18,6 +19,8 @@ struct EditorSession {
     };
     vector<Source> dependencies;
     Tokens previous;
+    vector<int> previousIndent;
+    Runtime::StepCache steps;
     vector<Point> points;
     size_t reused=0,checked=0;
     map<int,string> lines;
@@ -42,18 +45,28 @@ struct EditorSession {
         // Resolution may change direct visibility even when all transitive
         // dependencies are still present in exactly the same order.
         vector<Source> next;
-        for(auto& dep:r->orderedFiles)next.push_back({dep.file,dep.direct,dep.tokens});
-        next.push_back({p.file,p.direct,Tokens(p.tokens.begin(),p.tokens.begin()+p.pos)});
+        for(auto& dep:r->orderedFiles)next.push_back({dep.file,dep.direct,dep.tokens,dep.indent});
+        next.push_back({p.file,p.direct,Tokens(p.tokens.begin(),p.tokens.begin()+p.pos),{}});
         if(dependencies!=next){
             points.clear();
+            steps={};
             dependencies=move(next);
         }
         // Compare original tokens, including line numbers. Extending a
         // language can insert inherited productions into the working parser.
         auto common=mismatch(previous.begin(),previous.end(),p.tokens.begin(),p.tokens.end());
         size_t same=common.first-previous.begin();
+        for(size_t i=0;i<same;++i){
+            auto row=p.tokens[i].second;
+            if(previousIndent.at(row)!=p.indent.at(row)){same=i;break;}
+        }
+        previousIndent=p.indent;
+        while(!steps.ends.empty()&&steps.ends.back().first>same)steps.trim(steps.ends.size()-1);
         previous=p.tokens;
         while(!points.empty()&&points.back().offset>same)points.pop_back();
+        // A new token can continue the preceding unterminated proof term.
+        if(!points.empty()&&same&&points.back().offset==same&&
+           previous[same-1].first!=";"&&previous[same-1].first!="}")points.pop_back();
         if(!points.empty()&&points.back().environment->endsSteps&&
            Runtime::startsStep(previous,points.back().offset))points.pop_back();
         if(points.empty()){
@@ -83,16 +96,19 @@ struct EditorSession {
         try{
             while(p.peek()!="<end>"){
                 r->endsSteps=false;
+                r->stepCache=&steps;
+                r->insertedTokens=p.tokens.size()-previous.size();
                 r->load(p,true);
+                r->stepCache=nullptr;
                 ++checked;
                 save(*r,p,p.pos-(p.tokens.size()-previous.size()));
             }
         }catch(const OpenGoals& draft){
-            lines=points.back().environment->verifiedLines;
+            lines=r->verifiedLines;
             if(draft.file==p.file)for(auto& view:draft.views)lines[view.first]=view.second;
             throw;
         }catch(const runtime_error& e){
-            lines=points.back().environment->verifiedLines;
+            lines=r->verifiedLines;
             throw runtime_error(p.location()+" near "+p.peek()+": "+e.what());
         }
         lines=r->verifiedLines;
