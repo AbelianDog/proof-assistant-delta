@@ -271,7 +271,10 @@ translation Copy: A -> D {
 }
 proof Cross in D: A[[2]] := Three;
 ''',0,'PASS D.Cross = Next(Next(Next(O)))')
-run('PA decimal arithmetic and step references',pa+source('examples/proofs/pa-numerals.delta').split('pa.delta";')[-1],0,'PASS PA.TwoTimesTwo')
+numeric_pa=pa+arithmetic('norm-num')
+run('PA decimal arithmetic and step references',numeric_pa+source('examples/proofs/pa-numerals.delta').split('norm-num.delta";')[-1],0,'PASS PA.TwoTimesTwo')
+run('PA norm_num reduces both sides',numeric_pa+'proof Mixed in PA : 2 × (1 + 1) = 3 + 1 := tactic norm_num',0,'PASS PA.Mixed')
+run('PA norm_num rejects false equality',numeric_pa+'proof FalseSum in PA : 1 + 1 = 3 := tactic norm_num',1,'no successful tactic branch')
 addition=pa+arithmetic('addition')
 project=arithmetic('hilbert')+addition+arithmetic('encoding','example')
 run('PA proves left zero by induction',addition,0,'PASS PA.ZeroPlus')

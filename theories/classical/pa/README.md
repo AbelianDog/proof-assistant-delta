@@ -1,5 +1,15 @@
 # 皮亚诺算术
 
+## 具体数字等式
+
+导入 logic.delta、substitution.delta、pa.delta 和 norm-num.delta 后可写
+
+```delta
+proof Mixed in PA : 2 × (1 + 1) = 3 + 1 := tactic norm_num
+```
+
+`norm_num` 在 PA 中使用 AddZero、AddSucc、MulZero、MulSucc 逐步展开加乘，由 FOL.Backward 传递等式，最后用 Refl 收尾。策略的名字是 `norm_num`，适用系统由 `in PA` 限定。较大的数字可能耗尽化简步数或计算预算。策略失败不能推出等式为假。
+
 ## 自然数上的八条定理
 
 [pa.delta](pa.delta) 在系统内声明 `abbr nat = Zero | S;`。先看 [1 + 1 = 2](../../../examples/proofs/pa-numerals.delta) 如何通过递归公理和等号替换得到。数字缩写本身不计算加法。

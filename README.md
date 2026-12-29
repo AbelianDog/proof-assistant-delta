@@ -1,5 +1,7 @@
 # Delta 0.48.0
 
+PA 的具体数字加乘等式可用 `tactic norm_num` 核验，见[算术示例](examples/proofs/pa-numerals.delta)。
+
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 
 [纯 PA 数论示例](theories/classical/pa/numbers.delta)用自动编号的多步证明推导加法消去律、乘法分配律等八条定理。可从[四步归纳证明](theories/classical/pa/README.md)读起。
