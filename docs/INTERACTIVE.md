@@ -1,6 +1,6 @@
 # Delta 交互式核验与运行时设计
 
-## 0.54.0 快速开始
+## 0.54.1 快速开始
 
 打开 [notation.delta](../examples/proofs/notation.delta)。将鼠标悬停在 ∨、∃ 或 Sample 上可以查看排版。记号的 display 字符串允许普通文字与数学片段混排，例如 `display "= $a$ =>"` 仅将中间的 a 作为数学内容。例如 Or 是名字，∨ 是可输入的简写，display 只控制悬停时的渲染。省略 display 时保留简写。VS Code 的原生浮窗由扩展离线渲染，支持基础 TeX 子集。
 
@@ -20,7 +20,7 @@
 
 试把第 21 行的 MP 改成 Unknown。点“运行至光标”到第 20 行，前三步仍然有效。点击“下一步”才会报告第 21 行错误。绿色标出已处理范围，证明标题变绿时仍须完成面板所列目标，红色指示错误行。证明尚未写完时会显示待证目标。改动前面的步骤会回退到改动之前。VS Code 关闭证明面板后保留当前位置。
 
-导航按行工作，同一行的多步一起提交。语言、系统声明等通常整块提交。复杂的跨行记号可能被提前截断，可用“运行至光标”直接跳到完整表达式末尾。导入的文件仍整份加载。
+证明模式的 := 后请缩进书写正文，无需在证明行末加分号。模式整段提交，具体证明可逐步推进。导航按行工作，同一行的多步一起提交。语言、系统声明等通常整块提交。复杂的跨行记号可能被提前截断，可用“运行至光标”直接跳到完整表达式末尾。导入的文件仍整份加载。
 
 ### 安装
 
@@ -30,7 +30,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.54.0.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.54.1.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。

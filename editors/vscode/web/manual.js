@@ -14,10 +14,31 @@ class DeltaManual {
     this.lines = lines
     this.stops = [0]
     let braces=0, proof=false, parens=0, declaration=''
+    let schemaIndent=null, schemaEnd=0
     for (let i=0; i<lines.length; i++) {
       const code = lines[i].replace(/"(?:\\.|[^"\\])*"|\/\/.*/g,m=>m.startsWith('/')?'':'""').trim()
       if (!code) continue
-      if (!declaration) declaration=code
+      const indent=lines[i].match(/^\s*/)[0].replace(/\t/g,'    ').length
+      if (schemaIndent!==null && schemaEnd && indent<=schemaIndent) {
+        this.stops.push(schemaEnd)
+        schemaIndent=null
+        schemaEnd=0
+        declaration=''
+      }
+      if (!declaration) {
+        declaration=code
+        if (/^(?:private\s+)?(?:proof|theorem|lemma|proposition)\s+(?:schema|scheme)\b/.test(code))
+          schemaIndent=indent
+      }
+      // Open goals are only available in concrete proofs. Keep an indented
+      // schema body together until the next top-level declaration.
+      if (schemaIndent!==null) {
+        if (schemaEnd || code.includes(':=')) {
+          schemaEnd=i+1
+          continue
+        }
+        if (code.includes('{')) schemaIndent=null
+      }
       for (const ch of code) {
         if (ch==='{') {
           if (!braces) proof=/^(private\s+)?(?:proof|theorem|lemma|proposition)\s+(?!(?:schema|scheme)\b)/.test(declaration) && !/\bsolving\b/.test(code)
@@ -37,6 +58,7 @@ class DeltaManual {
       this.stops.push(i+1)
       if (!braces) declaration=''
     }
+    if (schemaEnd) this.stops.push(schemaEnd)
     if (this.stops.at(-1)!==lines.length && lines.slice(this.stops.at(-1)).some(l=>l.trim()&&!l.trim().startsWith('//')))
       this.stops.push(lines.length)
     this.limit=this.before(same)

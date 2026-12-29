@@ -17,6 +17,20 @@ splitAbbr.move('next')
 assert.equal(splitAbbr.limit,2)
 splitAbbr.move('back')
 assert.equal(splitAbbr.limit,0)
+const triangle=fs.readFileSync(path.join(root,'analysis/triangle.delta'),'utf8').replace(/\r/g,'')
+for(const code of [triangle,triangle.replace('theorem schema','lemma scheme')]) {
+  const nav=new Manual(code)
+  const last=nav.lines.findIndex(line=>line.includes('Least 1 3'))+1
+  const prior=nav.lines.findIndex(line=>line.includes('Triangle('))-1
+  assert.equal(nav.before(last-1),prior)
+  assert.equal(nav.stops.find(i=>i>prior),last)
+  const entry=path.join(root,'analysis/triangle.delta')
+  const prefix=nav.lines.slice(0,last).join('\n')
+  const input=entry+'\n'+entry+'\n'+Buffer.byteLength(prefix)+'\n'+prefix
+  const checked=require('node:child_process').spawnSync(path.resolve(process.argv[2]),['--editor'],{cwd:root,input,encoding:'utf8'})
+  assert.equal(checked.status,0,checked.stderr)
+  assert.ok(nav.stops.includes(nav.lines.findIndex(line=>line.startsWith('theorem Example'))+1))
+}
 const bindings=require('../editors/vscode/package.json').contributes.keybindings
 for (const [key,action] of [['ctrl+up','back'],['ctrl+down','next']])
   assert.ok(bindings.some(b=>b.key===key && b.command==='delta.'+action && b.when.includes('editorLangId == delta')))
