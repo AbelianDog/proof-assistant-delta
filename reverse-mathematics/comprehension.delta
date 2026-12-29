@@ -1,24 +1,71 @@
-// R10 正向片段。Fun 是任意固定的函数符号，X 是唯一的集合变量。
-// Arith 中没有 X，因此理解公理的右侧不可能引用待构造的集合。
-language RangeLanguage {
-    Var ::= x | y | z;
-    SetVar ::= identifier(X);
-    Term ::= Var | Fun(Term);
-    Arith ::= Term "=" Term as Equal non 60
-            | Arith "→" Arith as If right 30
-            | "∀" Var Arith as All binder
-            | "∃" Var Arith as Exists binder;
-    Formula ::= Arith | Term "∈" SetVar as Member non 55
-              | Formula "↔" Formula as Iff non 40
-              | Formula "⇒" Formula as Implies right 20
-              | "AllN" Var Formula as Forall binder
-              | "SomeX" SetVar Formula as SomeSet binder;
+// Pred denotes a predicate on codes. Has(P) means its extension exists.
+// A graph contains pair(output,input). Project drops the second coordinate.
+language Sets {
+    Pred ::= Parameter(nat) | Complement(Pred) | Meet(Pred,Pred)
+           | Project(Pred) | First(Pred) | Tag(Pred) | Even(Pred);
+    Claim ::= Has(Pred) | Single(Pred) | Function(Pred) | Injection(Pred)
+            | Same(Pred,Pred);
 }
-system ComprehensionFragment using RangeLanguage {
-    derive Formula;
-    axiom Comprehension($p:Arith): SomeX X, AllN y, y ∈ X ↔ $p;
-    rule Weaken($a:Formula,$b:Formula) {
-        premise $b;
-        conclude $a ⇒ $b;
+
+// Derived facts used from RCA0. See README for their mathematical proofs.
+system Base using Sets {
+    derive Claim;
+    axiom Given($i:nat): Has(Parameter($i));
+    rule Neg($p:Pred) {
+        premise Has($p);
+        conclude Has(Complement($p));
+    }
+    rule Both($p:Pred,$q:Pred) {
+        premise Has($p);
+        premise Has($q);
+        conclude Has(Meet($p,$q));
+    }
+    rule Least($p:Pred) {
+        premise Has($p);
+        conclude Has(First($p));
+    }
+    // At most one witness per output.
+    axiom Unique($p:Pred): Single(First($p));
+    rule Minimum($p:Pred) {
+        premise Has($p);
+        conclude Same(Project(First($p)),Project($p));
+    }
+    // On input pair(n,m), return 2n if selected and 2*input+1 otherwise.
+    rule Branch($p:Pred) {
+        premise Has($p);
+        conclude Function(Tag($p));
+    }
+    rule Separate($p:Pred) {
+        premise Function(Tag($p));
+        premise Single($p);
+        conclude Injection(Tag($p));
+    }
+    rule Graph($f:Pred) {
+        premise Injection($f);
+        conclude Has($f);
+    }
+    rule Pull($p:Pred) {
+        premise Has($p);
+        conclude Has(Even($p));
+    }
+    axiom Decode($p:Pred): Same(Even(Project(Tag($p))),Project($p));
+    rule Ext($p:Pred,$q:Pred) {
+        premise Has($p);
+        premise Same($p,$q);
+        conclude Has($q);
+    }
+}
+
+system Arithmetic extends Base {
+    rule Exists($p:Pred) {
+        premise Has($p);
+        conclude Has(Project($p));
+    }
+}
+
+system Ranges extends Base {
+    rule Image($f:Pred) {
+        premise Injection($f);
+        conclude Has(Project($f));
     }
 }

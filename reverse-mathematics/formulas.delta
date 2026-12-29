@@ -1,0 +1,23 @@
+// Atomic predicates are indexed by their positions in the input.
+// Bound number variables extend the coded environment by one coordinate.
+language Matrix {
+    Fm ::= Atom(nat) | Not(Fm) | And(Fm,Fm) | Some(Fm);
+    Judgment ::= Formed(Fm);
+}
+system SyntaxTree using Matrix {
+    derive Judgment;
+    axiom Atomic($i:nat): Formed(Atom($i));
+    rule Negative($a:Fm) {
+        premise Formed($a);
+        conclude Formed(Not($a));
+    }
+    rule Joint($a:Fm,$b:Fm) {
+        premise Formed($a);
+        premise Formed($b);
+        conclude Formed(And($a,$b));
+    }
+    rule Quantify($a:Fm) {
+        premise Formed($a);
+        conclude Formed(Some($a));
+    }
+}

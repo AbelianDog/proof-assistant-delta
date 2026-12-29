@@ -1,0 +1,50 @@
+import "transfer.delta";
+
+import "formulas.delta";
+
+lemma schema ProjectSet($p:Pred) in Arithmetic : Has(Project($p)) :=
+    premise Has($p)
+    Has(Project($p)) by Exists 1
+
+translation Interpret: SyntaxTree -> Arithmetic {
+    fold predicate: Fm -> Pred {
+        Atom($i) => Parameter($i);
+        Not($a) => Complement($a);
+        And($a,$b) => Meet($a,$b);
+        Some($a) => Project($a);
+    }
+    fold existence: Judgment -> Claim { Formed($a) => Has($a); }
+    proofmap build via existence {
+        Atomic => Arithmetic.UseGiven with $i := $i;
+        Negative => Arithmetic.UseNeg;
+        Joint => Arithmetic.UseBoth;
+        Quantify => Arithmetic.ProjectSet;
+    }
+}
+
+// For each n, every m has a witness k in Parameter(0) but not Parameter(1) at ((n,m),k).
+theorem MatrixExample in SyntaxTree :
+    Formed(Not(Some(Not(Some(And(Atom(0),Not(Atom(1)))))))) :=
+    Negative Quantify Negative Quantify Joint Atomic (Negative Atomic)
+
+translate Interpret {
+    proof AllSome = build(SyntaxTree.MatrixExample);
+}
+
+theorem TestImage in Ranges : Has(Project(Tag(First(Parameter(0))))) :=
+    Image Separate (Branch (Least Given)) Unique
+
+translate Reverse {
+    proof Pulled = replay(Arithmetic.AllSome);
+}
+translate Forward {
+    proof Pushed = replay(Ranges.TestImage);
+}
+
+theorem CheckReverse in Ranges :
+    Arithmetic[[SyntaxTree[[Formed(Not(Some(Not(Some(And(Atom(0),Not(Atom(1))))))))]]]] :=
+    Ranges.Pulled
+
+theorem CheckForward in Arithmetic :
+    Ranges[[Has(Project(Tag(First(Parameter(0)))))]] :=
+    Arithmetic.Pushed

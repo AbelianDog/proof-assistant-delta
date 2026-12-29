@@ -1,6 +1,6 @@
 # Delta 数学实验记录
 
-两个实验分别放在 [analysis](analysis/) 和 [reverse-mathematics](reverse-mathematics/)。每个目录都能独立使用。每次只加载一个实验入口，禁止从目录外导入。需要复用的定义复制进各自目录，记录来源和改动。两个证明入口只导入同目录中的系统定义。
+两个实验分别放在 [analysis](analysis/) 和 [reverse-mathematics](reverse-mathematics/)。每个目录都能独立使用。每次只加载一个实验入口，禁止从目录外导入。需要复用的定义复制进各自目录，记录来源和改动。入口只依赖同目录文件。新代码使用 ASCII 名称与输入记号。
 
 ## 先运行首批实验
 
@@ -8,10 +8,10 @@
 
 ```powershell
 .\delta.exe --brief analysis/triangle.delta
-.\delta.exe --brief reverse-mathematics/range.delta
+.\delta.exe --brief reverse-mathematics/main.delta
 ```
 
-第一条应通过 OrderedSums.Example，第二条应通过 ComprehensionFragment.Range 和 ComprehensionFragment.InjectionRange。也可打开文件用 Ctrl+↓ 逐步核验。证明模式至少检查一个具体实例。
+第一条应通过 OrderedSums.Example，第二条应通过 Ranges.CheckReverse 和 Arithmetic.CheckForward。也可打开文件用 Ctrl+↓ 逐步核验。证明模式至少检查一个具体实例。
 
 ## 分析学
 
@@ -37,7 +37,7 @@ OrderedSums 把 `|a|`（构造子 `Abs`）规定为 a 和 −a 的最小上界�
 
 | 编号 | 实验 | 验收与进度 |
 | --- | --- | --- |
-| R10 | 单射值域存在与 ACA₀ | [系统](reverse-mathematics/comprehension.delta)与[受限正向实例](reverse-mathematics/range.delta)已核验。完整基理论、函数图版本和反向均待做 |
+| R10 | 单射值域存在与 ACA₀ | [双向迁移](reverse-mathematics/main.delta)已核验。[基理论引理](reverse-mathematics/README.md)有纸笔证明，尚未从 RCA₀ 原始公理逐条核验 |
 | R5 | 不相交单射值域的分离与 WKL₀ | 待做。构造有限分离近似树，反向由分离集构造路径 |
 | R6 | 可数命题逻辑紧致性与 WKL₀ | 待做。在有限赋值和树节点之间转换，两个方向均需核验 |
 | R12 | 单调有界收敛与 ACA₀ | 待做。编码有理数列及其实数极限，反向从极限恢复单射值域 |
@@ -46,9 +46,7 @@ OrderedSums 把 `|a|`（构造子 `Abs`）规定为 a 和 −a 的最小上界�
 
 ### R10 的证明范围
 
-Fun 是固定的一元函数符号。用理解公理的实例取出由“存在 x 使 Fun(x) = y”定义的集合，再用弱化规则附加单射假设。正向不依赖单射性。AllN 表示对数变量全称量化，SomeX 表示对集合变量存在量化。Arith 的文法排除了集合变量，当前只覆盖无集合参数的片段。
-
-可以把 Range 右边的存在式换成 y ∈ X，检查理解模式不能使用正在构造的集合。当前还没有 RCA₀ 的归纳和递归理解，也没有从值域存在推回算术理解。下一步把 Fun 换成由集合编码的函数图，区分函数图已存在和投影集合存在。
+从算术公式的构造推导生成集合存在证明，再把投影步骤迁移为单射值域证明。反方向将单射图投影。见[证明、预设与反例](reverse-mathematics/README.md)。两个方向共用同一声明语言，公式可直接保留，推导会改变。
 
 ## 建议顺序与记录要求
 

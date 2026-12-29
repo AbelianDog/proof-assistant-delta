@@ -1,10 +1,22 @@
 import "comprehension.delta";
 
-theorem Range in ComprehensionFragment :
-    SomeX X, AllN y, y ∈ X ↔ (∃x, Fun(x) = y) :=
-    Comprehension
+// Forward. Only graph existence is needed.
+theorem schema Range($f:Pred) in Arithmetic : Has(Project($f)) :=
+    premise Injection($f)
+    Has($f) by Graph 1
+    Has(Project($f)) by Exists 2
 
-// 正向构造没有使用单射性。
-theorem InjectionRange in ComprehensionFragment :
-    (∀x y, Fun(x) = Fun(y) → x = y) ⇒ (SomeX X, AllN y, y ∈ X ↔ (∃x, Fun(x) = y)) :=
-    Weaken ComprehensionFragment.Range
+// Reverse. An arbitrary predicate may have many witnesses per output.
+lemma schema Encoder($p:Pred) in Ranges : Injection(Tag(First($p))) :=
+    premise Has($p)
+    Has(First($p)) by Least 1
+    Function(Tag(First($p))) by Branch 2
+    Injection(Tag(First($p))) by Separate 3 Unique
+
+theorem schema Projection($p:Pred) in Ranges : Has(Project($p)) :=
+    premise Has($p)
+    Injection(Tag(First($p))) by Ranges.Encoder 1
+    Has(Project(Tag(First($p)))) by Image 2
+    Has(Even(Project(Tag(First($p))))) by Pull 3
+    Has(Project(First($p))) by Ext 4 Decode
+    Has(Project($p)) by Ext 5 (Minimum 1)

@@ -612,6 +612,13 @@ mix='''language L {
 }
 expr $V:F = [P] if Q then P else Q [Q];
 print $V;'''
+rm='\n'.join('\n'.join(line for line in source('reverse-mathematics/'+name+'.delta').splitlines()
+                      if not line.startswith('import '))
+             for name in ['comprehension','formulas','range','transfer','main'])
+run('range and comprehension proof maps',rm,0,'PASS Arithmetic.CheckForward')
+mutation('arbitrary witnesses can collide',rm,'Image Separate (Branch (Least Given)) Unique','Image Separate (Branch Given) Unique','mismatch')
+mutation('range cannot assume projection',rm,'by Image 2','by Exists 2','unknown rule')
+mutation('wrong image of an atomic predicate',rm,'Atom($i) => Parameter($i)','Atom($i) => Parameter(0)','mismatch')
 triangle=source('analysis/triangle.delta').replace('import "bounds.delta";',source('analysis/bounds.delta'))
 run('paired delimiter triangle',triangle,0,'PASS OrderedSums.Example = Le(Abs(Add(@x, @y)), Add(Abs(@x), Abs(@y)))')
 run('nested paired delimiters',triangle+'\nexpr $A:Term = ||x||; print $A;',0,'Abs(Abs(@x))')

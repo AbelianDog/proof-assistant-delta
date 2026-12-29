@@ -1,0 +1,125 @@
+import "range.delta";
+
+// Proofmap requires a target-local schema for each inherited inference.
+
+lemma schema UseGiven($i:nat) in Ranges : Has(Parameter($i)) := Given
+lemma schema UseUnique($p:Pred) in Ranges : Single(First($p)) := Unique
+lemma schema UseMinimum($p:Pred) in Ranges : Same(Project(First($p)),Project($p)) :=
+    premise Has($p)
+    Same(Project(First($p)),Project($p)) by Minimum 1
+lemma schema UseDecode($p:Pred) in Ranges : Same(Even(Project(Tag($p))),Project($p)) := Decode
+
+lemma schema UseNeg($p:Pred) in Ranges : Has(Complement($p)) :=
+    premise Has($p)
+    Has(Complement($p)) by Neg 1
+
+lemma schema UseBoth($p:Pred,$q:Pred) in Ranges : Has(Meet($p,$q)) :=
+    premise Has($p)
+    premise Has($q)
+    Has(Meet($p,$q)) by Both 1 2
+
+lemma schema UseLeast($p:Pred) in Ranges : Has(First($p)) :=
+    premise Has($p)
+    Has(First($p)) by Least 1
+
+lemma schema UseBranch($p:Pred) in Ranges : Function(Tag($p)) :=
+    premise Has($p)
+    Function(Tag($p)) by Branch 1
+
+lemma schema UseSeparate($p:Pred) in Ranges : Injection(Tag($p)) :=
+    premise Function(Tag($p))
+    premise Single($p)
+    Injection(Tag($p)) by Separate 1 2
+
+lemma schema UseGraph($f:Pred) in Ranges : Has($f) :=
+    premise Injection($f)
+    Has($f) by Graph 1
+
+lemma schema UsePull($p:Pred) in Ranges : Has(Even($p)) :=
+    premise Has($p)
+    Has(Even($p)) by Pull 1
+
+lemma schema UseExt($p:Pred,$q:Pred) in Ranges : Has($q) :=
+    premise Has($p)
+    premise Same($p,$q)
+    Has($q) by Ext 1 2
+
+lemma schema UseGiven($i:nat) in Arithmetic : Has(Parameter($i)) := Given
+lemma schema UseUnique($p:Pred) in Arithmetic : Single(First($p)) := Unique
+lemma schema UseMinimum($p:Pred) in Arithmetic : Same(Project(First($p)),Project($p)) :=
+    premise Has($p)
+    Same(Project(First($p)),Project($p)) by Minimum 1
+lemma schema UseDecode($p:Pred) in Arithmetic : Same(Even(Project(Tag($p))),Project($p)) := Decode
+
+lemma schema UseNeg($p:Pred) in Arithmetic : Has(Complement($p)) :=
+    premise Has($p)
+    Has(Complement($p)) by Neg 1
+
+lemma schema UseBoth($p:Pred,$q:Pred) in Arithmetic : Has(Meet($p,$q)) :=
+    premise Has($p)
+    premise Has($q)
+    Has(Meet($p,$q)) by Both 1 2
+
+lemma schema UseLeast($p:Pred) in Arithmetic : Has(First($p)) :=
+    premise Has($p)
+    Has(First($p)) by Least 1
+
+lemma schema UseBranch($p:Pred) in Arithmetic : Function(Tag($p)) :=
+    premise Has($p)
+    Function(Tag($p)) by Branch 1
+
+lemma schema UseSeparate($p:Pred) in Arithmetic : Injection(Tag($p)) :=
+    premise Function(Tag($p))
+    premise Single($p)
+    Injection(Tag($p)) by Separate 1 2
+
+lemma schema UseGraph($f:Pred) in Arithmetic : Has($f) :=
+    premise Injection($f)
+    Has($f) by Graph 1
+
+lemma schema UsePull($p:Pred) in Arithmetic : Has(Even($p)) :=
+    premise Has($p)
+    Has(Even($p)) by Pull 1
+
+lemma schema UseExt($p:Pred,$q:Pred) in Arithmetic : Has($q) :=
+    premise Has($p)
+    premise Same($p,$q)
+    Has($q) by Ext 1 2
+
+translation Reverse: Arithmetic -> Ranges {
+    map claim($c:Claim)->Claim { $c }
+    proofmap replay via claim {
+        Given => Ranges.UseGiven;
+        Unique => Ranges.UseUnique;
+        Minimum => Ranges.UseMinimum;
+        Decode => Ranges.UseDecode;
+        Neg => Ranges.UseNeg;
+        Both => Ranges.UseBoth;
+        Least => Ranges.UseLeast;
+        Branch => Ranges.UseBranch;
+        Separate => Ranges.UseSeparate;
+        Graph => Ranges.UseGraph;
+        Pull => Ranges.UsePull;
+        Ext => Ranges.UseExt;
+        Exists => Ranges.Projection;
+    }
+}
+
+translation Forward: Ranges -> Arithmetic {
+    map claim($c:Claim)->Claim { $c }
+    proofmap replay via claim {
+        Given => Arithmetic.UseGiven;
+        Unique => Arithmetic.UseUnique;
+        Minimum => Arithmetic.UseMinimum;
+        Decode => Arithmetic.UseDecode;
+        Neg => Arithmetic.UseNeg;
+        Both => Arithmetic.UseBoth;
+        Least => Arithmetic.UseLeast;
+        Branch => Arithmetic.UseBranch;
+        Separate => Arithmetic.UseSeparate;
+        Graph => Arithmetic.UseGraph;
+        Pull => Arithmetic.UsePull;
+        Ext => Arithmetic.UseExt;
+        Image => Arithmetic.Range;
+    }
+}

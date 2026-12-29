@@ -263,6 +263,10 @@ ok prefix wrong premise order
 ok prefix schema with premises
 ok implicit atom reflected
 ok case sensitive metavariables
+ok range and comprehension proof maps
+ok arbitrary witnesses can collide
+ok range cannot assume projection
+ok wrong image of an atomic predicate
 ok paired delimiter triangle
 ok nested paired delimiters
 ok unclosed paired delimiter
@@ -860,4 +864,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-862 tests passed
+866 tests passed
