@@ -1,28 +1,28 @@
 import "logic.delta";
 
 system RCA0 extends Logic {
-    axiom Nonzero($t:Term): Not(S($t) = Zero);
+    axiom Nonzero($t:Term): ~(S($t) = 0);
     axiom Injective($s:Term,$t:Term): S($s) = S($t) -> $s = $t;
-    axiom AddZero($t:Term): $t + Zero = $t;
+    axiom AddZero($t:Term): $t + 0 = $t;
     axiom AddSucc($s:Term,$t:Term): $s + S($t) = S($s + $t);
-    axiom MulZero($t:Term): $t * Zero = Zero;
+    axiom MulZero($t:Term): $t * 0 = 0;
     axiom MulSucc($s:Term,$t:Term): $s * S($t) = $s * $t + $s;
-    axiom BelowZero($t:Term): Not($t < Zero);
-    axiom BelowSucc($s:Term,$t:Term): Iff($s < S($t), (Not($s < $t) -> $s = $t));
+    axiom BelowZero($t:Term): ~($t < 0);
+    axiom BelowSucc($s:Term,$t:Term): $s < S($t) iff (~($s < $t) -> $s = $t);
 
     condition sigma($p:Fm);
     rule Induction($x:Num,$p:Fm,$base:Fm,$step:Fm) {
         where sigma($p);
-        where instance($x,Zero,$p,$base);
+        where instance($x,0,$p,$base);
         where instance($x,S($x),$p,$step);
-        conclude $base -> ((all $x, $p -> $step) -> (all $x, $p));
+        conclude $base -> ((forall $x, $p -> $step) -> (forall $x, $p));
     }
     rule Delta($x:Num,$X:SetVar,$p:Fm,$q:Fm) {
         where sigma($p);
         where sigma($q);
         where freshSet($X,$p);
         where freshSet($X,$q);
-        conclude (all $x, Iff($p,Not($q))) -> (exSet $X, all $x, Iff($x in $X,$p));
+        conclude (forall $x, $p iff ~$q) -> (exSet $X, forall $x, $x in $X iff $p);
     }
 }
 
@@ -51,7 +51,7 @@ system ACA0 extends RCA0 {
     rule Arithmetic($x:Num,$X:SetVar,$p:Fm) {
         where arithmetic($p);
         where freshSet($X,$p);
-        conclude exSet $X, all $x, Iff($x in $X,$p);
+        conclude exSet $X, forall $x, $x in $X iff $p;
     }
 }
 
@@ -68,15 +68,15 @@ implement ACA0.arithmetic {
 // Pair(input,output) belongs to the graph. All variables except F are bound.
 symbol x, y, z : Num;
 symbol R, F : SetVar;
-abbr Total($F:SetVar):Fm = all x, ex y, Pair(x,y) in $F;
+abbr Total($F:SetVar):Fm = forall x, ex y, Pair(x,y) in $F;
 abbr Functional($F:SetVar):Fm =
-    all x y z, Pair(x,y) in $F -> (Pair(x,z) in $F -> y = z);
+    forall x y z, Pair(x,y) in $F -> (Pair(x,z) in $F -> y = z);
 abbr OneToOne($F:SetVar):Fm =
-    all x y z, Pair(x,z) in $F -> (Pair(y,z) in $F -> x = y);
+    forall x y z, Pair(x,z) in $F -> (Pair(y,z) in $F -> x = y);
 abbr Injection($F:SetVar):Fm = And(Total($F),And(Functional($F),OneToOne($F)));
 abbr RangeExists($F:SetVar):Fm =
-    exSet R, all y, Iff(y in R,(ex x, Pair(x,y) in $F));
+    exSet R, forall y, y in R iff (ex x, Pair(x,y) in $F);
 
 system IR extends RCA0 {
-    axiom RangePrinciple: allSet F, Injection(F) -> RangeExists(F);
+    axiom RangePrinciple: forallSet F, Injection(F) -> RangeExists(F);
 }

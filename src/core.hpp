@@ -45,6 +45,8 @@ public:
 struct Tree {
     string tag;
     Children args;
+    // Editor-only spelling hint. Equality and serialization ignore it.
+    size_t abbreviation=0;
     Tree(string n="",vector<Tree> a={}):tag(move(n)),args(move(a)){}
     bool operator==(const Tree& b) const {return tag==b.tag && args==b.args;}
 };

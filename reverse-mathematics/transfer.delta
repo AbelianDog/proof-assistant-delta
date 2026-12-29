@@ -11,37 +11,37 @@ lemma schema Detach($p:Fm,$q:Fm) in ACA0 : $q :=
     premise $p
     $q by MP 1 2
 
-lemma schema Generalize($x:Num,$p:Fm) in ACA0 : all $x, $p :=
+lemma schema Generalize($x:Num,$p:Fm) in ACA0 : forall $x, $p :=
     premise $p
-    all $x, $p by Gen 1
+    forall $x, $p by Gen 1
 
-lemma schema GeneralizeSet($x:SetVar,$p:Fm) in ACA0 : allSet $x, $p :=
+lemma schema GeneralizeSet($x:SetVar,$p:Fm) in ACA0 : forallSet $x, $p :=
     premise $p
-    allSet $x, $p by GenSet 1
+    forallSet $x, $p by GenSet 1
 
 lemma schema Instantiate($x:Num,$t:Term,$p:Fm,$q:Fm) in ACA0 :
-    (all $x, $p) -> $q :=
-    (all $x, $p) -> $q by Spec with $t := $t
+    (forall $x, $p) -> $q :=
+    (forall $x, $p) -> $q by Spec with $t := $t
 
 lemma schema InstantiateSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm) in ACA0 :
-    (allSet $x, $p) -> $q :=
-    (allSet $x, $p) -> $q by SpecSet with $t := $t
+    (forallSet $x, $p) -> $q :=
+    (forallSet $x, $p) -> $q by SpecSet with $t := $t
 
 lemma schema Shift($x:Num,$p:Fm,$q:Fm) in ACA0 :
-    (all $x, $p -> $q) -> ($p -> (all $x, $q)) := Dist
+    (forall $x, $p -> $q) -> ($p -> (forall $x, $q)) := Dist
 
 lemma schema ShiftSet($x:SetVar,$p:Fm,$q:Fm) in ACA0 :
-    (allSet $x, $p -> $q) -> ($p -> (allSet $x, $q)) := DistSet
+    (forallSet $x, $p -> $q) -> ($p -> (forallSet $x, $q)) := DistSet
 
 lemma schema Leibniz($x:Num,$a:Term,$b:Term,$p:Fm,$u:Fm,$v:Fm) in ACA0 :
     ($a = $b) -> ($u -> $v) :=
     ($a = $b) -> ($u -> $v) by Replace with $x := $x, $p := $p
 
 lemma schema Induct($x:Num,$p:Fm,$base:Fm,$step:Fm) in ACA0 :
-    $base -> ((all $x, $p -> $step) -> (all $x, $p)) := Induction
+    $base -> ((forall $x, $p -> $step) -> (forall $x, $p)) := Induction
 
 lemma schema Comprehend($x:Num,$X:SetVar,$p:Fm,$q:Fm) in ACA0 :
-    (all $x, Iff($p,Not($q))) -> (exSet $X, all $x, Iff($x in $X,$p)) := Delta
+    (forall $x, $p iff ~$q) -> (exSet $X, forall $x, $x in $X iff $p) := Delta
 
 translation ReadIR: IR -> ACA0 {
     map formula($p:Fm)->Fm { $p }

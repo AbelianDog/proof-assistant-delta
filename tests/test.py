@@ -625,19 +625,19 @@ run('IR image needs a proof of the full axiom',
 def rm_check(title,stmt,error=''):
     run(title,rm+stmt,1 if error else 0,error or 'PASS',fuel=1000000)
 rm_check('RCA0 sigma induction',
-         'theorem ExInd in RCA0 : (ex y, y = Zero) -> ((all x, (ex y, y = x) -> (ex y, y = S(x))) -> (all x, ex y, y = x)) := Induction')
+         'theorem ExInd in RCA0 : (ex y, y = 0) -> ((forall x, (ex y, y = x) -> (ex y, y = S(x))) -> (forall x, ex y, y = x)) := Induction')
 rm_check('RCA0 excludes unbounded universal induction',
-         'theorem Bad in RCA0 : (all y, y = Zero) -> ((all x, (all y, y = x) -> (all y, y = S(x))) -> (all x, all y, y = x)) := Induction','sigma')
+         'theorem Bad in RCA0 : (forall y, y = 0) -> ((forall x, (forall y, y = x) -> (forall y, y = S(x))) -> (forall x, forall y, y = x)) := Induction','sigma')
 rm_check('no self-referential arithmetic comprehension',
-         'theorem Bad in ACA0 : exSet R, all x, Iff(x in R,Not(x in R)) := Arithmetic','freshSet')
+         'theorem Bad in ACA0 : exSet R, forall x, Iff(x in R,Not(x in R)) := Arithmetic','freshSet')
 rm_check('no set quantifier in arithmetic comprehension',
-         'theorem Bad in ACA0 : exSet R, all x, Iff(x in R,(allSet F, x in F)) := Arithmetic','arithmetic')
+         'theorem Bad in ACA0 : exSet R, forall x, Iff(x in R,(forallSet F, x in F)) := Arithmetic','arithmetic')
 rm_check('no self-bound number in Delta matrix',
-         'theorem Bad in RCA0 : (all x, Iff((all y, y < y -> y = x),Not(Bot))) -> (exSet R, all x, Iff(x in R,(all y, y < y -> y = x))) := Delta','sigma')
+         'theorem Bad in RCA0 : (forall x, Iff((forall y, y < y -> y = x),Not(Bot))) -> (exSet R, forall x, Iff(x in R,(forall y, y < y -> y = x))) := Delta','sigma')
 rm_check('Delta requires both definitions',
-         'theorem Bad in RCA0 : (all x, Iff(Bot,Not(all y, y = x))) -> (exSet R, all x, Iff(x in R,Bot)) := Delta','sigma')
+         'theorem Bad in RCA0 : (forall x, Iff(Bot,Not(forall y, y = x))) -> (exSet R, forall x, Iff(x in R,Bot)) := Delta','sigma')
 rm_check('set substitution cannot capture',
-         'theorem Bad in Logic : (allSet F R, x in F) -> (allSet R, x in R) := SpecSet with $t := R','instanceSet')
+         'theorem Bad in Logic : (forallSet F R, x in F) -> (forallSet R, x in R) := SpecSet with $t := R','instanceSet')
 rm_check('RCA0 cannot invoke arithmetic comprehension',
          'theorem Bad in RCA0 : RangeExists(F) := Arithmetic','unknown rule')
 triangle=source('analysis/triangle.delta').replace('import "bounds.delta";',source('analysis/bounds.delta'))

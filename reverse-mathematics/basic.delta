@@ -17,21 +17,21 @@ lemma schema Flip($p:Fm,$q:Fm) in Logic : $p -> (($p -> $q) -> $q) :=
     $p -> ((($p -> $q) -> $p) -> (($p -> $q) -> $q)) by MP K 2
     $p -> (($p -> $q) -> $q) by MP (MP Compose 3) 1
 
-lemma schema Double($p:Fm) in Logic : Iff($p,Not(Not($p))) :=
-    $p -> Not(Not($p)) by Logic.Flip
-    Not(Not($p)) -> $p by MP Classical Logic.Flip
-    (($p -> Not(Not($p))) -> Not(Not(Not($p)) -> $p)) -> Not(Not(Not($p)) -> $p) by MP Logic.Flip 1
-    Iff($p,Not(Not($p))) by Logic.Apply 3 2
+lemma schema Double($p:Fm) in Logic : $p iff ~(~$p) :=
+    $p -> ~(~$p) by Logic.Flip
+    ~(~$p) -> $p by MP Classical Logic.Flip
+    (($p -> ~(~$p)) -> ~(~(~$p) -> $p)) -> ~(~(~$p) -> $p) by MP Logic.Flip 1
+    $p iff ~(~$p) by Logic.Apply 3 2
 
-theorem Copy in RCA0 : exSet R, all x, Iff(x in R,x in F) :=
-    (all x, Iff(x in F,Not(Not(x in F)))) -> (exSet R, all x, Iff(x in R,x in F)) by Delta
-    exSet R, all x, Iff(x in R,x in F) by MP 1 (Gen Logic.Double)
+theorem Copy in RCA0 : exSet R, forall x, x in R iff x in F :=
+    (forall x, x in F iff ~(~(x in F))) -> (exSet R, forall x, x in R iff x in F) by Delta
+    exSet R, forall x, x in R iff x in F by MP 1 (Gen Logic.Double)
 
-theorem AddLeftZero in RCA0 : all x, Zero + x = x :=
-    Zero + Zero = Zero by AddZero
-    Zero + S(x) = S(Zero + x) by AddSucc
-    (Zero + x = x) -> (Zero + S(x) = S(Zero + x) -> Zero + S(x) = S(x)) by Replace with $x := y, $p := Zero + S(x) = S(y)
-    Zero + x = x -> Zero + S(x) = S(x) by Logic.Apply 3 2
-    all x, Zero + x = x -> Zero + S(x) = S(x) by Gen 4
-    Zero + Zero = Zero -> ((all x, Zero + x = x -> Zero + S(x) = S(x)) -> (all x, Zero + x = x)) by Induction
-    all x, Zero + x = x by MP (MP 6 1) 5
+theorem AddLeftZero in RCA0 : forall x, 0 + x = x :=
+    0 + 0 = 0 by AddZero
+    0 + S(x) = S(0 + x) by AddSucc
+    (0 + x = x) -> (0 + S(x) = S(0 + x) -> 0 + S(x) = S(x)) by Replace with $x := y, $p := 0 + S(x) = S(y)
+    0 + x = x -> 0 + S(x) = S(x) by Logic.Apply 3 2
+    forall x, 0 + x = x -> 0 + S(x) = S(x) by Gen 4
+    0 + 0 = 0 -> ((forall x, 0 + x = x -> 0 + S(x) = S(x)) -> (forall x, 0 + x = x)) by Induction
+    forall x, 0 + x = x by MP (MP 6 1) 5

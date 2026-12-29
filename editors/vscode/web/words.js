@@ -243,8 +243,13 @@ function deltaWords(source, imports=[], collect) {
       entry.statement=statement
       entry.schema=schema
       entry.premises=[]
-      if (schema && at(j)==='{') {
-        const end=tokens[tokens[j].close]?.start??source.length
+      if (schema) {
+        let end=tokens[tokens[j].close]?.start??source.length
+        if (at(j)===':=') {
+          // Premises form a contiguous prefix of the indented body.
+          const next=source.slice(tokens[j].end).search(/\n(?=\S)/)
+          if(next>=0) end=tokens[j].end+next
+        }
         const body=source.slice(tokens[j].end,end).replace(/\/\/[^\n]*/g,'')
         const context=body.match(/(\$\w+)\s+via\s+context\(\s*(\$\w+)\s*,\s*(\$\w+)\s*,\s*(\$\w+)\s*,\s*(\$\w+)\s*,\s*[\w$]+\s*\)/)
         if(context) entry.context=context.slice(1)

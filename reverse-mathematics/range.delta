@@ -3,6 +3,6 @@ import "basic.delta";
 lemma Image in ACA0 : RangeExists(F) :=
     Arithmetic
 
-theorem Forward in ACA0 : allSet F, Injection(F) -> RangeExists(F) :=
+theorem Forward in ACA0 : forallSet F, Injection(F) -> RangeExists(F) :=
     Injection(F) -> RangeExists(F) by MP K ACA0.Image
-    allSet F, Injection(F) -> RangeExists(F) by GenSet 1
+    forallSet F, Injection(F) -> RangeExists(F) by GenSet 1

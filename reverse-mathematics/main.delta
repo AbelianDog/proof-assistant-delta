@@ -2,7 +2,7 @@ import "transfer.delta";
 import "reverse.delta";
 
 theorem CheckForward in ACA0 :
-    IR[[allSet F, Injection(F) -> RangeExists(F)]] :=
+    IR[[forallSet F, Injection(F) -> RangeExists(F)]] :=
     ACA0.Forward
 
 translate ReadIR {

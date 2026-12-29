@@ -112,6 +112,14 @@ function render({name,line,state,failure,position}) {
   const here = state.lines[line]
   const sequence=Object.entries(state.proofs||{}).reverse().find(([start,p])=>start<=line && (line<=p.end || (state.checking && p.end===state.checking-1)))
   const beforeOpen = sequence && open.length && line < Number(open[0])
+  if (open.length) {
+    const row = open.includes(String(line)) ? line : Number(open[0])
+    const rest = state.lines[row].split('\n').slice(1).filter(x=>!/^\d+\. /.test(x))
+    for (const goal of rest) {
+      const split = goal.indexOf(' |- ')
+      card(split<0?'待证项':goal.slice(0,split),split<0?goal:goal.slice(split+4),'goal')
+    }
+  }
   if (sequence) {
     const [start,proof]=sequence
     const name=state.lines[start].split(' : ')[0]
@@ -129,10 +137,6 @@ function render({name,line,state,failure,position}) {
     card('第 '+(row+1)+' 行 · '+(window.designer?.label('goal')??'证明目标'),target)
     const facts = rest.filter(x=>/^\d+\. /.test(x))
     if (facts.length) card(window.designer?.label('facts')??'可用前提',facts.join('\n'))
-    for (const goal of rest.slice(facts.length)) {
-      const split = goal.indexOf(' |- ')
-      card(split<0?'待证项':goal.slice(0,split),split<0?goal:goal.slice(split+4),'goal')
-    }
   } else if (problem) card('诊断',problem.message,'goal')
   else if (!here && !sequence) card('第 '+(line+1)+' 行',window.designer?.label('help')??'将光标移到具体证明或编号步骤，查看已核验的结论。')
 }

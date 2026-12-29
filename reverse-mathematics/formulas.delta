@@ -8,12 +8,12 @@ language SecondOrder {
          | Term "<" Term as Less non 50
          | Term "in" SetVar as Member non 50 display "$\in$"
          | Fm "->" Fm as Imp right 20 display "$\to$"
-         | "all" Num Fm as All binder display "$\forall$"
-         | "allSet" SetVar Fm as Every binder display "$\forall$";
+         | "forall" Num Fm as All binder display "$\forall$"
+         | "forallSet" SetVar Fm as Every binder display "$\forall$";
 }
-abbr Not($p:Fm):Fm = $p -> Bot;
-abbr And($p:Fm,$q:Fm):Fm = Not($p -> Not($q));
-abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p);
-abbr Ex($x:Num,$p:Fm):Fm = Not(all $x, Not($p)) as "ex" binder;
-abbr ExSet($X:SetVar,$p:Fm):Fm = Not(allSet $X, Not($p)) as "exSet" binder;
+abbr Not($p:Fm):Fm = $p -> Bot as "~" prefix 40 display "$\neg$";
+abbr And($p:Fm,$q:Fm):Fm = ~($p -> ~$q);
+abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p) as "iff" non 10 display "$\leftrightarrow$";
+abbr Ex($x:Num,$p:Fm):Fm = ~(forall $x, ~$p) as "ex" binder;
+abbr ExSet($X:SetVar,$p:Fm):Fm = ~(forallSet $X, ~$p) as "exSet" binder;
 abbr Pair($x:Term,$y:Term):Term = ($x + $y) * ($x + $y) + $x;

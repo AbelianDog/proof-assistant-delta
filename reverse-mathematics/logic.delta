@@ -6,7 +6,7 @@ system Logic using SecondOrder {
     axiom K($p:Fm,$q:Fm): $p -> ($q -> $p);
     axiom Compose($p:Fm,$q:Fm,$r:Fm):
         ($p -> ($q -> $r)) -> (($p -> $q) -> ($p -> $r));
-    axiom Classical($p:Fm,$q:Fm): (Not($p) -> Not($q)) -> ($q -> $p);
+    axiom Classical($p:Fm,$q:Fm): (~$p -> ~$q) -> ($q -> $p);
     axiom Explosion($p:Fm): Bot -> $p;
     rule MP($p:Fm,$q:Fm) {
         premise $p -> $q;
@@ -24,30 +24,30 @@ system Logic using SecondOrder {
     condition fresh($x:Num,$p:Fm);
     rule Gen($x:Num,$p:Fm) {
         premise $p;
-        conclude all $x, $p;
+        conclude forall $x, $p;
     }
     rule Spec($x:Num,$t:Term,$p:Fm,$q:Fm) {
         where instance($x,$t,$p,$q);
-        conclude (all $x, $p) -> $q;
+        conclude (forall $x, $p) -> $q;
     }
     rule Dist($x:Num,$p:Fm,$q:Fm) {
         where fresh($x,$p);
-        conclude (all $x, $p -> $q) -> ($p -> (all $x, $q));
+        conclude (forall $x, $p -> $q) -> ($p -> (forall $x, $q));
     }
 
     condition instanceSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm);
     condition freshSet($x:SetVar,$p:Fm);
     rule GenSet($x:SetVar,$p:Fm) {
         premise $p;
-        conclude allSet $x, $p;
+        conclude forallSet $x, $p;
     }
     rule SpecSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm) {
         where instanceSet($x,$t,$p,$q);
-        conclude (allSet $x, $p) -> $q;
+        conclude (forallSet $x, $p) -> $q;
     }
     rule DistSet($x:SetVar,$p:Fm,$q:Fm) {
         where freshSet($x,$p);
-        conclude (allSet $x, $p -> $q) -> ($p -> (allSet $x, $q));
+        conclude (forallSet $x, $p -> $q) -> ($p -> (forallSet $x, $q));
     }
 }
 

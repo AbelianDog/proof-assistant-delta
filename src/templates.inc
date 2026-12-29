@@ -1,6 +1,7 @@
 // Members of Runtime. Stored bodies are fully expanded syntax, never programs.
-struct Macro { Tree params,body; bool binds; string result; };
+struct Macro { Tree params,body; bool binds; string result; size_t displayId=0; };
 map<string,Macro> macros;
+vector<string> displayNames;
 
 void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& param=""){
     Frame frame(depth);tick();
@@ -81,7 +82,8 @@ void abbreviation(Parser& p){
     }
     p.expect(";");
     inspectTemplate(body,{},binds,param);
-    macros.emplace(n,Macro{move(params),move(body),binds,result});
+    if(editorDisplay)displayNames.push_back(n);
+    macros.emplace(n,Macro{move(params),move(body),binds,result,displayNames.size()});
 }
 
 void collect(const Tree& t,set<string>& out,const map<string,string>& vars,bool& symbolic){
@@ -114,6 +116,7 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
         return t;
     }
     Tree result(t.tag);
+    result.abbreviation=t.abbreviation;
     if(binders.count(t.tag)){
         auto original=t.args[0].tag;
         if(original.front()=='$'&&args.count(original)){
@@ -132,7 +135,10 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
 }
 
 Tree expand(const string& n,const vector<Tree>& actual,const map<string,string>& vars,bool pure){
-    return fillTemplate(macros.at(n),n,actual,vars,pure);
+    auto& m=macros.at(n);
+    auto result=fillTemplate(m,n,actual,vars,pure);
+    if(editorDisplay && !m.body.args.empty())result.abbreviation=m.displayId;
+    return result;
 }
 Tree fillTemplate(const Macro& m,const string& n,const vector<Tree>& actual,const map<string,string>& vars,bool pure){
     string label=n[0]=='$'?"expression template":"abbreviation";

@@ -512,6 +512,34 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
 
 // Print the declared notation, keeping nested operators explicitly grouped.
 string surface(const Tree& t,const string& system,bool nested=false)const{
+    // Recover arguments from the current tree, never from a stale spelling
+    // saved before substitution. Fall back on renamed binders or lost slots.
+    if(t.abbreviation && t.abbreviation<=displayNames.size()){
+        const auto& name=displayNames[t.abbreviation-1];
+        const auto& m=macros.at(name);
+        Env values;
+        if(match(m.body,t,values) && values.size()==m.params.args.size()){
+            const auto& lang=sorts.at(m.result);
+            const auto& table=localOps.count(lang)?localOps.at(lang):ops;
+            for(const auto& [symbol,op]:table){
+                if(op.ctor!=name)continue;
+                auto arg=[&](size_t i,bool group){
+                    return surface(values.at(m.params.args[i].tag),system,group);
+                };
+                string raw;
+                if(op.kind=="binder")raw=symbol+" "+arg(0,false)+", "+arg(1,false);
+                else if(op.kind=="prefix")raw=symbol+" "+arg(0,true);
+                else raw=arg(0,true)+" "+symbol+" "+arg(1,true);
+                return nested?"("+raw+")":raw;
+            }
+            string text=name+"(";
+            for(auto& param:m.params.args){
+                if(text.back()!='(')text+=", ";
+                text+=surface(values.at(param.tag),system);
+            }
+            return text+")";
+        }
+    }
     auto it=numerals.find(system);
     if(it!=numerals.end()){
         const auto& n=it->second;

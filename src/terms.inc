@@ -44,7 +44,7 @@ Tree materialize(const Tree& t,const Env& solution,const string& why){
     Frame guard(depth);tick();
     auto& u=deref(t,solution);
     require(!hole(u),"cannot infer "+why+": supply an explicit argument with 'with'");
-    Tree out(u.tag);
+    Tree out(u.tag);out.abbreviation=u.abbreviation;
     for(auto& child:u.args)out.args.push_back(materialize(child,solution,why));
     return out;
 }
@@ -52,7 +52,7 @@ Tree previewGoal(const Tree& t,const Env& env){
     Frame guard(depth);tick();
     auto& u=deref(t,env);
     if(hole(u))return Tree("?"+u.tag.substr(6));
-    Tree result(u.tag);
+    Tree result(u.tag);result.abbreviation=u.abbreviation;
     for(auto& child:u.args)result.args.push_back(previewGoal(child,env));
     return result;
 }

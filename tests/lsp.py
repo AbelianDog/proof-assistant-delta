@@ -201,6 +201,17 @@ proof Here in T : A + A := X;"""
         check(prefix + "system Aborted using L { axiom Partial: A; ", False, 2, 0)
         check(prefix + "proof Fake in Aborted : A := Partial;", False, 2, 0)
         check(prefix + "system Aborted using L { axiom Fixed: B; }", True, 2, 1)
+        short = """language L { F ::= A | B | Imp(F,F); }
+abbr Twin($p:F):F = Imp($p,$p);
+system S using L { axiom X: Imp(A,A); }
+theorem One in S: Twin(A) := X
+theorem Two in S: Imp(A,A) := X"""
+        shown = check(short, True)
+        assert shown[3] == "S.One : Twin(A)", shown
+        assert shown[4] == "S.Two : Imp(A, A)", shown
+        pending = check(short + "\ntheorem Next in S : Twin(B) := ?", None)
+        assert "Goal 1 |- Twin(B)" in pending[5], pending
+        assert check(short.replace("Twin", "Both"), True)[3] == "S.One : Both(A)"
         digits = ("language Numbers { T ::= Z | S(T); F ::= At(nat,T); }\n"
                   "system N using Numbers { abbr nat = Z | S; axiom X: At(20,2); }\n"
                   "proof Two in N: At(20,S(S(Z))) := X;")
