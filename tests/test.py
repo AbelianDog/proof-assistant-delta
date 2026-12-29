@@ -1041,6 +1041,13 @@ def study_run(name,script,expected,error=False):
 unary=sample('unary/source')
 triple=unary.replace('Next(Next($w))','Next(Next(Next($w)))')
 height=arithmetic('logic','substitution','pa','addition')
+numbers=root/'theories/classical/pa/numbers.delta'
+result=subprocess.run([exe,'--brief',numbers],capture_output=True,text=True,timeout=30)
+for name in ('NoFixedPoint','AddOne','MulOne','Double','ZeroTimes','AddAssoc','AddCancel','MulDistrib'):
+    if result.returncode or 'PASS PA.'+name not in result.stdout.splitlines():
+        raise RuntimeError(result.stdout+result.stderr)
+    print('ok PA number theory',name)
+    count+=1
 endpoint=sample('unary/pa')
 family=sample('unary/sets')
 study_run('height soundness and completeness in PA',height+unary+endpoint,'PASS PA.Complete')

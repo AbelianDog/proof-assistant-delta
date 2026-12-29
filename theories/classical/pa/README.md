@@ -1,4 +1,28 @@
-# 在 PA 中研究经典命题逻辑
+# 皮亚诺算术
+
+## 自然数上的八条定理
+
+打开 [numbers.delta](numbers.delta) 即可运行全部证明。变量只取自然数。零和后继是原始符号，1 表示零的后继，2 表示 1 的后继。加法和乘法由 [PA 公理](pa.delta) 约束。等号替换和反证所需的逻辑推导见 [logic.delta](logic.delta)。本例不依赖集合论。
+
+```powershell
+.\delta.exe --brief theories/classical/pa/numbers.delta
+python -B src/panel.py theories/classical/pa/numbers.delta
+```
+
+| 定理 | 结论 | 读证明时看哪里 |
+|---|---|---|
+| NoFixedPoint | S(x) ≠ x | 假如后继是固定点，单射性会让前一个数也成为固定点。 |
+| AddOne | x + 1 = S(x) | 用加法递归式展开 1。 |
+| MulOne | x × 1 = x | 先化到 0 + x，再用已证的 ZeroPlus。 |
+| Double | x × 2 = x + x | 将 MulOne 的全称结论实例化。 |
+| ZeroTimes | 0 × x = 0 | 公理直接给出 x × 0 = 0，交换两侧因子后的式子需要证明。 |
+| AddAssoc | (a + b) + c = a + (b + c) | 对 c 归纳，两边都化为原式的后继。 |
+| AddCancel | x + z = y + z ⇒ x = y | 第 9 步消掉一层后继，第 10 步接上归纳假设。 |
+| MulDistrib | x × (y + z) = x × y + x × z | 第 11 至 13 步用结合律把最后一个 x 移进括号。 |
+
+先读 NoFixedPoint。第 1 行证明零的情形。第 2 行用后继的单射性。第 3 行取逆否命题，得到归纳步。最后一行的 `proof PA.Induct 1 3` 指定第 1 行为基础、第 3 行为归纳步。将 3 改为问号，面板会显示待补的蕴含式，后件仍是待推断的参数。补回第 3 行后，归纳规则会检查后件是否把 x 正确替换成了 S(x)。
+
+## 在 PA 中研究经典命题逻辑
 
 本目录是独立实验。不要同时加载上级目录的旧 CPL 和 Pure。两个版本使用了不同的 Hilbert 公理基。此处目标是无前提定理与重言式的对应，目前完成了源演算、PA 的定义与编码的三类分离证明。
 

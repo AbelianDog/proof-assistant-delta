@@ -456,6 +456,14 @@ ok reject detached book with wrong argument
 ok renaming the wrapper preserves its action
 ok constant map remains total
 ok a constant has no hole to recover
+ok PA number theory NoFixedPoint
+ok PA number theory AddOne
+ok PA number theory MulOne
+ok PA number theory Double
+ok PA number theory ZeroTimes
+ok PA number theory AddAssoc
+ok PA number theory AddCancel
+ok PA number theory MulDistrib
 ok height soundness and completeness in PA
 ok intersection of all closed sets
 ok read the actual three-step rule
@@ -810,4 +818,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-812 tests passed
+820 tests passed

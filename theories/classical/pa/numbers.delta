@@ -1,0 +1,109 @@
+import "logic.delta";
+import "substitution.delta";
+import "pa.delta";
+import "addition.delta";
+
+// 1 and 2 are abbreviations for terms, not new primitive symbols.
+expr $one : Term = S(Zero);
+expr $two : Term = S($one);
+
+// Successor has no fixed point. Injectivity reduces a counterexample
+// at S(x) to one at x.
+proof NoFixedPoint in PA : ∀x, Not(S(x) = x) :=
+    Not(S(Zero) = Zero) by Nonzero;
+    S(S(x)) = S(x) ⇒ S(x) = x by Injective;
+    Not(S(x) = x) ⇒ Not(S(S(x)) = S(x)) by proof FOL.Contra 2;
+    ∀x, Not(S(x) = x) by proof PA.Induct 1 3;
+
+proof AddOne in PA : ∀x, x + $one = S(x) :=
+    x + Zero = x by AddZero;
+    x + $one = S(x + Zero) by AddSucc;
+    x + $one = S(x) by proof FOL.Forward 1 2;
+    ∀x, x + $one = S(x) by Gen 3;
+
+proof MulOne in PA : ∀x, x × $one = x :=
+    x × $one = x × Zero + x by MulSucc;
+    x × Zero = Zero by MulZero;
+    x × $one = Zero + x by proof FOL.Forward 2 1;
+    Zero + x = x by proof FOL.Specialize with $t := x proof PA.ZeroPlus;
+    x × $one = x by proof FOL.Forward 4 3;
+    ∀x, x × $one = x by Gen 5;
+
+proof Double in PA : ∀x, x × $two = x + x :=
+    x × $one = x by proof FOL.Specialize with $t := x proof PA.MulOne;
+    x × $two = x × $one + x by MulSucc;
+    x × $two = x + x by proof FOL.Forward 1 2;
+    ∀x, x × $two = x + x by Gen 3;
+
+proof ZeroTimes in PA : ∀x, Zero × x = Zero :=
+    Zero × Zero = Zero by MulZero;
+    Zero × S(x) = Zero × x + Zero by MulSucc;
+    Zero × x + Zero = Zero × x by AddZero;
+    Zero × S(x) = Zero × x by proof FOL.Forward 3 2;
+    Zero × x = Zero ⇒ Zero × S(x) = Zero by proof FOL.IfEqual 4;
+    ∀x, Zero × x = Zero by proof PA.Induct 1 5;
+
+symbol a, b, c : Var;
+// Induct on c. The two sides reduce to successors of the previous sums.
+abbr Assoc($a:Term,$b:Term,$c:Term):Formula =
+    ($a + $b) + $c = $a + ($b + $c);
+
+proof AddAssoc in PA : ∀a b c, Assoc(a,b,c) :=
+    (a + b) + Zero = a + b by AddZero;
+    b + Zero = b by AddZero;
+    Assoc(a,b,Zero) by proof FOL.Backward 2 1;
+
+    (a + b) + S(c) = S((a + b) + c) by AddSucc;
+    Assoc(a,b,c) ⇒ (a + b) + S(c) = S(a + (b + c)) by proof FOL.IfEqual 4;
+    a + S(b + c) = S(a + (b + c)) by AddSucc;
+    b + S(c) = S(b + c) by AddSucc;
+    a + (b + S(c)) = S(a + (b + c)) by proof FOL.Backward 7 6;
+    Assoc(a,b,c) ⇒ Assoc(a,b,S(c)) by proof FOL.Backward 8 5;
+
+    ∀c, Assoc(a,b,c) by proof PA.Induct 3 9;
+    ∀a b c, Assoc(a,b,c) by Gen Gen 10;
+
+abbr Cancel($a:Term,$b:Term,$c:Term):Formula =
+    $a + $c = $b + $c ⇒ $a = $b;
+
+proof AddCancel in PA : ∀x y z, Cancel(x,y,z) :=
+    x = x + Zero by proof FOL.Symmetry with $x := z AddZero;
+    y + Zero = y by AddZero;
+    x + Zero = y + Zero ⇒ x = y + Zero by proof FOL.IfEqual 1;
+    Cancel(x,y,Zero) by proof FOL.Forward 2 3;
+
+    S(x + z) = S(y + z) ⇒ x + z = y + z by Injective;
+    x + S(z) = S(x + z) by AddSucc;
+    y + S(z) = S(y + z) by AddSucc;
+    x + S(z) = S(y + z) ⇒ x + z = y + z by proof FOL.Backward 6 5;
+    x + S(z) = y + S(z) ⇒ x + z = y + z by proof FOL.Backward 7 8;
+    // Precompose the induction hypothesis with the implication on line 9.
+    Cancel(x,y,z) ⇒ Cancel(x,y,S(z)) by proof FOL.Chain K (proof FOL.ApplyUnder Compose 9);
+    ∀z, Cancel(x,y,z) by proof PA.Induct 4 10;
+    ∀x y z, Cancel(x,y,z) by Gen Gen 11;
+
+abbr Distributes($a:Term,$b:Term,$c:Term):Formula =
+    $a × ($b + $c) = $a × $b + $a × $c;
+
+proof MulDistrib in PA : ∀x y z, Distributes(x,y,z) :=
+    y + Zero = y by AddZero;
+    x × Zero = Zero by MulZero;
+    x × y + Zero = x × y by AddZero;
+    x × y = x × y + Zero by proof FOL.Symmetry with $x := z 3;
+    x × (y + Zero) = x × y + Zero by proof FOL.Backward 1 4;
+    Distributes(x,y,Zero) by proof FOL.Backward 2 5;
+
+    y + S(z) = S(y + z) by AddSucc;
+    x × S(y + z) = x × (y + z) + x by MulSucc;
+    x × (y + S(z)) = x × (y + z) + x by proof FOL.Backward 7 8;
+    Distributes(x,y,z) ⇒ x × (y + S(z)) = (x × y + x × z) + x by proof FOL.IfEqual 9;
+
+    // Use distinct bound names so that y and z stay free in the products.
+    ∀b c, Assoc(x × y,b,c) by proof FOL.Specialize with $t := x × y proof PA.AddAssoc;
+    ∀c, Assoc(x × y,x × z,c) by proof FOL.Specialize with $t := x × z 11;
+    Assoc(x × y,x × z,x) by proof FOL.Specialize with $t := x 12;
+    Distributes(x,y,z) ⇒ x × (y + S(z)) = x × y + (x × z + x) by proof FOL.Forward 13 10;
+    x × S(z) = x × z + x by MulSucc;
+    Distributes(x,y,z) ⇒ Distributes(x,y,S(z)) by proof FOL.Backward 15 14;
+    ∀z, Distributes(x,y,z) by proof PA.Induct 6 16;
+    ∀x y z, Distributes(x,y,z) by Gen Gen 17;
