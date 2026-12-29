@@ -76,6 +76,7 @@ struct StepCache {
 };
 StepCache* stepCache=nullptr;
 size_t insertedTokens=0;
+ostream* progressStream=nullptr;
 void extendChecked(CheckedLines& checked,const Script& script,const Env& args,
                    const vector<const Tree*>& supplied,const string& target){
     Frame frame(depth);tick();
@@ -326,6 +327,14 @@ void proofDef(Parser& p){
         }
         written.push_back(script.lines.size()-1);
         rows.push_back(p.tokens.at(p.pos-1).second);
+        if(interactive&&progressStream){
+            size_t budget=2048;
+            auto preview=[&](const Tree& t){return smallPreview(t,budget)?surface(t,s):string("...");};
+            auto title=key+" : "+preview(script.goal);
+            auto fact=to_string(i+1)+"  "+preview(script.lines.back().goal);
+            *progressStream<<"step "<<header<<" "<<rows.back()<<" "<<i<<" "
+                           <<title.size()<<" "<<fact.size()<<"\n"<<title<<fact<<flush;
+        }
     };
     if(inferred){
         require(!schema,"transfer requires a concrete proof");

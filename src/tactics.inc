@@ -293,10 +293,11 @@ bool runStrategy(Parser& p,Script& script,const vector<size_t>& written,const Tr
         }
         return true;
     }
-    if(p.peek()!="tactic")return false;
+    bool explicitCall=p.peek()=="tactic";
+    if(!explicitCall&&(!tactics.count(p.qualify(p.peek()))||p.peek()=="proof"))return false;
     for(auto& r:systems.at(script.system).args)
-        if(r.tag=="Rule"&&r.args[0].tag=="tactic")return false;
-    ++p.pos;
+        if(r.tag=="Rule"&&r.args[0].tag==p.peek())return false;
+    if(explicitCall)++p.pos;
     auto name=p.reference();
     tacticOf(name,script.system);
     vector<size_t> inputs;

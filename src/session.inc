@@ -33,7 +33,7 @@ struct EditorSession {
                           make_unique<const Runtime>(state)});
     }
 
-    void update(istream& input){
+    void update(istream& input,ostream* progress=nullptr){
         reused=checked=0;
         lines.clear();
         auto r=make_unique<Runtime>();
@@ -96,9 +96,11 @@ struct EditorSession {
         try{
             while(p.peek()!="<end>"){
                 r->endsSteps=false;
+                r->progressStream=progress;
                 r->stepCache=&steps;
                 r->insertedTokens=p.tokens.size()-previous.size();
                 r->load(p,true);
+                r->progressStream=nullptr;
                 r->stepCache=nullptr;
                 ++checked;
                 save(*r,p,p.pos-(p.tokens.size()-previous.size()));
@@ -126,6 +128,8 @@ int editorSession(istream& input){
     EditorSession session;
     string size;
     while(getline(input,size)){
+        bool streaming=!size.empty()&&size.front()=='+';
+        if(streaming)size.erase(0,1);
         if(size.empty()||size.find_first_not_of("0123456789")!=string::npos)return 1;
         auto n=stoull(size);
         if(n>72*1024*1024)return 1;
@@ -136,7 +140,8 @@ int editorSession(istream& input){
         auto channel=cout.rdbuf(&sink);
         int status=0;
         string error;
-        try{session.update(request);}
+        ostream frames(channel);
+        try{session.update(request,streaming?&frames:nullptr);}
         catch(const OpenGoals& draft){status=2;error=draft.message;}
         catch(const Limit&){status=2;error="Incomplete: resource limit";}
         catch(const exception& e){status=1;error="Failed: "+string(e.what());}

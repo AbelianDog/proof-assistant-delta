@@ -6,20 +6,31 @@ bool boundPattern(const Tree& t,const Env& vars){
     for(auto& child:t.args)if(!boundPattern(child,vars))return false;
     return true;
 }
-vector<Choice> simpChoices(Parser& p,const string& system,string& discharge){
-    p.expect("via");
-    auto transport=readChoice(p,system,0);
-    require(transport.arity==2,"simp transport needs two premises");
-    p.expect("using");
-    auto rules=choiceList(p,system,0);
-    require(!rules.empty(),"empty simp rules");
-    if(p.take("discharge")){
-        discharge=p.reference();
-        tacticOf(discharge,system);
+struct SimpDefaults {
+    Choice transport,finish;
+    vector<Choice> rules;
+};
+map<string,SimpDefaults> simpDefaults;
+SimpDefaults inheritedSimp(string system){
+    SimpDefaults result;
+    for(;;){
+        auto it=simpDefaults.find(system);
+        if(it!=simpDefaults.end()){
+            auto& local=it->second;
+            if(result.transport.token.empty()&&!local.transport.token.empty()){
+                result.transport=local.transport;
+                result.finish=local.finish;
+            }
+            if(result.rules.empty())result.rules=local.rules;
+        }
+        if(!parent.count(system))return result;
+        system=parent.at(system);
     }
+}
+void validateSimp(const string& system,const vector<Choice>& rules,bool conditional){
     for(auto& c:rules){
         auto& eq=conclusionOf(system,c);
-        require((!c.arity||!discharge.empty())&&eq.args.size()==2,"simp needs a premise-free binary conclusion");
+        require((!c.arity||conditional)&&eq.args.size()==2,"simp needs a premise-free binary conclusion");
         auto& lhs=eq.args[0];
         require(lhs.tag.front()!='$'&&lhs.tag!="_","simp needs a fixed head");
         Env vars;
@@ -28,8 +39,47 @@ vector<Choice> simpChoices(Parser& p,const string& system,string& discharge){
         for(size_t i=0;i<c.arity;++i)
             require(boundPattern(premiseOf(system,c,i),vars),"unbound simp premise");
     }
-    p.expect("close");
-    auto finish=readChoice(p,system,0);
+}
+void simpDef(Parser& p){
+    p.expect("in");
+    auto system=p.reference();
+    langOf(system);
+    require(p.module.empty()||system.rfind(p.module+".",0)==0,"configure simp in the owning module");
+    auto& local=simpDefaults[system];
+    if(p.take("via")){
+        require(local.transport.token.empty(),"duplicate simp transport");
+        local.transport=readChoice(p,system,0);
+        require(local.transport.arity==2,"simp transport needs two premises");
+        p.expect("close");
+        local.finish=readChoice(p,system,0);
+        require(!local.finish.arity,"simp closer needs zero premises");
+    }else{
+        p.expect("using");
+        require(local.rules.empty(),"duplicate simp rules");
+        local.rules=choiceList(p,system,0);
+        require(!local.rules.empty(),"empty simp rules");
+        validateSimp(system,local.rules,false);
+    }
+    p.expect(";");
+}
+vector<Choice> simpChoices(Parser& p,const string& system,string& discharge){
+    auto defaults=inheritedSimp(system);
+    bool explicitVia=p.take("via");
+    auto transport=explicitVia?readChoice(p,system,0):defaults.transport;
+    require(!transport.token.empty(),"missing simp transport");
+    require(transport.arity==2,"simp transport needs two premises");
+    auto rules=p.take("using")?choiceList(p,system,0):move(defaults.rules);
+    require(!rules.empty(),"empty simp rules");
+    if(p.take("discharge")){
+        discharge=p.reference();
+        tacticOf(discharge,system);
+    }
+    validateSimp(system,rules,!discharge.empty());
+    auto finish=defaults.finish;
+    if(explicitVia||p.peek()=="close"){
+        p.expect("close");
+        finish=readChoice(p,system,0);
+    }
     require(!finish.arity,"simp closer needs zero premises");
     rules.insert(rules.begin(),finish);
     rules.insert(rules.begin(),transport);

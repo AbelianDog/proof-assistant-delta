@@ -112,6 +112,11 @@ ok numerals across translation endpoints
 ok PA decimal arithmetic and step references
 ok PA norm_num reduces both sides
 ok PA norm_num rejects false equality
+ok PA inherited simp defaults
+ok PA bare tactic
+ok PA default simp rejects false target
+ok PA duplicate default rules
+ok PA transport arity
 ok PA proves left zero by induction
 ok PA distinguishes actual letter codes
 ok PA distinguishes implication and first letter
@@ -838,4 +843,4 @@ ok NFA binding rejects a compiled input word
 ok regex binding rejects a different program output
 ok automata cannot replace the input with target code
 ok automata cannot assert false acceptance
-840 tests passed
+845 tests passed

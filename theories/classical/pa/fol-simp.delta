@@ -1,0 +1,1 @@
+simp in FOL via proof FOL.Backward close Refl;

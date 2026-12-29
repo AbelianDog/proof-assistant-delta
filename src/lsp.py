@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
@@ -70,11 +71,11 @@ class Worker:
             self.process.kill()
         self.process.wait()
 
-    def request(self, packet):
+    def request(self, packet, progress=None):
         if len(packet) > 72 * 1024 * 1024:
             raise ValueError("editor request too large")
         proc = self.process
-        proc.stdin.write(f"{len(packet)}\n".encode())
+        proc.stdin.write(f"{'+' if progress else ''}{len(packet)}\n".encode())
         proc.stdin.write(packet)
         proc.stdin.flush()
 
@@ -85,6 +86,24 @@ class Worker:
             return data.decode(errors="replace")
 
         header = proc.stdout.readline()
+        partial = {}
+        titles = {}
+        last = 0
+        while header.startswith(b"step "):
+            start, row, index, a, b = map(int, header.split()[1:])
+            start -= 1
+            titles[start] = read(a)
+            if not index:
+                partial[start] = dict(steps=[], rows=[])
+            proof = partial[start]
+            proof["end"] = row - 1
+            proof["rows"].append(row - 1)
+            proof["steps"].append(read(b))
+            now = time.monotonic()
+            if progress and (not last or now-last >= 0.04):
+                progress(dict(lines=titles, proofs=partial, diagnostics=[], checking=row))
+                last = now
+            header = proc.stdout.readline()
         if not header:
             raise EOFError("checker exited")
         status, reused, checked, length, count = map(int, header.split())
@@ -128,6 +147,9 @@ class Server:
             send(method="delta/proofState", params=dict(
                 **params, lines=self.hovers.get(uri, {}), proofs=self.proofs.get(uri, {})))
 
+    def progress(self, uri, version, state):
+        send(method="delta/proofState", params=dict(uri=uri, version=version, **state))
+
     def invalidate(self):
         self.generation += 1
         self.hovers.clear()
@@ -141,7 +163,7 @@ class Server:
                 self.workers.pop(path).stop()
         self.active = None
         if self.docs and not self.shutdown:
-            self.timer = threading.Timer(0.2, self.check, (self.generation, self.docs.copy()))
+            self.timer = threading.Timer(0.08, self.check, (self.generation, self.docs.copy()))
             self.timer.daemon = True
             self.timer.start()
 
@@ -173,7 +195,12 @@ class Server:
                 watchdog.daemon = True
                 watchdog.start()
                 try:
-                    status, message, lines, _, _ = worker.request(f"{path}\n".encode() + data)
+                    def report(state):
+                        with self.lock:
+                            if generation == self.generation:
+                                self.progress(uri, version, state)
+                    status, message, lines, _, _ = worker.request(
+                        f"{path}\n".encode() + data, report if self.proof_states else None)
                     proofs = worker.proofs
                 finally:
                     watchdog.cancel()

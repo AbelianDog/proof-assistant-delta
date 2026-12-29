@@ -43,9 +43,9 @@ function render({name,line,state,failure,word}) {
   links.replaceChildren()
   info.replaceChildren()
   const problem = state?.diagnostics[0]
-  statusLabel.dataset.type = failure || problem?.severity===1 ? 'bad' : problem ? 'warn' : state ? 'ok' : ''
+  statusLabel.dataset.type = failure || problem?.severity===1 ? 'bad' : problem || state?.checking ? 'warn' : state ? 'ok' : ''
   statusLabel.textContent = failure ? '连接失败' : !name ? '请选择 Delta 文件' :
-    !state ? '核验中…' : !problem ? '✓ 核验通过' : problem.severity===1 ? '核验失败' : '未完成'
+    !state ? '核验中…' : state.checking ? '已核验至第 '+state.checking+' 行，继续检查中…' : !problem ? '✓ 核验通过' : problem.severity===1 ? '核验失败' : '未完成'
   if (failure) return card('服务消息',failure)
   if (word) {
     card(word.text,'')
@@ -61,7 +61,7 @@ function render({name,line,state,failure,word}) {
     links.append(button)
   }
   const here = state.lines[line]
-  const sequence=Object.entries(state.proofs||{}).reverse().find(([start,p])=>start<=line && line<=p.end)
+  const sequence=Object.entries(state.proofs||{}).reverse().find(([start,p])=>start<=line && (line<=p.end || (state.checking && p.end===state.checking-1)))
   const beforeOpen = sequence && open.length && line < Number(open[0])
   if (sequence) {
     const [start,proof]=sequence
@@ -69,7 +69,7 @@ function render({name,line,state,failure,word}) {
     const count=proof.rows?.filter(row=>row<=line).length
     const steps=proof.rows && Number(start)!==line ?
       proof.steps.filter(s=>parseInt(s,10)<=count) : proof.steps
-    if (proof.rows && (line<proof.end || (problem && problem.range.start.line<=proof.end)) && (!open.length || beforeOpen))
+    if (proof.rows && (state.checking || line<proof.end || (problem && problem.range.start.line<=proof.end)) && (!open.length || beforeOpen))
       card('证明目标',state.lines[start].split(' : ').slice(1).join(' : '))
     if (steps.length) card(/^(Checked|Target) in /.test(name)?'已核验的步骤':name+' · 形式证明',steps.join('\n'))
   } else if (here && !open.includes(String(line))) card('第 '+(line+1)+' 行 · 已核验',here)
@@ -130,8 +130,34 @@ function cursor() {
 async function request(load,id) {
   try {
     const response = await fetch('check',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(load?{}:{text:input.value})})
+      body:JSON.stringify(load?{stream:true}:{text:input.value,stream:true})})
     if (!response.ok) throw Error('HTTP '+response.status)
+    if (response.headers.get('Content-Type')?.includes('ndjson')) {
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let buffer = ''
+      while (true) {
+        const {done,value} = await reader.read()
+        if (id!==revision) return reader.cancel()
+        if (done) break
+        buffer += value
+        const frames = buffer.split('\n')
+        buffer = frames.pop()
+        if (frames.length) {
+          for (const raw of frames) {
+            current = JSON.parse(raw)
+            if (load && current.text!==undefined) {
+              input.value = current.text
+              input.setSelectionRange(0,0)
+              input.scrollTop = 0
+              input.disabled = false
+            }
+          }
+          cursor()
+        }
+      }
+      if ((!current.state && !current.failure) || current.state?.checking || buffer) throw Error('Incomplete response')
+      return
+    }
     const result = await response.json()
     if (id!==revision) return
     current = result
@@ -153,7 +179,7 @@ function update(load) {
   input.disabled = load
   current = {name:current.name || 'Delta'}
   cursor()
-  timer = setTimeout(()=>request(load,id),load?0:240)
+  timer = setTimeout(()=>request(load,id),load?0:60)
 }
 if (host) {
   window.addEventListener('message',event=>{

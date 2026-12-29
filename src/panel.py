@@ -22,8 +22,13 @@ class Preview(Server):
         self.result = dict(diagnostics=diagnostics, lines=self.hovers[uri], proofs=self.proofs[uri])
         self.ready.set()
 
-    def preview(self, text):
+    def progress(self, uri, version, state):
+        self.stream(state)
+
+    def preview(self, text, stream=None):
         with self.lock:
+            self.stream = stream
+            self.proof_states = bool(stream)
             self.ready.clear()
             self.docs[self.path] = (self.path.as_uri(), self.generation + 1, text)
             self.invalidate()
@@ -91,9 +96,28 @@ class Handler(BaseHTTPRequestHandler):
             result = dict(name=session.path.name)
             if "text" not in item:
                 result["text"] = session.path.read_text(encoding="utf-8")
-                item = result
+                item["text"] = result["text"]
             item["text"].encode("utf-8")
             with self.server.serial:
+                if item.get("stream") is True:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/x-ndjson")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    if "text" in result:
+                        self.wfile.write(json.dumps(result).encode()+b"\n")
+
+                    def emit(state):
+                        try:
+                            self.wfile.write(json.dumps(dict(name=result["name"], state=state)).encode()+b"\n")
+                        except OSError:
+                            pass
+
+                    try:
+                        emit(session.preview(item["text"], emit))
+                    except TimeoutError as exc:
+                        self.wfile.write(json.dumps(dict(failure=str(exc))).encode()+b"\n")
+                    return
                 result["state"] = session.preview(item["text"])
         except (ValueError, OSError) as exc:
             result = dict(failure=str(exc))

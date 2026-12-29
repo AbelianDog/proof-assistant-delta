@@ -1,6 +1,6 @@
-# Delta 0.48.0
+# Delta 0.49.0
 
-PA 的具体数字加乘等式可用 `tactic norm_num` 核验，见[算术示例](examples/proofs/pa-numerals.delta)。
+0.49.0 支持继承化简配置和直接调用策略。[PA 算术示例](examples/proofs/pa-numerals.delta)中可写 `2 × 2 = 4 := norm_num` 或 `2 × 2 = 4 := simp`。编辑器可在具体多步证明核验期间显示进度。
 
 Delta 用于定义形式语言和推导规则，核验有限证明，研究系统之间的构造性翻译。启动时不预加载任何逻辑。
 

@@ -792,6 +792,7 @@ struct Runtime : WitnessIO {
             else if(p.take("expr"))expressionDef(p);
             else if(p.take("tactic"))tacticDef(p);
             else if(p.take("ruleset"))ruleSetDef(p);
+            else if(p.take("simp"))simpDef(p);
             else if(p.take("proof"))proofDef(p);
             else if(p.take("implement")){implement(p,p.reference());validateRecursion();}
             else if(p.take("translate"))translateBlock(p);

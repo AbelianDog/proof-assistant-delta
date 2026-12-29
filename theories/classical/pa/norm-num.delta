@@ -1,4 +1,12 @@
-// Expand addition and multiplication by their PA equations.
+ruleset Arithmetic in PA {
+    AddZero
+    AddSucc
+    MulZero
+    MulSucc
+}
+
+simp in PA using Arithmetic;
+
 tactic norm_num in PA {
-    simp via proof FOL.Backward using (AddZero, AddSucc, MulZero, MulSucc) close Refl;
+    simp using Arithmetic;
 }

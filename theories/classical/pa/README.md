@@ -2,13 +2,13 @@
 
 ## 具体数字等式
 
-导入 logic.delta、substitution.delta、pa.delta 和 norm-num.delta 后可写
+导入 logic.delta、substitution.delta、pa.delta、fol-simp.delta 和 norm-num.delta 后可写
 
 ```delta
-proof Mixed in PA : 2 × (1 + 1) = 3 + 1 := tactic norm_num
+proof Mixed in PA : 2 × (1 + 1) = 3 + 1 := norm_num
 ```
 
-`norm_num` 在 PA 中使用 AddZero、AddSucc、MulZero、MulSucc 逐步展开加乘，由 FOL.Backward 传递等式，最后用 Refl 收尾。策略的名字是 `norm_num`，适用系统由 `in PA` 限定。较大的数字可能耗尽化简步数或计算预算。策略失败不能推出等式为假。
+`norm_num` 在 PA 中使用 AddZero、AddSucc、MulZero、MulSucc 逐步展开加乘，由 FOL.Backward 传递等式，最后用 Refl 收尾。也可以直接写 `:= simp`。FOL 在 fol-simp.delta 里指定如何替换和收尾，PA 在 norm-num.delta 里选定 Arithmetic 规则集。策略的名字是 `norm_num`，适用系统由 `in PA` 限定。较大的数字可能耗尽化简步数或计算预算。策略失败不能推出等式为假。
 
 ## 自然数上的八条定理
 

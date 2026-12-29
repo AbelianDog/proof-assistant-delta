@@ -271,10 +271,15 @@ translation Copy: A -> D {
 }
 proof Cross in D: A[[2]] := Three;
 ''',0,'PASS D.Cross = Next(Next(Next(O)))')
-numeric_pa=pa+arithmetic('norm-num')
+numeric_pa=pa+arithmetic('fol-simp','norm-num')
 run('PA decimal arithmetic and step references',numeric_pa+source('examples/proofs/pa-numerals.delta').split('norm-num.delta";')[-1],0,'PASS PA.TwoTimesTwo')
 run('PA norm_num reduces both sides',numeric_pa+'proof Mixed in PA : 2 × (1 + 1) = 3 + 1 := tactic norm_num',0,'PASS PA.Mixed')
 run('PA norm_num rejects false equality',numeric_pa+'proof FalseSum in PA : 1 + 1 = 3 := tactic norm_num',1,'no successful tactic branch')
+run('PA inherited simp defaults',numeric_pa+'system More extends PA {} proof T in More : 1 + 1 = 2 := simp',0,'PASS More.T')
+run('PA bare tactic',numeric_pa+'proof T in PA : 2 × 1 = 2 := norm_num',0,'PASS PA.T')
+run('PA default simp rejects false target',numeric_pa+'proof T in PA : 1 + 1 = 3 := simp',1,'simplification failed')
+run('PA duplicate default rules',numeric_pa+'simp in PA using Arithmetic;',1,'duplicate simp rules')
+run('PA transport arity',pa+'simp in PA via Refl close Refl;',1,'simp transport needs two premises')
 addition=pa+arithmetic('addition')
 project=arithmetic('hilbert')+addition+arithmetic('encoding','example')
 run('PA proves left zero by induction',addition,0,'PASS PA.ZeroPlus')

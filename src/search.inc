@@ -98,9 +98,17 @@ void ruleSetDef(Parser& p){
     p.expect("in");
     auto system=p.reference();
     require(systems.count(system),"unknown ruleset system "+system);
-    p.expect("=");
-    auto entries=choiceList(p,system,0);
-    p.expect(";");
+    vector<Choice> entries;
+    if(p.take("{")){
+        while(!p.take("}")){
+            entries.push_back(readChoice(p,system,0));
+            p.take(";");
+        }
+    }else{
+        p.expect("=");
+        entries=choiceList(p,system,0);
+        p.expect(";");
+    }
     require(!entries.empty(),"empty ruleset");
     // Keep the first occurrence so overlapping groups cannot grow exponentially.
     set<string> seen;

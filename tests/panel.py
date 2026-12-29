@@ -44,6 +44,13 @@ try:
     initial = check({})
     assert not initial["state"]["diagnostics"]
     sequence = (root/"examples/proofs/steps.delta").read_text(encoding="utf-8")
+    packet = json.dumps(dict(text=sequence.replace("MP 2 3;", "Unknown;"), stream=True))
+    req = Request(url+"check", data=packet.encode(),
+                  headers={"Content-Type":"application/json","Origin":origin})
+    with urlopen(req, timeout=15) as response:
+        frames = [json.loads(line)["state"] for line in response]
+    assert len(frames) >= 2 and frames[0]["checking"] == 18, frames
+    assert frames[-1]["diagnostics"][0]["severity"] == 1 and "checking" not in frames[-1]
     result = check({"text":sequence})["state"]
     assert not result["diagnostics"], result
     row = sequence.splitlines().index("proof SelfLaw in PC: A -> A :=")
