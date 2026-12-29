@@ -377,7 +377,7 @@ void proofDef(Parser& p){
                     acceptStep();
                     continue;
                 }
-                line.citation=p.takeProof();
+                line.citation=p.citation();
                 if(!line.citation)p.take("rule");
                 line.reason=line.citation?p.reference():p.name();
                 if(line.citation){

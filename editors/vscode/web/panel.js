@@ -23,6 +23,11 @@ function card(title,text,kind='') {
 
 function showWord(node,word,hover=false) {
   node.classList.toggle("rule-card",!!word.rule)
+  if (word.definition) {
+    showRuleTitle(node,{label:(word.kind==='系统'?'System ':'Language ')+word.text})
+    node.append('\n\n'+word.detail)
+    return
+  }
   if (window.designer) return window.designer.format(node,word,hover)
   if (hover && !word.rule) node.append(word.text+' · ')
   if (!word.rule) { node.append(word.detail); return }
@@ -33,9 +38,10 @@ function showRuleTitle(node,rule) {
   const title=document.createElement('span')
   title.className='rule-title'
   const kind=document.createElement('strong')
-  const [type,...rest]=rule.label.split(' ')
-  kind.textContent=type
-  title.append(kind,' ',rest.join(' '))
+  const parts=rule.label.split(' ')
+  const name=parts.pop()
+  kind.textContent=parts.join(' ')
+  title.append(kind,' ',name)
   node.append(title)
 }
 function showMath(node,rule) {
@@ -47,6 +53,11 @@ function showMath(node,rule) {
     math.textContent=rule.plain
   }
   node.append(math)
+  if (rule.note) {
+    const note=document.createElement('small')
+    note.textContent=rule.note
+    node.append(note)
+  }
 }
 let manual
 function controls(view) {
@@ -79,8 +90,8 @@ function render({name,line,state,failure,word,position}) {
   }
   if (view && state && !problem && !state.checking) statusLabel.textContent='✓ 已核验至第 '+view.passed+' 行'
   if (failure) return card('服务消息',failure)
-  if (word && (!view || word.rule || word.file)) {
-    if (word.rule) info.append(document.createElement('pre'))
+  if (word && (!view || word.rule || word.file || word.definition)) {
+    if (word.rule || word.definition) info.append(document.createElement('pre'))
     else card(word.text,'')
     showWord(info.lastChild,word)
   }

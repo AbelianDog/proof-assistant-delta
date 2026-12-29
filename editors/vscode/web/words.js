@@ -9,6 +9,15 @@ function inference(entry) {
   if(entry.statement) {
     bottom=entry.statement
     premises.push(...entry.premises)
+    if(entry.context) {
+      const [p,u,v,a,b]=entry.context
+      const i=premises.indexOf(u)
+      if(i>=0 && bottom===v) {
+        const symbol=p.slice(1).toUpperCase()
+        premises[i]=symbol+'['+a+']'
+        bottom=symbol+'['+b+']'
+      }
+    }
   } else if(kind==='公理') bottom=source.match(/^axiom [\w.]+\s*(?:\([^()]*\))?\s*:\s*([^;]+);$/)?.[1]
   else if(kind==='规则') {
     const body=source.match(/\{([^{}]*)\}$/)?.[1]
@@ -65,7 +74,9 @@ function inference(entry) {
   })
   const tex=!bar?literal(bottom):'\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
     (side?'\\quad '+conditions.map(literal).join(', '):'')
-  return {tex,plain,bar,premises:top,conclusion,conditions:side}
+  const note=entry.context && bottom!==entry.statement ?
+    bottom.split('[')[0]+' 表示同一个句法模板，方括号表示填入的项。实际应用仍须通过侧条件检查。':''
+  return {tex,plain,bar,note,premises:top,conclusion,conditions:side}
 }
 
 // A source index for display only. Never infer proof validity from a match.
@@ -182,9 +193,27 @@ function deltaWords(source, imports=[], collect) {
     const n = i+(schema?2:1)
     if (!/^[A-Za-z_$]/.test(at(n)||'')) continue
     const j=t.boundary
-    const last = k==='rule' && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
+    const block=k==='system'||k==='language'
+    const last = (block||k==='rule') && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
     const owner = ['axiom','rule'].includes(k)?system:theorem?proof:undefined
     const entry=add(at(n),kinds[k],i,last,owner)
+    if(entry && block && tokens[j]?.close!==undefined) {
+      entry.snippet=source.slice(t.start,tokens[last].end)
+      if(k==='language' && j===n+1) {
+        const body=tokens.slice(j+1,last).map(x=>x.text)
+        const sorts=new Set(body.filter((_,i)=>body[i+1]==='::='))
+        const rows=[]
+        let start=0
+        for(let end=0;end<body.length;end++) {
+          if(body[end]!==';') continue
+          if(body[start+1]!=='::=') break
+          const row=body.slice(start,end).map(x=>sorts.has(x)?'<'+x+'>':x)
+          rows.push(row.join(' ').replace(/ : : /g,'::'))
+          start=end+1
+        }
+        if(start===body.length) entry.grammar=rows.join('\n')
+      }
+    }
     if (entry && theorem && (at(j)==='{'||at(j)===':=')) {
       const colon=tokens.slice(n,j).find(x=>x.text==='in')
       if (!colon) continue
@@ -197,6 +226,8 @@ function deltaWords(source, imports=[], collect) {
       if (schema && at(j)==='{') {
         const end=tokens[tokens[j].close]?.start??source.length
         const body=source.slice(tokens[j].end,end).replace(/\/\/[^\n]*/g,'')
+        const context=body.match(/(\$\w+)\s+via\s+context\(\s*(\$\w+)\s*,\s*(\$\w+)\s*,\s*(\$\w+)\s*,\s*(\$\w+)\s*,\s*[\w$]+\s*\)/)
+        if(context) entry.context=context.slice(1)
         const premise=/\s*(?:\d+\.\s*)?premise\s+([^;]+?)(?:;|\n(?=\s*(?:\d+\.|premise\b|[^\n;]*\bby\b))|$)/y
         let match
         while ((match=premise.exec(body))) entry.premises.push(match[1].trim())
@@ -243,6 +274,10 @@ function deltaWords(source, imports=[], collect) {
       if (name===owner+'.'+key) matches=(defs.get(key)||[]).filter(d=>d.owner===owner)
     }
     if (!matches.length) matches=external.get(name)||[]
+    const prev=at(lo-2)
+    const kind=prev==='language'?'语言':prev==='system'||prev==='in'?'系统':
+      prev==='using' && at(lo-4)==='system'?'语言':undefined
+    if(kind && matches.some(d=>d.kind===kind)) matches=matches.filter(d=>d.kind===kind)
     const local = matches.filter(d=>d.owner && d.owner===t.owner)
     if (local.length) matches=local
     let detail
@@ -264,7 +299,9 @@ function deltaWords(source, imports=[], collect) {
       rule.label=title+(d.schema?' Schema ':' ')+[d.module,d.owner,d.name].filter(Boolean).join('.')
     }
     const entry=matches.length===1?matches[0]:null
-    return {start,end,text,detail,rule,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
+    const definition=entry && ['系统','语言'].includes(entry.kind)
+    if(definition) detail=entry.grammar||entry.snippet
+    return {start,end,text,detail,rule,definition,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
 }
 deltaWords.sameSources=(a,b)=>a?.length===b.length && b.every((d,i)=>

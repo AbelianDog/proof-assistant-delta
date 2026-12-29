@@ -1,4 +1,6 @@
-# Delta 0.51.0
+# Delta 0.52.0
+
+0.52.0 支持直接引用限定名，例如 [PA 算术示例](examples/proofs/pa-numerals.delta)中的 `by FOL.Forward 1 2`。在编辑器中指向语言名可查看产生式，指向系统名可查看定义。
 
 0.51.0 用 `theorem`、`lemma` 或 `proposition` 声明和引用已证结果。三者共用核验流程，信息框保留声明时的称呼。见 [PA 算术示例](examples/proofs/pa-numerals.delta)。旧写法 `proof` 仍可用。
 

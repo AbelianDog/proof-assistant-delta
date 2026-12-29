@@ -174,7 +174,10 @@ exports.activate = function(context) {
       const {word,range} = lookup(d,p)
       if (!word) return
       const md = new v.MarkdownString().appendText(word.rule?.label || word.text)
-      if (word.rule) md.appendCodeblock(word.rule.plain,'text')
+      if (word.rule) {
+        md.appendCodeblock(word.rule.plain,'text')
+        if(word.rule.note) md.appendText(word.rule.note)
+      }
       else md.appendCodeblock(word.detail,'delta')
       const text = states.get(key(d))?.lines[p.line]
       if (text) md.appendCodeblock(text,'delta')

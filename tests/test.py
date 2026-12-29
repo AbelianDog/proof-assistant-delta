@@ -1521,6 +1521,8 @@ for keyword in ('theorem','lemma','proposition'):
     run(keyword+' declaration and citation',named,0,'PASS PC.Again')
     run(keyword+' rejects wrong evidence',named.replace('MP 2 3;', 'MP 1 3;'),1)
 run('scheme alias',pa.replace('lemma schema Induct','theorem scheme Induct'),0)
+run('qualified theorem without keyword',steps.replace('proof PC.SelfLaw','PC.SelfLaw'),0,'PASS PC.Again')
+run('qualified name still requires a theorem',steps.replace('proof PC.SelfLaw','PC.Missing'),1,'unknown qualified proof')
 run('implicit proof lines and nested prefix term',steps,contains='PASS PC.Again')
 run('implicit proof lines reject forward references',steps.replace('MP 1 PC2','MP 3 PC2'),1,'expected earlier line')
 run('display substeps are not references',steps.replace('MP 2 3;', 'MP 2 4;'),1,'expected earlier line')

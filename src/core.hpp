@@ -132,6 +132,10 @@ struct Parser{
     static bool proofKeyword(const string& k){
         return k=="proof"||k=="theorem"||k=="lemma"||k=="proposition";
     }
+    bool citation(){
+        // Leave a qualified name for reference(), including its visibility checks.
+        return takeProof()||peek().find('.')!=string::npos;
+    }
     bool takeProof(){if(!proofKeyword(peek()))return false;++pos;return true;}
     bool take(string s){if(peek()!=s)return false;++pos;return true;}
     void expect(string s){require(take(s),"expected "+s);}
