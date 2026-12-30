@@ -582,17 +582,16 @@ function definition(w,text,imports=[],onlySort=null){
     }
     rules.set(m[1],arms)
   }
-  const preferred={Var:'x y z',Name:'x y z',Num:'x y z',SetVar:'X Y Z',Term:'t u v',Fm:'phi psi chi',F:'phi psi chi',Formula:'phi psi chi',Prop:'p q r',Expr:'M N L'}
   const used=new Set(),slots=new Map()
   function slot(sort,i){
     if(!slots.has(sort))slots.set(sort,[])
     const list=slots.get(sort)
     if(!list[i]){
-      const series=(Object.hasOwn(preferred,sort)?preferred[sort]:sort[0].toLowerCase()).split(' ')
-      let key=series.find(n=>!used.has(n)),j=1
-      while(!key||used.has(key))key=series[0]+j++
+      const base=sort[0].toLowerCase()
+      let key=base,j=1
+      while(used.has(key))key=base+j++
       used.add(key)
-      list.push({sort,key,tex:greekTex(key)||key.replace(/(\d+)$/,'_{$1}')})
+      list.push({sort,key,tex:key.replace(/(\d+)$/,'_{$1}')})
     }
     return list[i]
   }

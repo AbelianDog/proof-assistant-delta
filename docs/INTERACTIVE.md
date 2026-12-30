@@ -27,7 +27,7 @@
 
 在 [guards.delta](../examples/guards.delta) 悬停 Bot、Next、Guards 和 Dist。普通构造子后的 display 指定名称的排版，带参数的构造子仍保留参数列表。条件描述中独立的数学片段如 $x$ 引用同名形参，规则显示时替换为实参。其余数学片段按 TeX 排版。长描述按估计宽度放到规则下方。对照 Spec 可查看直接使用 Syntax.instance 的写法。
 
-打开 [grammar.delta](../examples/grammar.delta) 后按 Ctrl+↓，在语言声明的结束行查看文法。标识符类别以三个示例和省略号表示。例如 ident::Greek 显示为 α, β, γ, …。这些示例只用于排版，不声明对象符号。悬停语言名只显示文法，在面板中指向符号或按 Tab 聚焦可读到 phi: Formula 等信息。推进到下一条声明即切换。
+打开 [grammar.delta](../examples/grammar.delta) 后按 Ctrl+↓，在语言声明的结束行查看文法。标识符类别以三个示例和省略号表示。例如 ident::Greek 显示为 α, β, γ, …。这些示例只用于排版，不声明对象符号。悬停语言名只显示文法，在面板中指向代表符号或按 Tab 聚焦可读到 f: Formula 等信息。推进到下一条声明即切换。
 
 标识符类别 ident::Greek 接受 24 个希腊字母英文名，全小写或仅首字母大写。alpha 与 Alpha 是不同标识符。ident::Greek[nat] 还可写 Beta2。源码和核验保留 ASCII，提示中的希腊字形仅用于显示。
 
@@ -61,7 +61,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.57.0.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.57.1.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -251,4 +251,4 @@ proof Changed in Target := transfer Target.Pair via After solving {
 
 设计室的“声明”分类提供可编辑的数学定义。用 $…$ 和 $$…$$ 分别排版行内公式和独立公式，使用 {snippet} 对照源码。
 
-语言和系统卡片与其他提示共享外观设置。设计室按范畴名选用排版符号，例如 Term 对应 t，Fm 对应 φ；未识别的范畴沿用原名。符号仅用于预览，可在数学定义字段调整。自动生成的产生式按可用宽度在竖线处折行。单个分支仍过宽时可横向滚动。
+语言和系统卡片与其他提示共享外观设置。代表符号统一取范畴名的小写首字母，重复时添加数字下标。先为每个范畴分配首个符号，再分配同一分支中重复出现的符号。自动生成的产生式按可用宽度在竖线处折行。单个分支仍过宽时可横向滚动。

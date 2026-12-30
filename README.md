@@ -8,7 +8,7 @@
 
 0.56.0 支持构造子和侧条件的 display，规则可直接使用 where Syntax.instance(...)。见[可运行示例](examples/guards.delta)。
 
-0.55.0 在[模态文法示例](examples/grammar.delta)按 Ctrl+↓ 核验语言定义。指向面板中的 φ、ψ 可查看句法范畴。ident::Greek 支持用 ASCII 输入希腊字母名。
+0.55.0 在[模态文法示例](examples/grammar.delta)按 Ctrl+↓ 核验语言定义。指向面板中的代表符号 可查看句法范畴。ident::Greek 支持用 ASCII 输入希腊字母名。
 
 0.54.4 证明面板优先展示当前子目标，保留可恢复的缩写。悬停框读取缩进证明模式的前提。
 

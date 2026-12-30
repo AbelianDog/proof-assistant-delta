@@ -151,10 +151,13 @@ const modal='language Base { Prop ::= ident::SmallLetter; Formula ::= Prop | Bot
 const forms=index(modal)
 const card=forms(modal.indexOf('Modal'))
 const rows=forms.atLine(2).rows
-assert.deepEqual(rows[1].names.map(n=>n.key),['phi','psi'])
+assert.deepEqual(rows[1].names.map(n=>n.key),['f','f1'])
 assert.equal(rows[1].choices[0][0].sort,'Prop')
-assert.equal(rows[1].choices[2][2].key,'psi')
+assert.equal(rows[1].choices[2][2].key,'f1')
 assert.equal(forms.atLine(3),undefined)
+const generic=index('language L { Fm ::= A | Fm "->" Fm as Imp right 20; Fruit ::= B; Var ::= x; }').atLine(1)
+assert.deepEqual(generic.rows.map(r=>r.names.map(n=>n.key)),[['f','f2'],['f1'],['v']])
+assert.equal(generic.rows[0].choices[1][2].tex,'f_{2}')
 assert.ok(render(card.production.tex,false))
 assert.ok(katex.renderToString(card.production.tex,{output:'mathml'}))
 const greek='language L { V ::= ident::Greek[nat]; } alpha Beta2'
