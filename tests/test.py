@@ -29,6 +29,23 @@ mutation('direct condition arity',guards,'Syntax.instance($p,$x,$t,$q)','Syntax.
 mutation('term result is not a condition',guards,'Syntax.instance($p,$x,$t,$q)','Syntax.subst($p,$x,$t)','boolean syntax operation')
 mutation('malformed constructor display',guards,r'$\bot$',r'$\bot','unclosed math segment')
 mutation('malformed condition display',guards,'$x$ 不在','$x 不在','unclosed math segment')
+unfold="""language L { F ::= A | B | Imp(F,F); }
+abbr Twin($p:F):F = Imp($p,$p);
+system S using L { axiom X: Imp(A,A); rule Join($p:F){ premise $p; conclude Imp($p,$p); } }
+system T extends S {}
+translation Embed: S -> T { map keep($p:F)->F { $p } }
+theorem One in T : Imp(S[[Twin(A)]],S[[Twin(A)]]) :=
+"""
+run('fold inline source by default',unfold,2,'Goal 1 |- Imp(S[[Twin(A)]], S[[Twin(A)]])')
+run('unfold only first source',unfold+'unfold S at 1.',2,'Goal 1 |- Imp(Twin(A), S[[Twin(A)]])')
+run('unfold source then abbreviation',unfold+'unfold S, Twin.',2,'Goal 1 |- Imp(Imp(A, A), Imp(A, A))')
+run('unfold earlier line',unfold+'S[[Twin(A)]] by X\nunfold S in 1.',2,'1. Twin(A)')
+run('unfold all without changing proof numbers',unfold+'S[[Twin(A)]] by X\nunfold S in *.\nImp(Twin(A),Twin(A)) by Join 1',0,'PASS T.One')
+run('reject wrong proof after unfold',unfold+'unfold S. X',1,'proof term mismatch')
+run('unfold projection keeps prior hint',unfold.replace('system S using','abbr Id($p:F):F = $p;\nsystem S using').replace('S[[Twin(A)]]','Id(S[[Twin(A)]])')+'unfold Id.',2,'Goal 1 |- Imp(S[[Twin(A)]], S[[Twin(A)]])')
+run('unfold by quoted notation',unfold.replace('Imp($p,$p);','Imp($p,$p) as "~" prefix 40;',1)+'unfold S, "~".',2,'Goal 1 |- Imp(Imp(A, A), Imp(A, A))')
+run('reject missing occurrence',unfold+'unfold S at 3.',1,'invalid unfold occurrence')
+run('reject unknown unfold name',unfold+'unfold Missing.',1,'unknown unfold name')
 notation=source('examples/proofs/notation.delta')
 run('abbreviation operators and display',notation,0,'PASS Example.Expanded')
 mutation('invalid unary infix',notation,'prefix 40','left 40','operator arity')

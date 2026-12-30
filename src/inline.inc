@@ -65,6 +65,8 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
             if(!choice)return;
             r.plan.args.push_back(choice->plan);
         }
+        // Only explicit S[[...]] requests the source spelling.
+        if(quote)r.plan.abbreviation=1;
         out.push_back(move(r));
     };
     auto types=[](const Tree& params){
@@ -159,12 +161,14 @@ Tree applyFold(const TemplateFold& form,const string& group,const Tree& source,
 }
 Tree runInline(Tree t,const string& lang,const Types& vars){
     Tree call(t.tag.substr(8));
-    auto src=langOf(endpoints.at(inlineGroup(call.tag)).args[0].tag);
+    const auto& system=endpoints.at(inlineGroup(call.tag)).args[0].tag;
+    auto src=langOf(system);
+    Tree original;
+    vector<Tree> actual;
     if(templateFolds.count(call.tag)){
         auto& form=templateFolds.at(call.tag);
         auto source=syntax(t.args[0],src,vars);
         require(sortOf(source,{},src,src)==form.input,"template source mismatch");
-        vector<Tree> actual;
         for(size_t i=1;i<t.args.size();++i){
             auto arg=syntax(t.args[i],lang,vars);
             require(accepts(sortOf(arg,vars,lang,lang),form.params.args[i-1].args[0].tag),"template argument mismatch");
@@ -172,6 +176,7 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
         }
         auto result=applyFold(form,inlineGroup(call.tag),source,actual,vars);
         require(accepts(sortOf(result,vars,lang,lang),form.result),"template result mismatch");
+        if(t.abbreviation)return keepSource(system,move(source),move(result),move(actual));
         return result;
     }
     auto& def=functions.at(call.tag).args;
@@ -183,13 +188,13 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
         auto actual=sortOf(arg,{},src,src);
         require(accepts(actual,def[1].args[i].args[0].tag),"inline argument mismatch");
         auto key="#arg"+to_string(i);
+        if(t.abbreviation)original=arg;
         env.emplace(key,move(arg));
         call.args.emplace_back(key);
     }
     auto result=eval(call,env);
     require(accepts(sortOf(result,{},lang,lang),def[2].tag),"inline result mismatch");
     if(slots!=outputSlots.end()){
-        vector<Tree> actual;
         for(size_t i=1;i<t.args.size();++i)actual.push_back(syntax(t.args[i],lang,vars));
         // The evaluator never receives target arguments. Substitute once,
         // after recursion, using the same hygiene as a binding abbreviation.
@@ -197,6 +202,7 @@ Tree runInline(Tree t,const string& lang,const Types& vars){
         result=fillTemplate(output,call.tag,actual,vars,false);
         require(accepts(sortOf(result,vars,lang,lang),def[2].tag),"output parameter result mismatch");
     }
+    if(t.abbreviation)return keepSource(system,move(original),move(result),move(actual));
     return result;
 }
 Tree inlineObject(Parser& p,const string& lang,const Types& vars,string wanted="",string target="",Tree* origin=nullptr){

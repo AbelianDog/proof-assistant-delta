@@ -1,6 +1,27 @@
 # Delta 交互式核验与运行时设计
 
-## 0.56.0 快速开始
+## 0.57.0 快速开始
+
+打开 [main.delta](../reverse-mathematics/main.delta)，逐行推进到 CheckInstance 的声明末尾。按 Ctrl+↓ 依次查看下表中的目标，Ctrl+↑ 回退。
+
+| 刚完成的命令 | 证明目标 |
+| --- | --- |
+| 定理声明 | `IR[[Injection(G) -> RangeExists(G)]]` |
+| `unfold IR.` | `Injection(G) -> RangeExists(G)` |
+| `unfold Injection.` | `And(Total(G), And(Functional(G), OneToOne(G))) -> RangeExists(G)` |
+
+翻译已在核验声明时执行。展开源式只显示译文，不会再次运行翻译。先展开外层系统名，再展开译文中的缩写。使用命令前应当能在指定位置找到待展开的对象。
+
+| 写法 | 作用 |
+| --- | --- |
+| `unfold IR, Injection.` | 按顺序展开两层 |
+| `unfold "~".` | 通过已声明的缩写记号选择定义 |
+| `unfold Injection at 1 3.` | 选择从左到右第 1、3 处 |
+| `unfold Injection at - 1.` | 排除第一处 |
+| `unfold Injection in 1, 2.` | 选择两条已核验的事实 |
+| `unfold Injection in *.` | 同时选择已有各行和目标 |
+
+写法参考 [Rocq 的 unfold](https://rocq-prover.org/doc/v8.20/refman/proofs/writing-proofs/equality.html#coq:tacn.unfold)。Delta 用行号引用已有事实，默认只操作当前目标。在证明开头或完整推导行之间写独立命令。展开不计入证明步骤，末尾仍须给出证明。
 
 在 [main.delta](../reverse-mathematics/main.delta) 中，指向 IR[[Injection(G) -> RangeExists(G)]] 的双括号内部可高亮整个源式。悬停公式右下角的 IR 表示源系统。外部参数不属于源式，预览不执行翻译。
 
@@ -40,7 +61,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.56.2.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.57.0.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。

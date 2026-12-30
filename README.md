@@ -1,8 +1,10 @@
-# Delta 0.56.0
+# Delta 0.57.0
 
 [悬停设计室](editors/vscode/web/hover.html)可直接在浏览器打开。选择样例后编辑模板、文案和外观，导出 `delta-hover.json` 用于设计审阅。网页与 VS Code 各有一套模板，VS Code 为近似预览。
 
 [反推数学实验](reverse-mathematics/README.md)从二阶算术的句法和 RCA₀ 公理模式出发。ACA₀ 已证明单射值域原理，反向证明进行中。
+
+0.57.0 在交互面板保留源系统的双括号表达式。打开 [CheckInstance](reverse-mathematics/main.delta)，逐行执行 unfold IR. 和 unfold Injection. 查看译文和缩写定义。
 
 0.56.0 支持构造子和侧条件的 display，规则可直接使用 where Syntax.instance(...)。见[可运行示例](examples/guards.delta)。
 

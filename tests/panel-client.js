@@ -44,6 +44,25 @@ for (const [i,line] of rangeNav.lines.entries()) {
   rangeNav.move('next')
   assert.equal(rangeNav.limit,i+2)
 }
+const irPath=path.join(root,'reverse-mathematics/main.delta')
+const ir=new Manual(fs.readFileSync(irPath,'utf8'))
+const irStart=ir.lines.findIndex(line=>line.includes('IR[[Injection(G)'))
+ir.move('to',irStart)
+for(const [i,goal] of ['IR[[Injection(G) -> RangeExists(G)]]',
+  'Injection(G) -> RangeExists(G)','And(Total(G), And(Functional(G), OneToOne(G))) -> RangeExists(G)'].entries()){
+  assert.equal(ir.limit,irStart+1+i)
+  const src=ir.source()
+  const input=irPath+'\n'+irPath+'\n'+Buffer.byteLength(src)+'\n'+src
+  const result=require('node:child_process').spawnSync(path.resolve(process.argv[2]),['--editor'],{cwd:root,input,encoding:'utf8'})
+  assert.equal(result.status,2,result.stderr)
+  assert.ok(result.stderr.includes('Goal 1 |- '+goal),result.stderr)
+  const diagnostic={range:{start:{line:ir.limit-1}},message:result.stderr,severity:2}
+  assert.equal(ir.view({diagnostics:[diagnostic]}).passed,ir.limit)
+  ir.move('next')
+}
+ir.move('back')
+ir.move('back')
+assert.equal(ir.limit,irStart+2)
 const bindings=require('../editors/vscode/package.json').contributes.keybindings
 for (const [key,action] of [['ctrl+up','back'],['ctrl+down','next']])
   assert.ok(bindings.some(b=>b.key===key && b.command==='delta.'+action && b.when.includes('editorLangId == delta')))

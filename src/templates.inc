@@ -2,6 +2,21 @@
 struct Macro { Tree params,body; bool binds; string result; size_t displayId=0; };
 map<string,Macro> macros;
 vector<string> displayNames;
+// Ordinary macro hints grow upward. Source quotations grow downward and
+// keep the previous hint on the checked image for one-layer unfolding.
+struct SourceView {string system; Tree source,image; vector<Tree> actual;};
+vector<SourceView> sourceViews;
+Tree keepSource(string system,Tree source,Tree image,vector<Tree> actual={}){
+    sourceViews.push_back({move(system),move(source),image,move(actual)});
+    image.abbreviation=size_t(0)-sourceViews.size();
+    return image;
+}
+const SourceView* sourceView(const Tree& t)const{
+    auto index=size_t(0)-t.abbreviation;
+    if(!index||index>sourceViews.size())return nullptr;
+    const auto& view=sourceViews[index-1];
+    return view.image==t?&view:nullptr;
+}
 
 void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& param=""){
     Frame frame(depth);tick();
@@ -82,7 +97,7 @@ void abbreviation(Parser& p){
     }
     p.expect(";");
     inspectTemplate(body,{},binds,param);
-    if(editorDisplay)displayNames.push_back(n);
+    displayNames.push_back(n);
     macros.emplace(n,Macro{move(params),move(body),binds,result,displayNames.size()});
 }
 
@@ -137,7 +152,9 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
 Tree expand(const string& n,const vector<Tree>& actual,const map<string,string>& vars,bool pure){
     auto& m=macros.at(n);
     auto result=fillTemplate(m,n,actual,vars,pure);
-    if(editorDisplay && !m.body.args.empty())result.abbreviation=m.displayId;
+    // A projection has no constructor on which to retain its spelling.
+    if(m.body.args.empty())return keepSource(n,Tree(),move(result),actual);
+    result.abbreviation=m.displayId;
     return result;
 }
 Tree fillTemplate(const Macro& m,const string& n,const vector<Tree>& actual,const map<string,string>& vars,bool pure){

@@ -212,6 +212,20 @@ theorem Two in S: Imp(A,A) := X"""
         pending = check(short + "\ntheorem Next in S : Twin(B) := ?", None)
         assert "Goal 1 |- Twin(B)" in pending[5], pending
         assert check(short.replace("Twin", "Both"), True)[3] == "S.One : Both(A)"
+        wrapped = """language L { F ::= A | B | Imp(F,F); }
+abbr Twin($p:F):F = Imp($p,$p);
+system S using L { axiom X: Imp(A,A); rule Join($p:F){ premise $p; conclude Imp($p,$p); } }
+system T extends S {}
+translation Embed: S -> T { map keep($p:F)->F { $p } }
+theorem Inspect in T : Imp(S[[Twin(A)]],S[[Twin(A)]]) :=
+"""
+        def goal(commands):
+            return next(v for v in check(wrapped+commands, None).values() if 'Goal 1 |-' in v)
+        assert 'Goal 1 |- Imp(S[[Twin(A)]], S[[Twin(A)]])' in goal('')
+        assert 'Goal 1 |- Imp(Twin(A), Twin(A))' in goal('unfold S.')
+        assert 'Goal 1 |- Imp(Imp(A, A), Twin(A))' in goal('unfold S.\nunfold Twin at 1.')
+        assert 'Goal 1 |- Imp(S[[Twin(A)]], S[[Twin(A)]])' in goal('')
+        check(wrapped+'unfold S.\nJoin X',True)
         digits = ("language Numbers { T ::= Z | S(T); F ::= At(nat,T); }\n"
                   "system N using Numbers { abbr nat = Z | S; axiom X: At(20,2); }\n"
                   "proof Two in N: At(20,S(S(Z))) := X;")

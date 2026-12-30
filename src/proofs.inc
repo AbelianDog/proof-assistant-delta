@@ -13,7 +13,9 @@ Tree syntax(Tree t,const string& l,const Types& vars){
     Frame frame(depth);tick();
     if(t.tag.compare(0,8,"#quoted:")==0){
         auto s=t.tag.substr(8);
-        return syntaxObject(s,syntax(t.args[0],langOf(s),vars));
+        auto source=syntax(t.args[0],langOf(s),vars);
+        auto image=syntaxObject(s,source);
+        return keepSource(s,move(source),move(image));
     }
     if(t.tag.compare(0,8,"#inline:")==0)return runInline(move(t),l,vars);
     if(numeral(t))return t;

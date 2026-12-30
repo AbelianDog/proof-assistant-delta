@@ -11,4 +11,6 @@ translate ReadIR {
 
 theorem CheckInstance in ACA0 :
     IR[[Injection(G) -> RangeExists(G)]] :=
+    unfold IR.
+    unfold Injection.
     ACA0.Instance

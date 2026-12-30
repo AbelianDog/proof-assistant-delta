@@ -68,7 +68,7 @@ Tree previewGoal(const Tree& t,const Env& env){
     string context="Target in "+script.system+": "+surface(script.goal,script.system);
     for(size_t i=0;i<written.size();++i){
         auto& line=script.lines.at(written[i]);
-        auto fact=to_string(i+1)+". "+surface(checked.goals.at(written[i]),script.system);
+        auto fact=to_string(i+1)+". "+surface(line.goal,script.system);
         context+="\n"+fact;
         if(line.at.rfind(p.file+":",0)==0)
             draft.views[stoi(line.at.substr(p.file.size()+1))]="Checked in "+script.system+"\n"+fact;
@@ -190,6 +190,8 @@ void proofTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>& 
     if(!state.pending.empty())showGoals(p,script,written,start,state);
     require(script.lines.size()>start,"expected a rule or proof at root");
     finishTerm(p,script,vars,goal,start,state);
+    // Preserve the written spelling only after checking the inferred result.
+    if(script.lines.back().goal==goal)script.lines.back().goal=goal;
     if(origin&&!state.explicitBindings&&!origin->tag.empty()){
         script.origin=move(*origin);
         script.originModule=p.module;

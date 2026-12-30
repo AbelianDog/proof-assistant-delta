@@ -226,6 +226,7 @@ void lineBindings(Parser& p,Line& line,const Tree& params,const string& l,const 
     }while(p.take(","));
 }
 #include "terms.inc"
+#include "unfold.inc"
 #include "search.inc"
 #include "transfer.inc"
 bool trackProofs=false;
@@ -243,6 +244,13 @@ static bool startsStep(const vector<pair<string,int>>& tokens,size_t pos){
 }
 map<int,string> verifiedLines;
 bool smallPreview(const Tree& tree,size_t& remaining)const{
+    if(auto q=sourceView(tree)){
+        if(q->system.size()+4>remaining)return false;
+        remaining-=q->system.size()+4;
+        if(!smallPreview(q->source,remaining))return false;
+        for(auto& a:q->actual)if(!smallPreview(a,remaining))return false;
+        return true;
+    }
     if(remaining<tree.tag.size()+1)return false;
     remaining-=tree.tag.size()+1;
     for(auto& child:tree.args)if(!smallPreview(child,remaining))return false;
@@ -297,6 +305,7 @@ void proofDef(Parser& p){
     vector<size_t> written;
     bool assigned=!inferred&&p.take(":");
     if(assigned)p.expect("=");
+    if(assigned)while(unfoldCommand(p,script,written)){}
     bool sequence=assigned&&startsStep(p.tokens,p.pos);
     vector<int> rows;
     int startRow=p.tokens.at(p.pos).second;
@@ -347,7 +356,9 @@ void proofDef(Parser& p){
     }else{
         if(!sequence)p.expect("{");
         try{
-            while(sequence?startsStep(p.tokens,p.pos):!p.take("}")){
+            for(;;){
+                while(unfoldCommand(p,script,written)){}
+                if(sequence?!startsStep(p.tokens,p.pos):p.take("}"))break;
                 startRow=p.tokens.at(p.pos).second;
                 if(!schema&&(p.peek()=="<end>"||p.peek()=="?")){
                     TermState state;
@@ -512,6 +523,16 @@ Tree observe(const Tree& t,vector<Tree>* inputs=nullptr,Tree* trace=nullptr){
 
 // Print the declared notation, keeping nested operators explicitly grouped.
 string surface(const Tree& t,const string& system,bool nested=false)const{
+    if(auto q=sourceView(t)){
+        string text=q->system;
+        if(!q->source.tag.empty())text+="[["+surface(q->source,q->system)+"]]";
+        if(!q->actual.empty()){
+            text+="(";
+            for(size_t i=0;i<q->actual.size();++i)text+=(i?", ":"")+surface(q->actual[i],system);
+            text+=")";
+        }
+        return text;
+    }
     // Recover arguments from the current tree, never from a stale spelling
     // saved before substitution. Fall back on renamed binders or lost slots.
     if(t.abbreviation && t.abbreviation<=displayNames.size()){

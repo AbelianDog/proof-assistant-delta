@@ -89,7 +89,7 @@ class DeltaManual {
       else if (!issue) passed=this.limit
       else if (/Goal \d+ \|-/.test(issue.message)) {
         const rows=Object.values(state.proofs||{}).flatMap(p=>p.rows||[])
-        const header=this.headers.has(this.limit)
+        const header=this.headers.has(this.limit)||/^\s*unfold\s+/.test(this.lines[this.limit-1])
         passed=header?this.limit:rows.reduce((n,i)=>Math.max(n,i+1),this.before(issue.range.start.line))
       } else passed=0
     }

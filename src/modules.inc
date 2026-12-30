@@ -19,9 +19,7 @@ filesystem::path editorPath(const filesystem::path& path){
             "import outside workspace");
     return resolved;
 }
-bool editorDisplay=false;
 void editorInput(istream& input){
-    editorDisplay=true;
     brief=true;
     workspace=filesystem::canonical(filesystem::current_path());
     // LF-delimited UTF-8 paths, then a byte count and exactly that many bytes.
