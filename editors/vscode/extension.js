@@ -171,24 +171,16 @@ exports.activate = function(context) {
       const {word,range} = lookup(d,p)
       if (!word) return
       const md = new v.MarkdownString()
-      const math=(tex,fallback)=>{
-        let image
-        try {
-          const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
-          image=require('./math')(tex,light)
-        } catch { /* Unsupported TeX retains a readable fallback. */ }
-        if(image) md.appendMarkdown(image)
-        else md.appendText(fallback)
-      }
+      const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
+      const math=require('./math')
       if(word.production){
         md.appendText(word.text)
-        md.appendMarkdown('\\n\\n')
-        math(word.production.tex,word.detail)
+        math.block(md,word.production.tex,light,word.detail)
         return new v.Hover(md,range)
       }
       if(word.alias) {
         for(const part of word.alias) {
-          if(part.math) math(part.text,part.text)
+          if(part.math) math.inline(md,part.text,light,part.text)
           else md.appendText(part.text)
         }
         if(word.kind==='记号') md.appendCodeblock(word.detail,'delta')
@@ -196,8 +188,7 @@ exports.activate = function(context) {
       }
       md.appendText(word.rule?.label || word.text)
       if (word.rule) {
-        md.appendMarkdown('\n\n')
-        math(word.rule.tex,word.rule.plain)
+        math.block(md,word.rule.tex,light,word.rule.plain)
         md.appendMarkdown('\n\n')
         if(word.rule.note) md.appendText(word.rule.note)
       }

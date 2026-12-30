@@ -174,4 +174,8 @@ assert.equal(exampleGrammar.tex.match(/\\ldots/g).length,2)
 assert.match(index(greek).atLine(1).rows[0].choices[0][2].tex,/\\beta_\{1\}/)
 assert.ok(render(exampleGrammar.tex,false))
 assert.ok(katex.renderToString(exampleGrammar.tex,{output:'mathml'}))
+const markdown=[]
+render.block({appendMarkdown:s=>markdown.push(s),appendText:s=>markdown.push(s)},
+  card.production.tex,false,card.detail)
+assert.match(markdown.join(''),/^\n\n!\[formula\]\(data:image\/svg\+xml;base64,/)
 console.log('Word information passed')

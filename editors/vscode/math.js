@@ -17,3 +17,14 @@ module.exports=function formula(tex,light) {
   const data=Buffer.from(svg.replaceAll('currentColor',light?'#222222':'#eeeeee')).toString('base64')
   return '![formula](data:image/svg+xml;base64,'+data+')'
 }
+
+module.exports.inline=function(md,tex,light,fallback) {
+  let image
+  try { image=module.exports(tex,light) } catch { /* Keep unsupported TeX readable. */ }
+  if(image) md.appendMarkdown(image)
+  else md.appendText(fallback)
+}
+module.exports.block=function(md,tex,light,fallback) {
+  md.appendMarkdown('\n\n')
+  module.exports.inline(md,tex,light,fallback)
+}
