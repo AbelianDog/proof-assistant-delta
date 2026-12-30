@@ -178,4 +178,22 @@ const markdown=[]
 render.block({appendMarkdown:s=>markdown.push(s),appendText:s=>markdown.push(s)},
   card.production.tex,false,card.detail)
 assert.match(markdown.join(''),/^\n\n!\[formula\]\(data:image\/svg\+xml;base64,/)
+const demoIndex=index(demo)
+for(const pos of [demo.indexOf('Formula'),demo.lastIndexOf('Formula')]){
+  const single=demoIndex(pos).production
+  assert.deepEqual(single.rows,[exampleGrammar.rows[1]])
+  assert.ok(render(single.tex,false))
+  assert.doesNotMatch(single.tex,/SmallLetter|display|prefix/)
+}
+assert.deepEqual(demoIndex(demo.indexOf('Prop |')).production.rows,[exampleGrammar.rows[0]])
+assert.deepEqual(forms(modal.indexOf('Formula +=')).production.rows,[rows[1]])
+const extended=demo+'\nsystem More extends Demo { rule Copy($p:Formula) { premise $p; conclude $p; } axiom Last: Bot; }'
+const systemCard=index(extended)(extended.indexOf('More')).production
+assert.deepEqual(systemCard.laws.map(l=>l.name),['Start','Copy','Last'])
+assert.deepEqual(demoIndex.atLine(11).laws,[systemCard.laws[0]])
+assert.doesNotMatch(systemCard.tex,/derive|extends|Formula/)
+assert.match(systemCard.laws[0].tex,/\\Box/)
+assert.match(systemCard.laws[1].tex,/\\dfrac/)
+assert.ok(render(systemCard.tex,false))
+assert.ok(katex.renderToString(systemCard.tex,{output:'mathml'}))
 console.log('Word information passed')

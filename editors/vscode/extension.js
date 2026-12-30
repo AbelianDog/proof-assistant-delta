@@ -174,7 +174,7 @@ exports.activate = function(context) {
       const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
       const math=require('./math')
       if(word.production){
-        md.appendText(word.text)
+        if(word.kind!=='句法范畴')md.appendText(word.text)
         math.block(md,word.production.tex,light,word.detail)
         return new v.Hover(md,range)
       }

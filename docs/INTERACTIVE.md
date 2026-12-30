@@ -36,7 +36,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.1.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.2.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -220,10 +220,8 @@ proof Changed in Target := transfer Target.Pair via After solving {
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
 
-在“声明”分类中，语言按句法范畴合并产生式，系统按名称列出公理与规则。设计室从样例及其导入文本读取完整继承链。点击“源码”可对照原文。标题与数学定义字段可编辑，支持 $…$ 行内公式和 $$…$$ 独立公式。当前仅预览简单声明，无法识别的语法保留原提示，缺少祖先定义时显示提示。语言悬停共用文法索引，系统的数学排版仍在设计室预览。
+网页和 VS Code 中，悬停语言名可查看完整 BNF，悬停句法范畴只显示对应的一行。系统卡片从祖先到当前系统按声明顺序排列，左列为名称，右列为公理公式或推理规则，省略 derive。逐步核验到系统结束行时，交互面板也显示这张表。无法完整解析时保留源码提示。
 
-要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
-
-在“声明”分类中，语言和系统样例提供可编辑的“数学定义”字段。用 $…$ 和 $$…$$ 分别排版行内公式和独立公式。把模板换为 {snippet} 可以对照源码。设计室仅对能识别的简单产生式、继承、derive、公理和规则生成说明，其余情况保留原提示。这是设计预览，不改变正式悬停。
+设计室的“声明”分类提供可编辑的数学定义。用 $…$ 和 $$…$$ 分别排版行内公式和独立公式，使用 {snippet} 对照源码。
 
 语言和系统卡片与其他提示共享外观设置。设计室按范畴名选用排版符号，例如 Term 对应 t，Fm 对应 φ；未识别的范畴沿用原名。符号仅用于预览，可在数学定义字段调整。自动生成的产生式按可用宽度在竖线处折行。单个分支仍过宽时可横向滚动。

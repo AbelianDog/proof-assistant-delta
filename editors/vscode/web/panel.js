@@ -21,7 +21,7 @@ function card(title,text,kind='') {
   info.append(heading,content)
 }
 
-function grammarTable(node,rows,interactive){
+function grammarTable(node,{rows,laws},interactive){
   const grid=document.createElement('div')
   grid.className='grammar'
   node.append(grid)
@@ -44,6 +44,15 @@ function grammarTable(node,rows,interactive){
       el.onmouseleave=el.onblur=()=>{hint.textContent=''}
     }
   }
+  if(laws){
+    grid.classList.add('laws')
+    if(!laws.length)grid.textContent='∅'
+    for(const law of laws){
+      span(grid,'grammar-sort').textContent=law.name
+      symbol(grid,law)
+    }
+    return
+  }
   for(const row of rows){
     span(grid,'grammar-sort').textContent=row.sort
     const names=span(grid)
@@ -60,8 +69,8 @@ function grammarTable(node,rows,interactive){
 }
 function showWord(node,word,hover=false) {
   if(word.production){
-    showRuleTitle(node,{label:'Language '+word.text})
-    grammarTable(node,word.production.rows,false)
+    if(word.kind!=='句法范畴')showRuleTitle(node,{label:(word.production.laws?'System ':'Language ')+word.text})
+    grammarTable(node,word.production,false)
     return
   }
   node.classList.toggle("rule-card",!!word.rule)
@@ -146,7 +155,7 @@ function render({name,line,state,failure,position,grammar}) {
     const decl=host?grammar:inspect?.atLine(view.limit)
     if(decl){
       card(decl.name,'')
-      grammarTable(info.lastElementChild,decl.rows,true)
+      grammarTable(info.lastElementChild,decl,true)
       return
     }
   }

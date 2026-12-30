@@ -183,6 +183,7 @@ function deltaWords(source, imports=[], collect) {
         if (at(j)==='in') { proof=at(j+1); break }
       }
     }
+    t.language=language
     t.owner = t.scope?.owner || proof
     if (k==='{' && !t.scope) t.owner = system || proof
     if (!t.scope && (k===';' || k==='}')) system = proof = undefined
@@ -214,7 +215,8 @@ function deltaWords(source, imports=[], collect) {
         if (at(j-1)==='as' || (['|','::='].includes(at(j-1)) && name!==k && name!=='ident' && /^[A-Za-z_]/.test(name)))
           add(name,'构造子',i,end,language)
       }
-      add(k,'句法范畴',i,end,language)
+      const sort=add(k,'句法范畴',i,end,language)
+      if(sort)sort.language=defs.get(language)?.find(d=>d.kind==='语言')
     }
     if (!Object.hasOwn(kinds,k) || (theorem && !proofHeader)) continue
     if ((k==='tactic'||k==='ruleset') && (t.scope || at(i+2)!=='in')) continue
@@ -320,8 +322,12 @@ function deltaWords(source, imports=[], collect) {
     const kind=prev==='language'?'语言':prev==='system'||prev==='in'?'系统':
       prev==='using' && at(lo-4)==='system'?'语言':undefined
     if(kind && matches.some(d=>d.kind===kind)) matches=matches.filter(d=>d.kind===kind)
+    matches=matches.filter(d=>d.kind!=='构造子'||!matches.some(x=>
+      x.kind==='句法范畴'&&x.owner===d.owner&&x.file===d.file))
     const local = matches.filter(d=>d.owner && d.owner===t.owner)
     if (local.length) matches=local
+    const sorts=matches.filter(d=>d.kind==='句法范畴'&&d.owner===t.language)
+    if(sorts.length)matches=sorts
     let detail
     if (matches.length) {
       detail = matches.slice(0,4).map(d=>d.kind+(d.file?' · '+d.file:'')+(d.owner?' · '+d.owner:'')+' · 第 '+d.row+' 行\n'+d.snippet).join('\n\n')
@@ -345,15 +351,17 @@ function deltaWords(source, imports=[], collect) {
     if(definition) detail=entry.grammar||entry.snippet
     const alias=t.alias||(!entry||entry.kind==='记号'?aliases.get(name)||entry?.aliases.get(name):undefined)||
       (entry?.kind==='记号'?[{text:name,math:false}]:undefined)
-    const model=entry?.kind==='语言' && entry.endLine ? deltaWords.definition(entry,source,imports):null
-    const production=model?.rows?model:null
+    const current=entry?.language&&t.language&&defs.get(t.language)?.find(d=>d.kind==='语言')
+    const parent=current||entry?.language||(definition?entry:null)
+    const model=parent?.endLine?deltaWords.definition(parent,source,imports,entry?.language?entry.name:null):null
+    const production=model?.tex?model:null
     return {start,end,text,detail,alias,rule,definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
   inspect.atLine=line=>{
     for(const list of defs.values())for(const d of list)
-      if(d.kind==='语言'&&d.endLine===line){
+      if(['语言','系统'].includes(d.kind)&&d.endLine===line){
         const result=definition(d,source,imports)
-        if(result?.rows)return {name:d.name,rows:result.rows}
+        if(result?.tex)return {name:d.name,...result}
       }
   }
   return inspect
@@ -363,7 +371,7 @@ deltaWords.sameSources=(a,b)=>a?.length===b.length && b.every((d,i)=>
 if (typeof module!=='undefined') module.exports=deltaWords
 
 // Display only. Resolve the entire chain before printing any production.
-function definition(w,text,imports=[]){
+function definition(w,text,imports=[],onlySort=null){
   const kind=w.kind==='语言'?'language':'system'
   const clean=s=>s.replace(/"[^"\n]*"|\/\/[^\n]*/g,v=>v.startsWith('/')?'':v)
   const sources=[clean(text),...imports.map(i=>clean(i.text))]
@@ -395,21 +403,25 @@ function definition(w,text,imports=[]){
   const tex=s=>s.replace(/_/g,'\\_')
   const aligned=rows=>'$$\\begin{array}{rl}'+rows.join(' \\\\ ')+'\\end{array}$$'
   if(kind==='system'){
-    const rows=[]
+    const laws=[]
+    let nat
     for(const body of bodies){
       let rest=body.trim()
       while(rest){
         const m=rest.match(/^(?:(?:derive|condition|abbr\s+nat)\s+[^;]+;|(axiom|rule)\s+(\w+)\s*(?:\([^()]*\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
         if(!m)return
+        const digits=m[0].match(/^abbr\s+nat\s*=\s*(\w+)\s*\|\s*(\w+)/)
+        if(digits)nat={zero:digits[1],succ:digits[2]}
         if(m[1]){
-          const rule=deltaWords(m[0],imports)(m[0].indexOf(m[2],m[1].length))?.rule
+          const rule=inference({kind:m[1]==='rule'?'规则':'公理',snippet:m[0],aliases:w.aliases,nat})
           if(!rule)return
-          rows.push('\\mathsf{'+tex(m[2])+'}&\\quad '+rule.tex)
+          laws.push({name:m[2],tex:rule.tex,plain:rule.plain})
         }
         rest=rest.slice(m[0].length).trim()
       }
     }
-    return rows.length?aligned(rows):'$$\\varnothing$$'
+    const lines=laws.map(l=>'\\mathsf{'+tex(l.name)+'}&\\quad '+l.tex)
+    return {laws,tex:lines.length?aligned(lines).slice(2,-2):'\\varnothing'}
   }
   const ops={'->':'\\to','~':'\\neg',box:'\\Box',forall:'\\forall',exists:'\\exists',Bot:'\\bot',Zero:'0','*':'\\cdot'}
   const rules=new Map()
@@ -481,7 +493,7 @@ function definition(w,text,imports=[]){
       }
       choices.push(parts)
     }
-    rows.push({sort,names:slots.get(sort),choices})
+    if(!onlySort||onlySort===sort)rows.push({sort,names:slots.get(sort),choices})
   }
   const lines=rows.map(row=>'\\mathsf{'+tex(row.sort)+'}\\quad '+row.names.map(n=>n.tex).join(',')+
     ' &\\text{::=}\\quad '+row.choices.map(parts=>parts.map(p=>p.tex).join(' ')).join(' \\mid '))
