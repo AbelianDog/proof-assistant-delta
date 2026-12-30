@@ -189,7 +189,6 @@ exports.activate = function(context) {
           if(part.math) math.inline(md,part.text,light,part.text)
           else md.appendText(part.text)
         }
-        if(word.kind==='记号') md.appendCodeblock(word.detail,'delta')
         return new v.Hover(md,range)
       }
       if(word.rule?.label){

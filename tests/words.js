@@ -247,4 +247,19 @@ assert.match(reviewAt('IR extends').production.laws.find(l=>l.name==='Dist').tex
 assert.match(reviewAt('Triples using').production.laws[1].tex,/\\displaystyle/)
 assert.match(guardAt('Formula ::=').production.tex,/\\bot/)
 assert.doesNotMatch(dist.tex,/fresh|display\b/)
+for(const token of ['"forall"', 'forall $v', '"->"', '"="', 'All binder']){
+  assert.deepEqual(guardAt(token).production,guardAt('Formula ::=').production,token)
+}
+assert.deepEqual(reviewAt('"["').production,reviewAt('Triple ::=').production)
+assert.equal(reviewAt('"iff"').rule.tex,reviewAt('Iff(').rule.tex)
+assert.equal(reviewAt('iff (').rule.tex,reviewAt('Iff(').rule.tex)
+assert.deepEqual(guardAt('::= Bot').production,guardAt('Formula ::=').production)
+assert.deepEqual(guardAt('| "forall"').production,guardAt('Formula ::=').production)
+assert.deepEqual(guardAt('"$\\forall$"').production,guardAt('Formula ::=').production)
+assert.deepEqual(guardAt('Term "="').production,guardAt('Term ::=').production)
+assert.deepEqual(reviewAt('ident::BigLetter').production,reviewAt('SetVar ::=').production)
+assert.deepEqual(forms(modal.indexOf('+=')).production.rows,[rows[1]])
+const separator='language SeqLang { Cmd ::= Skip | Cmd ";" Cmd as Seq right 10; }'
+assert.equal(index(separator)(separator.indexOf('";"')).production.rows[0].choices.length,2)
+assert.match(index(named)(named.indexOf('⇒')).production.tex,/\\text\{= \}/)
 console.log('Word information passed')

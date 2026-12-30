@@ -83,7 +83,6 @@ function showWord(node,word,hover=false) {
         node.append(span)
       }
     }
-    if (word.kind==='记号') node.append('\n'+word.detail)
     return
   }
   if (word.definition) {

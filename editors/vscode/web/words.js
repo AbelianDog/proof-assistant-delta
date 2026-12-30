@@ -240,9 +240,11 @@ function deltaWords(source, imports=[], collect) {
       if (at(j)===':=') j=tokens[j+1]?.boundary??tokens.length
       add(k,'参数',i,i+2,null,[t.start,tokens[tokens[j]?.close??j]?.end??source.length])
     }
-    if(k==='as' && at(i+1)?.startsWith('"')) add(at(i+1).slice(1,-1),'记号',i,i+1)
     if (at(i+1)==='::='||(language&&at(i+1)==='+'&&at(i+2)==='=')) {
       const end=t.boundary
+      const marks=new Set()
+      const row={sort:k,language:defs.get(language)?.find(d=>d.kind==='语言')}
+      for(let j=i;j<end;j++)tokens[j].grammarRow=row
       for (let j=i+2;j<end;j++) {
         const name = at(j)
         if (name==='ident' && at(j+1)===':' && at(j+2)===':' && Object.hasOwn(names,at(j+3))) {
@@ -257,15 +259,19 @@ function deltaWords(source, imports=[], collect) {
             for(let n=j;n<=last;n++) tokens[n].family=word
           }
         }
-        if (name.startsWith('"')) add(name.slice(1,-1),'记号',i,end,language)
-        if (at(j-1)==='as' || (['|','::='].includes(at(j-1)) && name!==k && name!=='ident' && /^[A-Za-z_]/.test(name)))
-          {
-            const ctor=add(name,'构造子',i,end,language)
-            if(ctor){
-              ctor.sort=k
-              ctor.language=defs.get(language)?.find(d=>d.kind==='语言')
-            }
+        const mark=name.startsWith('"')&&at(j-1)!=='display'
+        const first=['|','::='].includes(at(j-1))||(j===i+3&&at(i+1)==='+')
+        const ctor=at(j-1)==='as'||(first&&name!==k&&name!=='ident'&&/^[A-Za-z_]/.test(name))
+        if(mark&&marks.has(name))continue
+        if(mark)marks.add(name)
+        if(mark||ctor){
+          const symbol=mark?name.slice(1,-1):name
+          const member=add(symbol,mark?'记号':'构造子',i,end,language)
+          if(member){
+            member.sort=k
+            member.language=defs.get(language)?.find(d=>d.kind==='语言')
           }
+        }
       }
       const sort=at(i+1)==='::='&&add(k,'句法范畴',i,end,language)
       if(sort)sort.language=defs.get(language)?.find(d=>d.kind==='语言')
@@ -279,6 +285,12 @@ function deltaWords(source, imports=[], collect) {
     const last = (block||k==='rule') && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
     const owner = ['axiom','rule'].includes(k)?system:theorem?proof:undefined
     const entry=add(at(n),kinds[k],i,last,owner)
+    if(entry&&k==='abbr'){
+      for(let pos=n+1;pos<last;pos++){
+        if(at(pos)==='as'&&at(pos+1).startsWith('"'))
+          add(at(pos+1).slice(1,-1),'缩写',i,last,owner)
+      }
+    }
     if(entry&&k==='rule')entry.system=defs.get(system)?.find(d=>d.kind==='系统')
     if(entry && block && tokens[j]?.close!==undefined) {
       entry.snippet=source.slice(t.start,tokens[last].end)
@@ -361,8 +373,13 @@ function deltaWords(source, imports=[], collect) {
     let t=tokens[lo-1]
     if (trailing && t?.start===offset && /^[;(),{}]$/.test(t.text)) t=tokens[lo-2]
     if (!t || offset>t.end || (!trailing && offset===t.end) || /^[;(),{}]$/.test(t.text)) return
-    if(t.family) return t.family
-    if(t.hint) return {start:t.start,end:t.end,text:t.text,detail:t.hint}
+    // Resolve the enclosing production even for punctuation, display strings
+    // and repeated mixfix delimiters that do not have a unique symbol entry.
+    const row=t.grammarRow
+    const rowModel=sort=>row?.language?.endLine?
+      deltaWords.definition(row.language,source,imports,sort):undefined
+    if(t.family)return {...t.family,production:rowModel(row.sort)}
+    if(t.hint) return {start:t.start,end:t.end,text:t.text,detail:t.hint,production:row&&rowModel(row.sort)}
     const {start,end,text}=t
     const name = text.replace(/^"|"$/g,'')
     let matches = (defs.get(name)||[]).filter(d=>!d.scope || (start>=d.scope[0] && start<d.scope[1]))
@@ -409,11 +426,12 @@ function deltaWords(source, imports=[], collect) {
     if(definition) detail=entry.grammar||entry.snippet
     const alias=t.alias||(!entry||entry.kind==='记号'?aliases.get(name)||entry?.aliases.get(name):undefined)||
       (entry?.kind==='记号'?[{text:name,math:false}]:undefined)
-    const current=entry?.language&&t.language&&defs.get(t.language)?.find(d=>d.kind==='语言')
-    const parent=current||entry?.language||(definition?entry:null)
-    const model=parent?.endLine?deltaWords.definition(parent,source,imports,entry?.language?(entry.sort||entry.name):null):null
+    const parent=entry?.language||(definition?entry:null)
+    let model
+    if(row)model=rowModel(entry?.kind==='句法范畴'?entry.name:row.sort)
+    else if(parent?.endLine)model=deltaWords.definition(parent,source,imports,entry?.language?(entry.sort||entry.name):null)
     const production=model?.tex!==undefined?model:null
-    return {start,end,text,detail,alias,rule,definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
+    return {start,end,text,detail,alias,rule,definition:!row&&definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
   inspect.atLine=line=>{
     for(const list of defs.values())for(const d of list)
@@ -496,7 +514,7 @@ function definition(w,text,imports=[],onlySort=null){
     return {laws,tex:lines.length?aligned(lines).slice(2,-2):''}
   }
   const rules=new Map()
-  for(const body of bodies)for(const line of body.split(';')){
+  for(const body of bodies)for(const line of body.match(/(?:"[^"]*"|[^";])+/g)||[]){
     if(!line.trim())continue
     const m=line.trim().match(/^(\w+)\s*(::=|\+=)\s*([\s\S]+)$/)
     if(!m||rules.has(m[1])!==(m[2]==='+='))return
@@ -548,10 +566,11 @@ function definition(w,text,imports=[],onlySort=null){
         choices.push(parts)
         continue
       }
-      const [raw,decl]=arm.split(/\s+as\s+/)
+      const [raw,decl]=arm.split(/\s+as\s+(?=\w+[^"]*(?:"[^"]*")?\s*$)/)
       const pattern=raw.replace(/\s+display\s+"[^"]*"\s*$/,'')
       const marked=raw!==pattern?raw.match(/^\w+/)?.[0]:null
-      const alias=decl?.match(/display\s+"\$([^$]+)\$"/)?.[1]
+      const label=decl?.match(/display\s+"([^"]+)"/)?.[1]
+      const alias=label&&displayTex(label.split('$').map((text,i)=>({text,math:i%2===1})))
       const counts=new Map(),parts=[]
       for(const m of pattern.matchAll(/"([^"]+)"|\w+|[^\s]/g)){
         const key=m[1]||m[0]

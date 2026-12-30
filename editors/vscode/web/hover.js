@@ -90,7 +90,7 @@ function parse(s,c){
   if(w.kind==='缩写'&&r)data.mathText='$$'+r.tex+'$$'
   if(w.production?.laws?.length===0)return {src,data,layout:'{title}',md:'{title}',w}
   if(w.production||w.definition)data.mathText=w.production?'$$'+w.production.tex+'$$':deltaWords.definition(w,text,s.imports)
-  const layout=data.mathText?(!w.definition?'{mathText}':'{title}{mathText}'):w.alias?'{alias}'+(w.kind==='记号'?'\n{detail}':''):r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
+  const layout=data.mathText?(!w.definition?'{mathText}':'{title}{mathText}'):w.alias?'{alias}':r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
   const md=(data.mathText||w.alias)?layout:(r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):'{word}\n{detail}')+(s.state?'\n{state}':'')
   return {src,data,layout,md,w}
 }
