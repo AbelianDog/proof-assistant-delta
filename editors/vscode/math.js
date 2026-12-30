@@ -31,6 +31,7 @@ module.exports.block=function(md,tex,light,fallback) {
 
 // VS Code limits each hover MarkdownString. Keep each SVG self-contained.
 module.exports.cards=function(model,light){
+  if(model.laws?.length===0)return []
   const blocks=[]
   function append(tex,plain){
     let image

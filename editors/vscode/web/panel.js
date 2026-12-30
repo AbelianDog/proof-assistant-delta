@@ -22,6 +22,7 @@ function card(title,text,kind='') {
 }
 
 function grammarTable(node,{rows,laws},interactive){
+  if(laws?.length===0)return
   const grid=document.createElement('div')
   grid.className='grammar'
   node.append(grid)
@@ -46,7 +47,6 @@ function grammarTable(node,{rows,laws},interactive){
   }
   if(laws){
     grid.classList.add('laws')
-    if(!laws.length)grid.textContent='∅'
     for(const law of laws){
       span(grid,'grammar-sort').textContent=law.name
       symbol(grid,law)

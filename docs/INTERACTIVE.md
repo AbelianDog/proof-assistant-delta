@@ -36,7 +36,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.4.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.5.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。

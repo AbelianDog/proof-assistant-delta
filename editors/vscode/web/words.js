@@ -366,14 +366,14 @@ function deltaWords(source, imports=[], collect) {
     const current=entry?.language&&t.language&&defs.get(t.language)?.find(d=>d.kind==='语言')
     const parent=current||entry?.language||(definition?entry:null)
     const model=parent?.endLine?deltaWords.definition(parent,source,imports,entry?.language?(entry.sort||entry.name):null):null
-    const production=model?.tex?model:null
+    const production=model?.tex!==undefined?model:null
     return {start,end,text,detail,alias,rule,definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
   inspect.atLine=line=>{
     for(const list of defs.values())for(const d of list)
       if(['语言','系统'].includes(d.kind)&&d.endLine===line){
         const result=definition(d,source,imports)
-        if(result?.tex)return {name:d.name,...result}
+        if(result?.tex!==undefined)return {name:d.name,...result}
       }
   }
   return inspect
@@ -445,7 +445,7 @@ function definition(w,text,imports=[],onlySort=null){
       }
     }
     const lines=laws.map(l=>'\\mathsf{'+tex(l.name)+'}&\\quad '+l.tex)
-    return {laws,tex:lines.length?aligned(lines).slice(2,-2):'\\varnothing'}
+    return {laws,tex:lines.length?aligned(lines).slice(2,-2):''}
   }
   const rules=new Map()
   for(const body of bodies)for(const line of body.split(';')){
