@@ -22,7 +22,7 @@ system RCA0 extends Logic {
         where sigma($q);
         where freshSet($X,$p);
         where freshSet($X,$q);
-        conclude (forall $x, $p iff ~$q) -> (exSet $X, forall $x, $x in $X iff $p);
+        conclude (forall $x, $p iff ~$q) -> (existsSet $X, forall $x, $x in $X iff $p);
     }
 }
 
@@ -51,7 +51,7 @@ system ACA0 extends RCA0 {
     rule Arithmetic($x:Num,$X:SetVar,$p:Fm) {
         where arithmetic($p);
         where freshSet($X,$p);
-        conclude exSet $X, forall $x, $x in $X iff $p;
+        conclude existsSet $X, forall $x, $x in $X iff $p;
     }
 }
 
@@ -68,14 +68,14 @@ implement ACA0.arithmetic {
 // Pair(input,output) belongs to the graph. All variables except F are bound.
 symbol x, y, z : Num;
 symbol R, F : SetVar;
-abbr Total($F:SetVar):Fm = forall x, ex y, Pair(x,y) in $F;
+abbr Total($F:SetVar):Fm = forall x, exists y, Pair(x,y) in $F;
 abbr Functional($F:SetVar):Fm =
     forall x y z, Pair(x,y) in $F -> (Pair(x,z) in $F -> y = z);
 abbr OneToOne($F:SetVar):Fm =
     forall x y z, Pair(x,z) in $F -> (Pair(y,z) in $F -> x = y);
 abbr Injection($F:SetVar):Fm = And(Total($F),And(Functional($F),OneToOne($F)));
 abbr RangeExists($F:SetVar):Fm =
-    exSet R, forall y, y in R iff (ex x, Pair(x,y) in $F);
+    existsSet R, forall y, y in R iff (exists x, Pair(x,y) in $F);
 
 system IR extends RCA0 {
     axiom RangePrinciple: forallSet F, Injection(F) -> RangeExists(F);

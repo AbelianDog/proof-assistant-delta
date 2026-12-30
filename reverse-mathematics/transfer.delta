@@ -41,7 +41,7 @@ lemma schema Induct($x:Num,$p:Fm,$base:Fm,$step:Fm) in ACA0 :
     $base -> ((forall $x, $p -> $step) -> (forall $x, $p)) := Induction
 
 lemma schema Comprehend($x:Num,$X:SetVar,$p:Fm,$q:Fm) in ACA0 :
-    (forall $x, $p iff ~$q) -> (exSet $X, forall $x, $x in $X iff $p) := Delta
+    (forall $x, $p iff ~$q) -> (existsSet $X, forall $x, $x in $X iff $p) := Delta
 
 translation ReadIR: IR -> ACA0 {
     map formula($p:Fm)->Fm { $p }

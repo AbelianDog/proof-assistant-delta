@@ -17,8 +17,10 @@
 [logic.delta](logic.delta) 采用经典 Hilbert 演算，数和集合各有全称量词、概括、实例化、分配规则。数变量可代入数项，集合变量只可代入集合变量。存在量词、合取和双条件均展开成蕴含、假和全称量词。例如
 
 ```delta
-exSet R, forall y, y in R iff (ex x, Pair(x,y) in F)
+existsSet R, forall y, y in R iff (exists x, Pair(x,y) in F)
 ```
+
+数变量用 `forall` 和 `exists`，集合变量用 `forallSet` 和 `existsSet`。两类全称记号都显示为 ∀，两类存在记号都显示为 ∃。
 
 整句断言存在一个集合 R，其元素恰是图 F 中出现的第二坐标。Pair 是数项缩写，展开为 (x+y)²+x。图使用先输入、后输出的顺序。尚未在 RCA₀ 内证明这个配对项的单射性。
 

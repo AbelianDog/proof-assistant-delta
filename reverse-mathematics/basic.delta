@@ -23,9 +23,9 @@ lemma schema Double($p:Fm) in Logic : $p iff ~(~$p) :=
     (($p -> ~(~$p)) -> ~(~(~$p) -> $p)) -> ~(~(~$p) -> $p) by MP Logic.Flip 1
     $p iff ~(~$p) by Logic.Apply 3 2
 
-theorem Copy in RCA0 : exSet R, forall x, x in R iff x in F :=
-    (forall x, x in F iff ~(~(x in F))) -> (exSet R, forall x, x in R iff x in F) by Delta
-    exSet R, forall x, x in R iff x in F by MP 1 (Gen Logic.Double)
+theorem Copy in RCA0 : existsSet R, forall x, x in R iff x in F :=
+    (forall x, x in F iff ~(~(x in F))) -> (existsSet R, forall x, x in R iff x in F) by Delta
+    existsSet R, forall x, x in R iff x in F by MP 1 (Gen Logic.Double)
 
 theorem AddLeftZero in RCA0 : forall x, 0 + x = x :=
     0 + 0 = 0 by AddZero

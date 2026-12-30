@@ -1,15 +1,15 @@
 import "basic.delta";
 import "graph.delta";
 
-theorem MakeGraph in RCA0 : exSet G, forall a, a in G iff Edge(a,P) :=
+theorem MakeGraph in RCA0 : existsSet G, forall a, a in G iff Edge(a,P) :=
     (forall a, Edge(a,P) iff ~(~(Edge(a,P)))) ->
-        (exSet G, forall a, a in G iff Edge(a,P)) by Delta
-    exSet G, forall a, a in G iff Edge(a,P) by MP 1 (Gen Logic.Double)
+        (existsSet G, forall a, a in G iff Edge(a,P)) by Delta
+    existsSet G, forall a, a in G iff Edge(a,P) by MP 1 (Gen Logic.Double)
 
-theorem EvenPart in RCA0 : exSet E, forall n, n in E iff n + n in R :=
+theorem EvenPart in RCA0 : existsSet E, forall n, n in E iff n + n in R :=
     (forall n, n + n in R iff ~(~(n + n in R))) ->
-        (exSet E, forall n, n in E iff n + n in R) by Delta
-    exSet E, forall n, n in E iff n + n in R by MP 1 (Gen Logic.Double)
+        (existsSet E, forall n, n in E iff n + n in R) by Delta
+    existsSet E, forall n, n in E iff n + n in R by MP 1 (Gen Logic.Double)
 
 theorem UseRange in IR : Injection(G) -> RangeExists(G) :=
     (forallSet F, Injection(F) -> RangeExists(F)) -> (Injection(G) -> RangeExists(G)) by SpecSet with $t := G
