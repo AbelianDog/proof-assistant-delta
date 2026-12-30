@@ -87,8 +87,9 @@ function parse(s,c){
   const words=label.split(' '),name=words.pop()
   const data={...w,title:s.title||w.text,word:w.text,name:name||w.text,kind:words.join(' ')||w.kind||'',formula:r?.tex,alias:w.alias?.map(p=>p.math?'$'+p.text+'$':p.text).join(''),note:r?.note,state:s.state}
   for(const k of ['premises','conclusion','conditions','plain'])data[k]=r?.[k]
+  if(w.kind==='缩写'&&r)data.mathText='$$'+r.tex+'$$'
   if(w.production||w.definition)data.mathText=w.production?'$$'+w.production.tex+'$$':deltaWords.definition(w,text,s.imports)
-  const layout=data.mathText?(w.kind==='句法范畴'?'{mathText}':'{title}{mathText}'):w.alias?'{alias}'+(w.kind==='记号'?'\n{detail}':''):r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
+  const layout=data.mathText?(!w.definition?'{mathText}':'{title}{mathText}'):w.alias?'{alias}'+(w.kind==='记号'?'\n{detail}':''):r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
   const md=(data.mathText||w.alias)?layout:(r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):'{word}\n{detail}')+(s.state?'\n{state}':'')
   return {src,data,layout,md,w}
 }

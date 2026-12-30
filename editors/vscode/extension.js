@@ -174,9 +174,12 @@ exports.activate = function(context) {
       const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
       const math=require('./math')
       if(word.production){
-        if(word.kind!=='句法范畴')md.appendText(word.text)
-        math.block(md,word.production.tex,light,word.detail)
-        return new v.Hover(md,range)
+        const cards=math.cards(word.production,light).map(({image,plain})=>{
+          const card=new v.MarkdownString()
+          return image?card.appendMarkdown(image):card.appendText(plain)
+        })
+        if(word.definition)cards.unshift(md.appendText(word.text))
+        return new v.Hover(cards,range)
       }
       if(word.alias) {
         for(const part of word.alias) {
@@ -186,7 +189,7 @@ exports.activate = function(context) {
         if(word.kind==='记号') md.appendCodeblock(word.detail,'delta')
         return new v.Hover(md,range)
       }
-      md.appendText(word.rule?.label || word.text)
+      if(word.kind!=='缩写'||!word.rule)md.appendText(word.rule?.label || word.text)
       if (word.rule) {
         math.block(md,word.rule.tex,light,word.rule.plain)
         md.appendMarkdown('\n\n')

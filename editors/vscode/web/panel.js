@@ -69,7 +69,7 @@ function grammarTable(node,{rows,laws},interactive){
 }
 function showWord(node,word,hover=false) {
   if(word.production){
-    if(word.kind!=='句法范畴')showRuleTitle(node,{label:(word.production.laws?'System ':'Language ')+word.text})
+    if(word.definition)showRuleTitle(node,{label:(word.production.laws?'System ':'Language ')+word.text})
     grammarTable(node,word.production,false)
     return
   }
@@ -94,7 +94,7 @@ function showWord(node,word,hover=false) {
   if (window.designer) return window.designer.format(node,word,hover)
   if (hover && !word.rule) node.append(word.text+' · ')
   if (!word.rule) { node.append(word.detail); return }
-  showRuleTitle(node,word.rule)
+  if(word.rule.label)showRuleTitle(node,word.rule)
   showMath(node,word.rule)
 }
 function showRuleTitle(node,rule) {

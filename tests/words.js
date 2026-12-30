@@ -196,4 +196,19 @@ assert.match(systemCard.laws[0].tex,/\\Box/)
 assert.match(systemCard.laws[1].tex,/\\dfrac/)
 assert.ok(render(systemCard.tex,false))
 assert.ok(katex.renderToString(systemCard.tex,{output:'mathml'}))
+const execution=fs.readFileSync(path.join(__dirname,'../examples/execution.delta'),'utf8')
+const tableIndex=index(execution)
+const tableWord=name=>tableIndex(execution.indexOf(name))
+assert.deepEqual(tableWord('Book').production.rows.map(r=>r.sort),['Data'])
+assert.deepEqual(tableWord('Audit').production.laws.map(l=>l.name),['ReadFirst','ReadSecond'])
+assert.match(tableWord('Audit').production.laws[1].tex,/different/)
+for(const name of ['Tables','Book','Audit']){
+  const blocks=render.cards(tableWord(name).production,false)
+  assert.ok(blocks.length>1&&blocks.every(b=>b.image&&b.image.length<95000),name)
+}
+for(const name of ['Record','Program']){
+  const rule=tableWord(name).rule
+  assert.match(rule.tex,/:=/)
+  assert.ok(render(rule.tex,false).length<95000)
+}
 console.log('Word information passed')

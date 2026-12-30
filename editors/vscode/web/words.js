@@ -6,7 +6,12 @@ function inference(entry) {
   const premises=[],conditions=[]
   let bottom
   const bar=kind==='规则'||entry.schema
-  if(entry.statement) {
+  if(kind==='缩写'){
+    const m=source.match(/^abbr ([\w.]+)(?:\s*\(([^()]*)\))?\s*:\s*[\w.]+\s*=\s*(.+);$/)
+    if(!m)return
+    const args=m[2]?.match(/\$\w+/g)||[]
+    bottom=m[1]+(args.length?'('+args.join(',')+')':'')+' := '+m[3]
+  } else if(entry.statement) {
     bottom=entry.statement
     premises.push(...entry.premises)
     if(entry.context) {
@@ -195,7 +200,7 @@ function deltaWords(source, imports=[], collect) {
       add(k,'参数',i,i+2,null,[t.start,tokens[tokens[j]?.close??j]?.end??source.length])
     }
     if(k==='as' && at(i+1)?.startsWith('"')) add(at(i+1).slice(1,-1),'记号',i,i+1)
-    if (at(i+1)==='::=') {
+    if (at(i+1)==='::='||(language&&at(i+1)==='+'&&at(i+2)==='=')) {
       const end=t.boundary
       for (let j=i+2;j<end;j++) {
         const name = at(j)
@@ -213,9 +218,15 @@ function deltaWords(source, imports=[], collect) {
         }
         if (name.startsWith('"')) add(name.slice(1,-1),'记号',i,end,language)
         if (at(j-1)==='as' || (['|','::='].includes(at(j-1)) && name!==k && name!=='ident' && /^[A-Za-z_]/.test(name)))
-          add(name,'构造子',i,end,language)
+          {
+            const ctor=add(name,'构造子',i,end,language)
+            if(ctor){
+              ctor.sort=k
+              ctor.language=defs.get(language)?.find(d=>d.kind==='语言')
+            }
+          }
       }
-      const sort=add(k,'句法范畴',i,end,language)
+      const sort=at(i+1)==='::='&&add(k,'句法范畴',i,end,language)
       if(sort)sort.language=defs.get(language)?.find(d=>d.kind==='语言')
     }
     if (!Object.hasOwn(kinds,k) || (theorem && !proofHeader)) continue
@@ -341,7 +352,7 @@ function deltaWords(source, imports=[], collect) {
         f.language+'.'+f.sort+' · ident::'+f.kind+(f.indexed?'[nat]':'')+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
     const rule=matches.length===1?inference(matches[0]):undefined
-    if(rule) {
+    if(rule&&matches[0].kind!=='缩写') {
       const d=matches[0]
       const title={规则:'Rule',公理:'Axiom',定理:'Theorem',引理:'Lemma',命题:'Proposition',证明:'Theorem'}[d.kind]
       rule.label=title+(d.schema?' Schema ':' ')+[d.module,d.owner,d.name].filter(Boolean).join('.')
@@ -353,7 +364,7 @@ function deltaWords(source, imports=[], collect) {
       (entry?.kind==='记号'?[{text:name,math:false}]:undefined)
     const current=entry?.language&&t.language&&defs.get(t.language)?.find(d=>d.kind==='语言')
     const parent=current||entry?.language||(definition?entry:null)
-    const model=parent?.endLine?deltaWords.definition(parent,source,imports,entry?.language?entry.name:null):null
+    const model=parent?.endLine?deltaWords.definition(parent,source,imports,entry?.language?(entry.sort||entry.name):null):null
     const production=model?.tex?model:null
     return {start,end,text,detail,alias,rule,definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
@@ -408,7 +419,19 @@ function definition(w,text,imports=[],onlySort=null){
     for(const body of bodies){
       let rest=body.trim()
       while(rest){
-        const m=rest.match(/^(?:(?:derive|condition|abbr\s+nat)\s+[^;]+;|(axiom|rule)\s+(\w+)\s*(?:\([^()]*\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
+        // A condition may contain nested match blocks and internal semicolons.
+        if(/^condition\b/.test(rest)){
+          let depth=0,end=0
+          for(const token of rest.matchAll(/"[^"]*"|[{};]/g)){
+            if(token[0]==='{')depth++
+            if(token[0]==='}')depth--
+            if(!depth&&['}',';'].includes(token[0])){end=token.index+1;break}
+          }
+          if(!end)return
+          rest=rest.slice(end).trim()
+          continue
+        }
+        const m=rest.match(/^(?:(?:derive|abbr\s+nat)\s+[^;]+;|(axiom|rule)\s+(\w+)\s*(?:\([^()]*\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
         if(!m)return
         const digits=m[0].match(/^abbr\s+nat\s*=\s*(\w+)\s*\|\s*(\w+)/)
         if(digits)nat={zero:digits[1],succ:digits[2]}
