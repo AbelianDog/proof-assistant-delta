@@ -215,3 +215,5 @@ proof Changed in Target := transfer Target.Pair via After solving {
 导出文件 delta-hover.json 保存设计以及各例的原始字段供审阅，也可在设计室重新导入。它不会改动正在使用的扩展或网页面板。设计室使用浏览器数学排版，VS Code 的 Markdown、主题、MathJax 和核验行信息只能近似预览。
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
+
+在“声明”分类中，语言和系统样例提供可编辑的“数学定义”字段。用 $…$ 和 $$…$$ 分别排版行内公式和独立公式。把模板换为 {snippet} 可以对照源码。设计室仅对能识别的简单产生式、继承、derive、公理和规则生成说明，其余情况保留原提示。这是设计预览，不改变正式悬停。

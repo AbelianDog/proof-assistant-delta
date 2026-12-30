@@ -1,4 +1,4 @@
-﻿'use strict'
+'use strict'
 ;(()=>{
 const $=id=>document.getElementById(id)
 function add(parent,tag,text,cls){
@@ -31,8 +31,8 @@ example('旧版 proof','proof «Demo» in PC : A := Given;')
 group='声明'
 const lang='language Logic { F ::= Atom | F "->" F as Imp right 20; }'
 for(const [name,text] of [
- ['语言 · BNF',lang.replace('Logic','«Logic»')],['语言 · 完整定义','language «Child» extends Parent { F += Bot; }'],
- ['系统','system «PC» using Logic {\n  derive F;\n  axiom Given: Atom;\n}'],['继承系统','system «PA» extends Logic { axiom Base: Zero = Zero; }'],
+ ['语言 · BNF','language «Logic» {\n  F ::= ident::BigLetter | "~" F as Neg prefix 40\n      | F "->" F as Imp right 20;\n}'],['语言 · 完整定义','language «Child» extends Parent { F += Bot; }'],
+ ['系统','system «PC» using Logic {\n  derive F;\n  axiom K($p:F,$q:F): $p -> ($q -> $p);\n  rule MP($p:F,$q:F) {\n    premise $p;\n    premise $p -> $q;\n    conclude $q;\n  }\n}'],['继承系统','system «PA» extends FOL { axiom AddZero($a:Term): $a + 0 = $a; }'],
  ['句法范畴',lang.replace('F ::=','«F» ::=')],['构造子',lang.replace('Imp','«Imp»')],
  ['参数','axiom Id(«$p»:F): $p -> $p;'],['表达式 · 声明位置','expr «$p»:F = Atom;'],['表达式 · 引用位置','expr $p:F = Atom;\nprint «$p»;'],
  ['缩写','abbr «Not»($p:F):F = $p -> Bot;'],['模块','module «Arithmetic»;'],
@@ -65,7 +65,67 @@ example('未找到声明','«Unresolved»')
 group='关键字与接口'
 for(const k of 'theorem lemma proposition scheme schema language system derive using extends rule condition fresh instance display axiom premise conclude proof by in translation fold transfer via solving ? auto expr abbr module import as nat ident right left prefix ::= :='.split(' '))
   example(k,'«'+k+'»')
-const fields={word:'词',kind:'类别',name:'限定名',detail:'详细信息',formula:'公式',alias:'别名',note:'注解',state:'核验行',owner:'所属',row:'行号',file:'文件',snippet:'源码',premises:'前提',conclusion:'结论',conditions:'侧条件',plain:'纯文本',grammar:'文法'}
+// A small, conservative presentation grammar for the design samples.
+function definition(w){
+  const src=w.snippet.replace(/\/\/[^\n]*/g,'')
+  const header=src.match(/^(language|system)\s+[\w.]+(?:\s+(using|extends)\s+([\w.]+))?\s*\{([\s\S]*)\}$/)
+  if(!header)return
+  const [,kind,relation,baseName,body]=header
+  const lines=[]
+  if(kind==='language'){
+    if(relation==='extends')lines.push('保留 '+baseName+' 的全部构造，另加下列生成方式。')
+    const families={BigLetter:'大写字母',SmallLetter:'小写字母',SmallWord:'小写字母串',BigWord:'大写字母串'}
+    for(const part of body.split(';')){
+      if(!part.trim())continue
+      const m=part.trim().match(/^(\w+)\s*(::=|\+=)\s*([\s\S]+)$/)
+      if(!m)return
+      const [,sort,op,rhs]=m
+      const terms=[],notation=[]
+      for(const arm of rhs.split('|')){
+        const text=arm.trim(),id=text.match(/^ident::(\w+)$/)
+        if(id&&families[id[1]])terms.push('每个'+families[id[1]]+'都属于 $'+sort+'$。')
+        else if(/^[A-Za-z]\w*$/.test(text)&&!body.match(new RegExp('\\b'+text+'\\s*(::=|\\+=)')))
+          terms.push('$\\mathrm{'+text+'}$ 属于 $'+sort+'$。')
+        else {
+          const a=text.match(/^(?:(\w+)\s+)?"([^"]+)"\s+(\w+)\s+as\s+\w+\s+(prefix|left|right|non)\s+(\d+)$/)
+          if(!a||a[3]!==sort||(a[1]&&a[1]!==sort))return
+          const sym=({'~':'\\neg','->':'\\to','+':'+','*':'\\cdot'})[a[2]]
+          if(!sym)return
+          terms.push(a[1]?'若 $p,q\\in '+sort+'$，则 $p '+sym+' q\\in '+sort+'$。':'若 $p\\in '+sort+'$，则 $'+sym+' p\\in '+sort+'$。')
+          if(a[4]!=='prefix')notation.push('$'+sym+'$ '+({right:'右结合',left:'左结合',non:'不可连续使用'})[a[4]]+'，优先级为 '+a[5]+'。')
+          else notation.push('$'+sym+'$ 的优先级为 '+a[5]+'。')
+        }
+      }
+      lines.push(op==='::='?'$'+sort+'$ 中的式子由以下规则经有限步生成。':'扩充 $'+sort+'$。',...terms)
+      if(notation.length)lines.push('','记号约定',...notation)
+    }
+  }else{
+    if(relation==='using')lines.push('采用语言 '+baseName+'。')
+    if(relation==='extends')lines.push('继承 '+baseName+' 的全部公理与规则。以下只列新增部分。')
+    let rest=body.trim()
+    while(rest){
+      const part=rest.match(/^(?:derive\s+([\w.]+)\s*;|(axiom|rule)\s+(\w+)\s*(?:\(([^()]*)\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
+      if(!part)return
+      if(part[1])lines.push('推导的结论限于 $'+part[1]+'$。')
+      else{
+        const rule=deltaWords(src)(src.indexOf(rest)+part[0].indexOf(part[3],part[2].length))?.rule
+        if(!rule)return
+        const sorts=new Map()
+        for(const field of (part[4]||'').split(',').filter(Boolean)){
+          const pair=field.trim().match(/^\$(\w+)\s*:\s*([\w.]+)$/)
+          if(!pair)return
+          if(!sorts.has(pair[2]))sorts.set(pair[2],[])
+          sorts.get(pair[2]).push(pair[1])
+        }
+        const params=[...sorts].map(([ty,vars])=>vars.join(',')+'\\in '+(ty.length>1?'\\mathrm{'+ty+'}':ty))
+        lines.push((part[2]==='axiom'?'公理 ':'推理规则 ')+part[3]+(params.length?'　任取 $'+params.join(',\\;')+'$。':''),'$$'+rule.tex+'$$')
+      }
+      rest=rest.slice(part[0].length).trim()
+    }
+  }
+  return lines.join('\n')
+}
+const fields={mathText:'数学定义',word:'词',kind:'类别',name:'限定名',detail:'详细信息',formula:'公式',alias:'别名',note:'注解',state:'核验行',owner:'所属',row:'行号',file:'文件',snippet:'源码',premises:'前提',conclusion:'结论',conditions:'侧条件',plain:'纯文本',grammar:'文法'}
 const base={bg:'#203344',ink:'#eaf3f6',mark:'#a6ead7',size:14,heading:18,math:21,padding:15,radius:6,align:'left'}
 const captions=['背景','文字','高亮','正文','标题','公式','内边距','圆角','对齐']
 const format='delta-hover/1'
@@ -83,8 +143,9 @@ function parse(s,c){
   const words=label.split(' '),name=words.pop()
   const data={...w,word:w.text,name:name||w.text,kind:words.join(' ')||w.kind||'',formula:r?.tex,alias:w.alias?.map(p=>p.math?'$'+p.text+'$':p.text).join(''),note:r?.note,state:s.state}
   for(const k of ['premises','conclusion','conditions','plain'])data[k]=r?.[k]
-  const layout=w.alias?'{alias}'+(w.kind==='记号'?'\n{detail}':''):r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
-  const md=w.alias?layout:(r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):'{word}\n{detail}')+(s.state?'\n{state}':'')
+  if(w.definition)data.mathText=definition(w)
+  const layout=data.mathText?'{kind} {word}\n\n{mathText}':w.alias?'{alias}'+(w.kind==='记号'?'\n{detail}':''):r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
+  const md=(data.mathText||w.alias)?layout:(r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):'{word}\n{detail}')+(s.state?'\n{state}':'')
   return {src,data,layout,md,w}
 }
 function math(node,tex,fallback){
@@ -102,7 +163,15 @@ function paint(node,p,c){
     const key=part.slice(1,-1)
     if(!/^\{\w+\}$/.test(part)||!Object.hasOwn(fields,key)){node.append(part);continue}
     const value=String(data[key]??'')
-    if(key==='formula'){
+    if(key==='mathText'){
+      for(const segment of value.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g)){
+        if(!segment.startsWith('$')){node.append(segment);continue}
+        const block=segment.startsWith('$$'),n=block?2:1
+        const span=add(node,'span',null,block?'formula':null)
+        if(block)span.style.fontSize=st.math+'px'
+        math(span,segment.slice(n,-n))
+      }
+    }else if(key==='formula'){
       const box=add(node,'span',null,'formula')
       box.style.fontSize=st.math+'px'
       math(box,value,data.plain)
@@ -163,7 +232,7 @@ function edit(){
   $('src').value=current.src
   $('external').hidden=!s.imports.length
   $('external').textContent=s.imports.map(i=>i.file+'\n'+i.text).join('\n')
-  $('key').value=current.w?.rule?'formula':current.w?.alias?'alias':'detail'
+  $('key').value=current.data?.mathText?'mathText':current.w?.rule?'formula':current.w?.alias?'alias':'detail'
   fieldValue()
   styleValues()
   paint($('live'),current,c)
@@ -272,4 +341,5 @@ $('file').onchange=async e=>{
 }
 try{cfg=read(localStorage.getItem(format))}catch{}
 render();edit()
+if(location.hash==='#definitions')$('tabs').children[2].click()
 })()
