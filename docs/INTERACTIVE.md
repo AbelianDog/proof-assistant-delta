@@ -2,7 +2,7 @@
 
 ## 0.55.0 快速开始
 
-打开 [grammar.delta](../examples/grammar.delta) 后按 Ctrl+↓，在语言声明的结束行查看文法。悬停语言名只显示文法，在面板中指向符号或按 Tab 聚焦可读到 phi: Formula 等信息。推进到下一条声明即切换。
+打开 [grammar.delta](../examples/grammar.delta) 后按 Ctrl+↓，在语言声明的结束行查看文法。标识符类别以三个示例和省略号表示。例如 ident::Greek 显示为 α, β, γ, …。这些示例只用于排版，不声明对象符号。悬停语言名只显示文法，在面板中指向符号或按 Tab 聚焦可读到 phi: Formula 等信息。推进到下一条声明即切换。
 
 标识符类别 ident::Greek 接受 24 个希腊字母英文名，全小写或仅首字母大写。alpha 与 Alpha 是不同标识符。ident::Greek[nat] 还可写 Beta2。源码和核验保留 ASCII，提示中的希腊字形仅用于显示。
 

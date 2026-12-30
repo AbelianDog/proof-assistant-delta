@@ -447,7 +447,22 @@ function definition(w,text,imports=[]){
     for(const arm of arms){
       const id=arm.match(/^ident::(\w+)(\s*\[nat\])?$/)
       if(id){
-        choices.push([{tex:'\\mathsf{'+tex(id[1])+'}'+(id[2]?'_{i}':'')}])
+        const examples={
+          SmallLetter:['a','b','c'],BigLetter:['A','B','C'],
+          SmallWord:['ab','cd','ef'],BigWord:['AB','CD','EF'],
+          Capitalized:['Ab','Cd','Ef'],Any:['a','B','word'],
+          Greek:['alpha','beta','gamma']
+        }
+        if(!Object.hasOwn(examples,id[1]))return
+        const parts=[]
+        examples[id[1]].forEach((name,i)=>{
+          if(i)parts.push({tex:',\\,'})
+          const key=name+(id[2]?i:'')
+          const glyph=id[1]==='Greek'?'\\'+name:name.length>1?'\\mathrm{'+name+'}':name
+          parts.push({key,sort,tex:glyph+(id[2]?'_{'+i+'}':'')})
+        })
+        parts.push({tex:',\\,\\ldots'})
+        choices.push(parts)
         continue
       }
       const [pattern,decl]=arm.split(/\s+as\s+/)

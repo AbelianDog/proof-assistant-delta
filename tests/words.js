@@ -166,4 +166,12 @@ assert.match(index(demo)(demo.indexOf('Start')).rule.tex,/α.*Β/)
 assert.equal(index(demo).atLine(5),undefined)
 assert.equal(index(demo).atLine(6).rows[1].choices[0][0].sort,'Prop')
 assert.equal(index('// ident::Greek\nalpha')(16).alias,undefined)
+const exampleGrammar=index(demo)(demo.indexOf('Modal')).production
+assert.doesNotMatch(exampleGrammar.tex,/SmallLetter|Greek/)
+assert.deepEqual(exampleGrammar.rows[0].choices.map(parts=>parts.filter(p=>p.sort==='Prop').map(p=>p.key)),
+  [['a','b','c'],['alpha','beta','gamma']])
+assert.equal(exampleGrammar.tex.match(/\\ldots/g).length,2)
+assert.match(index(greek).atLine(1).rows[0].choices[0][2].tex,/\\beta_\{1\}/)
+assert.ok(render(exampleGrammar.tex,false))
+assert.ok(katex.renderToString(exampleGrammar.tex,{output:'mathml'}))
 console.log('Word information passed')
