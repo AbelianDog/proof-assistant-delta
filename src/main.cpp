@@ -147,7 +147,18 @@ struct Runtime : WitnessIO {
     using NameTest=bool (*)(const string&);
     static bool small(char c){return c>='a'&&c<='z';}
     static bool big(char c){return c>='A'&&c<='Z';}
+    static bool greekName(const string& n){
+        static const set<string> letters={
+            "alpha","beta","gamma","delta","epsilon","zeta","eta","theta",
+            "iota","kappa","lambda","mu","nu","xi","omicron","pi",
+            "rho","sigma","tau","upsilon","phi","chi","psi","omega"
+        };
+        string key=n;
+        if(!key.empty()&&big(key[0]))key[0]+='a'-'A';
+        return letters.count(key);
+    }
     const map<string,NameTest> nameTests={
+        {"Greek",greekName},
         {"SmallLetter",[](const string& n){return n.size()==1&&small(n[0]);}},
         {"BigLetter",[](const string& n){return n.size()==1&&big(n[0]);}},
         {"SmallWord",[](const string& n){return all_of(n.begin(),n.end(),small);}},

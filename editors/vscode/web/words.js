@@ -106,9 +106,9 @@ function deltaWords(source, imports=[], collect) {
   const kinds = {theorem:'定理',lemma:'引理',proposition:'命题',language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
     translation:'翻译',tactic:'策略',ruleset:'规则集',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
   const tokens = [], defs = new Map(), stack = [], families = []
-  const descriptions = {BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
+  const descriptions = {Greek:'希腊字母英文名，如 alpha、Beta',BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
     BigWord:'全大写字母的词',SmallWord:'全小写字母的词',Capitalized:'首字母大写，其后为小写字母',Any:'以字母开头的标识符'}
-  const names = {SmallLetter:/^[a-z]$/,BigLetter:/^[A-Z]$/,SmallWord:/^[a-z]+$/,
+  const names = {Greek:{test:n=>/^[A-Za-z]+$/.test(n)&&!!greekTex(n)},SmallLetter:/^[a-z]$/,BigLetter:/^[A-Z]$/,SmallWord:/^[a-z]+$/,
     BigWord:/^[A-Z]+$/,Capitalized:/^[A-Z][a-z]+$/,Any:/^[a-zA-Z]/}
   let row = 1
   for (const m of source.matchAll(/\/\/[^\r\n]*|"[^"\r\n]*"?|\n|\$?[a-zA-Z_][\w.]*|\d+|::=|:=|->|=>|[^\s]/gu)) {
@@ -137,6 +137,14 @@ function deltaWords(source, imports=[], collect) {
   }
   const at = i => tokens[i]?.text
   const aliases=new Map()
+  const greekSources=[source,...imports.map(i=>i.text)].map(s=>s.replace(/"[^"\n]*"|\/\/[^\n]*/g,' '))
+  if(greekSources.some(s=>/ident\s*::\s*Greek\b/.test(s))){
+    const indexed=greekSources.some(s=>/ident\s*::\s*Greek\s*\[\s*nat\s*\]/.test(s))
+    for(const {text} of tokens){
+      const glyph=greekTex(text)
+      if(glyph&&(indexed||!/\d/.test(text)))aliases.set(text,[{text:glyph,math:true}])
+    }
+  }
   for(let i=0;i<tokens.length;i++) {
     if(at(i)!=='display' || !at(i+1)?.startsWith('"')) continue
     let j=i-1
@@ -219,6 +227,7 @@ function deltaWords(source, imports=[], collect) {
     const entry=add(at(n),kinds[k],i,last,owner)
     if(entry && block && tokens[j]?.close!==undefined) {
       entry.snippet=source.slice(t.start,tokens[last].end)
+      entry.endLine=tokens[last].row
       if(k==='language' && j===n+1) {
         const body=tokens.slice(j+1,last).map(x=>x.text)
         const sorts=new Set(body.filter((_,i)=>body[i+1]==='::='))
@@ -287,7 +296,7 @@ function deltaWords(source, imports=[], collect) {
   // Local notation wins. Never choose between conflicting imported displays.
   for (const [symbol,parts] of importedMarks)
     if (parts && !aliases.has(symbol)) aliases.set(symbol,parts)
-  return function inspect(offset, trailing=false) {
+  function inspect(offset, trailing=false) {
     let lo=0, hi=tokens.length
     while (lo<hi) {
       const mid=(lo+hi)>>>1
@@ -334,11 +343,142 @@ function deltaWords(source, imports=[], collect) {
     const entry=matches.length===1?matches[0]:null
     const definition=entry && ['系统','语言'].includes(entry.kind)
     if(definition) detail=entry.grammar||entry.snippet
-    const alias=t.alias||aliases.get(name)||entry?.aliases.get(name)||
+    const alias=t.alias||(!entry||entry.kind==='记号'?aliases.get(name)||entry?.aliases.get(name):undefined)||
       (entry?.kind==='记号'?[{text:name,math:false}]:undefined)
-    return {start,end,text,detail,alias,rule,definition,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
+    const model=entry?.kind==='语言' && entry.endLine ? deltaWords.definition(entry,source,imports):null
+    const production=model?.rows?model:null
+    return {start,end,text,detail,alias,rule,definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
+  inspect.atLine=line=>{
+    for(const list of defs.values())for(const d of list)
+      if(d.kind==='语言'&&d.endLine===line){
+        const result=definition(d,source,imports)
+        if(result?.rows)return {name:d.name,rows:result.rows}
+      }
+  }
+  return inspect
 }
 deltaWords.sameSources=(a,b)=>a?.length===b.length && b.every((d,i)=>
   d.file===a[i].file && d.text===a[i].text)
 if (typeof module!=='undefined') module.exports=deltaWords
+
+// Display only. Resolve the entire chain before printing any production.
+function definition(w,text,imports=[]){
+  const kind=w.kind==='语言'?'language':'system'
+  const clean=s=>s.replace(/"[^"\n]*"|\/\/[^\n]*/g,v=>v.startsWith('/')?'':v)
+  const sources=[clean(text),...imports.map(i=>clean(i.text))]
+  const bodies=[],seen=new Set()
+  let src=clean(w.snippet)
+  while(src){
+    const m=src.match(/^(language|system)\s+([\w.]+)(?:\s+scoped)?(?:\s+(using|extends)\s+([\w.]+))?\s*\{([\s\S]*)\}$/)
+    if(!m||seen.has(m[2]))return
+    seen.add(m[2])
+    bodies.unshift(m[5])
+    if(m[3]!=='extends')break
+    const parents=[]
+    for(const file of sources){
+      for(const h of file.matchAll(/\b(language|system)\s+([\w.]+)(?:\s+scoped)?(?:\s+(?:using|extends)\s+[\w.]+)?\s*\{/g)){
+        if(h[1]!==kind||h[2]!==m[4])continue
+        let depth=1
+        for(const token of file.slice(h.index+h[0].length).matchAll(/"[^"\n]*"|[{}]/g)){
+          if(token[0]==='{')depth++
+          if(token[0]==='}'&&!--depth){
+            parents.push(file.slice(h.index,h.index+h[0].length+token.index+1))
+            break
+          }
+        }
+      }
+    }
+    if(parents.length!==1)return '〔缺少唯一的完整定义 · '+m[4]+'〕'
+    src=parents[0]
+  }
+  const tex=s=>s.replace(/_/g,'\\_')
+  const aligned=rows=>'$$\\begin{array}{rl}'+rows.join(' \\\\ ')+'\\end{array}$$'
+  if(kind==='system'){
+    const rows=[]
+    for(const body of bodies){
+      let rest=body.trim()
+      while(rest){
+        const m=rest.match(/^(?:(?:derive|condition|abbr\s+nat)\s+[^;]+;|(axiom|rule)\s+(\w+)\s*(?:\([^()]*\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
+        if(!m)return
+        if(m[1]){
+          const rule=deltaWords(m[0],imports)(m[0].indexOf(m[2],m[1].length))?.rule
+          if(!rule)return
+          rows.push('\\mathsf{'+tex(m[2])+'}&\\quad '+rule.tex)
+        }
+        rest=rest.slice(m[0].length).trim()
+      }
+    }
+    return rows.length?aligned(rows):'$$\\varnothing$$'
+  }
+  const ops={'->':'\\to','~':'\\neg',box:'\\Box',forall:'\\forall',exists:'\\exists',Bot:'\\bot',Zero:'0','*':'\\cdot'}
+  const rules=new Map()
+  for(const body of bodies)for(const line of body.split(';')){
+    if(!line.trim())continue
+    const m=line.trim().match(/^(\w+)\s*(::=|\+=)\s*([\s\S]+)$/)
+    if(!m||rules.has(m[1])!==(m[2]==='+='))return
+    const arms=rules.get(m[1])||[]
+    for(const chunk of m[3].match(/(?:"[^"]*"|[^"|])+/g)||[]){
+      const raw=chunk.trim()
+      if(!raw)continue
+      if(!/^ident::/.test(raw)&&!/^["\w]/.test(raw))return
+      arms.push(raw)
+    }
+    rules.set(m[1],arms)
+  }
+  const preferred={Var:'x y z',Name:'x y z',Num:'x y z',SetVar:'X Y Z',Term:'t u v',Fm:'phi psi chi',F:'phi psi chi',Formula:'phi psi chi',Prop:'p q r',Expr:'M N L'}
+  const used=new Set(),slots=new Map()
+  function slot(sort,i){
+    if(!slots.has(sort))slots.set(sort,[])
+    const list=slots.get(sort)
+    if(!list[i]){
+      const series=(Object.hasOwn(preferred,sort)?preferred[sort]:sort[0].toLowerCase()).split(' ')
+      let key=series.find(n=>!used.has(n)),j=1
+      while(!key||used.has(key))key=series[0]+j++
+      used.add(key)
+      list.push({sort,key,tex:greekTex(key)||key.replace(/(\d+)$/,'_{$1}')})
+    }
+    return list[i]
+  }
+  for(const sort of rules.keys())slot(sort,0)
+  const rows=[]
+  for(const [sort,arms] of rules){
+    const choices=[]
+    for(const arm of arms){
+      const id=arm.match(/^ident::(\w+)(\s*\[nat\])?$/)
+      if(id){
+        choices.push([{tex:'\\mathsf{'+tex(id[1])+'}'+(id[2]?'_{i}':'')}])
+        continue
+      }
+      const [pattern,decl]=arm.split(/\s+as\s+/)
+      const alias=decl?.match(/display\s+"\$([^$]+)\$"/)?.[1]
+      const counts=new Map(),parts=[]
+      for(const m of pattern.matchAll(/"([^"]+)"|\w+|[^\s]/g)){
+        const key=m[1]||m[0]
+        if(!m[1]&&rules.has(key)){
+          const i=counts.get(key)||0
+          counts.set(key,i+1)
+          parts.push(slot(key,i))
+        }else{
+          const value=(m[1]&&alias)||(Object.hasOwn(ops,key)?ops[key]:key.replace(/[\\{}%#&_$]/g,'\\$&'))
+          parts.push({tex:value})
+        }
+      }
+      choices.push(parts)
+    }
+    rows.push({sort,names:slots.get(sort),choices})
+  }
+  const lines=rows.map(row=>'\\mathsf{'+tex(row.sort)+'}\\quad '+row.names.map(n=>n.tex).join(',')+
+    ' &\\text{::=}\\quad '+row.choices.map(parts=>parts.map(p=>p.tex).join(' ')).join(' \\mid '))
+  return rows.length?{rows,tex:aligned(lines).slice(2,-2)}:undefined
+}
+const greekLetters='alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(' ')
+function greekTex(name){
+  const m=name.match(/^([a-zA-Z]+)(\d*)$/)
+  if(!m)return
+  const i=greekLetters.indexOf(m[1].toLowerCase())
+  if(i<0||m[1].slice(1)!==greekLetters[i].slice(1))return
+  const letter=(m[1]===greekLetters[i]?'αβγδεζηθικλμνξοπρστυφχψω':'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ')[i]
+  return letter+(m[2]?'_{'+m[2]+'}':'')
+}
+deltaWords.definition=definition

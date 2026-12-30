@@ -1,0 +1,14 @@
+language Modal {
+    Prop ::= ident::SmallLetter | ident::Greek;
+    Formula ::= Prop | Bot
+              | Formula "->" Formula as Imp right 20 display "$\to$"
+              | "box" Formula as Box prefix 40 display "$\Box$";
+}
+
+system Demo using Modal {
+    derive Formula;
+    axiom Start: alpha -> box Beta;
+}
+
+theorem Example in Demo : alpha -> box Beta :=
+    Start

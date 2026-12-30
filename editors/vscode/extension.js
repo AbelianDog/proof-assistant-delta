@@ -62,7 +62,9 @@ exports.activate = function(context) {
       return
     }
     lastState = state
-    panel.webview.postMessage({name:doc && path.basename(doc.fileName),line,state,failure,position})
+    const grammar=doc && position?.passed===position?.limit && position?.passed
+      ? indexes.get(doc)?.inspect.atLine(position.limit) : undefined
+    panel.webview.postMessage({grammar,name:doc && path.basename(doc.fileName),line,state,failure,position})
   }
   function invalidate() {
     states.clear()
@@ -177,6 +179,12 @@ exports.activate = function(context) {
         } catch { /* Unsupported TeX retains a readable fallback. */ }
         if(image) md.appendMarkdown(image)
         else md.appendText(fallback)
+      }
+      if(word.production){
+        md.appendText(word.text)
+        md.appendMarkdown('\\n\\n')
+        math(word.production.tex,word.detail)
+        return new v.Hover(md,range)
       }
       if(word.alias) {
         for(const part of word.alias) {

@@ -12,7 +12,7 @@ const doc=mathjax.document('',{
 })
 module.exports=function formula(tex,light) {
   if(tex.length>4096) return
-  const svg=adaptor.outerHTML(adaptor.firstChild(doc.convert(tex.replaceAll('\\dfrac','\\frac'),{display:true})))
+  const svg=adaptor.outerHTML(adaptor.firstChild(doc.convert(tex.replace(/\\Box\b/g,'□').replaceAll('\\dfrac','\\frac'),{display:true})))
   if(svg.includes('merror') || svg.length>300000) return
   const data=Buffer.from(svg.replaceAll('currentColor',light?'#222222':'#eeeeee')).toString('base64')
   return '![formula](data:image/svg+xml;base64,'+data+')'

@@ -612,6 +612,13 @@ mix='''language L {
 }
 expr $V:F = [P] if Q then P else Q [Q];
 print $V;'''
+greek='''language Letters { V ::= ident::Greek[nat]; F ::= Atom(V); }
+system L using Letters { axiom First: Atom(alpha); axiom Next: Atom(Beta2); }
+theorem Check in L : Atom(Beta2) := Next'''
+run('Greek identifier names and subscripts',greek,0,'Atom(@Beta2)')
+mutation('Greek spelling is exact',greek,'alpha','alphabet','unknown')
+mutation('Greek suffix requires indexed family',greek,'[nat]','','unknown')
+mutation('Greek name case is significant',greek,'Atom(Beta2) :=','Atom(beta2) :=','mismatch')
 def rm_source(*names):
     return '\n'.join('\n'.join(line for line in source('reverse-mathematics/'+name+'.delta').splitlines()
                                if not line.startswith('import ')) for name in names)+'\n'

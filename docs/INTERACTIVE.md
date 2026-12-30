@@ -1,6 +1,10 @@
 # Delta 交互式核验与运行时设计
 
-## 0.54.4 快速开始
+## 0.55.0 快速开始
+
+打开 [grammar.delta](../examples/grammar.delta) 后按 Ctrl+↓，在语言声明的结束行查看文法。悬停语言名只显示文法，在面板中指向符号或按 Tab 聚焦可读到 phi: Formula 等信息。推进到下一条声明即切换。
+
+标识符类别 ident::Greek 接受 24 个希腊字母英文名，全小写或仅首字母大写。alpha 与 Alpha 是不同标识符。ident::Greek[nat] 还可写 Beta2。源码和核验保留 ASCII，提示中的希腊字形仅用于显示。
 
 面板最上方的 Goal 是尚需补齐的子目标。证明目标是整条定理声明的结论。形式证明列出推导中的各步，包含证明项展开产生的子步。可用前提只列出可按编号引用的已核验行。
 
@@ -32,7 +36,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.54.4.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.0.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -216,7 +220,7 @@ proof Changed in Target := transfer Target.Pair via After solving {
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
 
-在“声明”分类中，语言按句法范畴合并产生式，系统按名称列出公理与规则。设计室从样例及其导入文本读取完整继承链。点击“源码”可对照原文。标题与数学定义字段可编辑，支持 $…$ 行内公式和 $$…$$ 独立公式。当前仅预览简单声明，无法识别的语法保留原提示，缺少祖先定义时显示提示。正式悬停不受影响。
+在“声明”分类中，语言按句法范畴合并产生式，系统按名称列出公理与规则。设计室从样例及其导入文本读取完整继承链。点击“源码”可对照原文。标题与数学定义字段可编辑，支持 $…$ 行内公式和 $$…$$ 独立公式。当前仅预览简单声明，无法识别的语法保留原提示，缺少祖先定义时显示提示。语言悬停共用文法索引，系统的数学排版仍在设计室预览。
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
 

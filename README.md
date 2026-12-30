@@ -1,8 +1,10 @@
-# Delta 0.54.4
+# Delta 0.55.0
 
 [悬停设计室](editors/vscode/web/hover.html)可直接在浏览器打开。选择样例后编辑模板、文案和外观，导出 `delta-hover.json` 用于设计审阅。网页与 VS Code 各有一套模板，VS Code 为近似预览。
 
 [反推数学实验](reverse-mathematics/README.md)从二阶算术的句法和 RCA₀ 公理模式出发。ACA₀ 已证明单射值域原理，反向证明进行中。
+
+0.55.0 在[模态文法示例](examples/grammar.delta)按 Ctrl+↓ 核验语言定义。指向面板中的 φ、ψ 可查看句法范畴。ident::Greek 支持用 ASCII 输入希腊字母名。
 
 0.54.4 证明面板优先展示当前子目标，保留可恢复的缩写。悬停框读取缩进证明模式的前提。
 

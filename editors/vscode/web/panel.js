@@ -21,7 +21,49 @@ function card(title,text,kind='') {
   info.append(heading,content)
 }
 
+function grammarTable(node,rows,interactive){
+  const grid=document.createElement('div')
+  grid.className='grammar'
+  node.append(grid)
+  function span(parent,cls=''){
+    const el=document.createElement('span')
+    el.className=cls
+    parent.append(el)
+    return el
+  }
+  function symbol(parent,p){
+    const el=span(parent)
+    try{katex.render(p.tex,el,{output:'mathml',trust:false,strict:'ignore',maxExpand:300,maxSize:20})}
+    catch{el.textContent=p.tex}
+    if(interactive&&p.sort){
+      el.className='grammar-symbol'
+      el.tabIndex=0
+      el.title=p.key+': '+p.sort
+      el.setAttribute('aria-label',el.title)
+      el.onmouseenter=el.onfocus=()=>{hint.textContent=el.title}
+      el.onmouseleave=el.onblur=()=>{hint.textContent=''}
+    }
+  }
+  for(const row of rows){
+    span(grid,'grammar-sort').textContent=row.sort
+    const names=span(grid)
+    row.names.forEach((p,i)=>{if(i)names.append(', ');symbol(names,p)})
+    span(grid).textContent='::='
+    const rhs=span(grid,'grammar-rhs')
+    row.choices.forEach((parts,i)=>{
+      const arm=span(rhs)
+      if(i)arm.append('∣ ')
+      parts.forEach(p=>symbol(arm,p))
+    })
+  }
+  const hint=interactive?span(node,'grammar-hint'):null
+}
 function showWord(node,word,hover=false) {
+  if(word.production){
+    showRuleTitle(node,{label:'Language '+word.text})
+    grammarTable(node,word.production.rows,false)
+    return
+  }
   node.classList.toggle("rule-card",!!word.rule)
   if(word.alias) {
     for(const part of word.alias) {
@@ -82,7 +124,7 @@ function controls(view) {
   if (view?.error) bands.push('linear-gradient(transparent 0 '+y(view.error-1)+'px,#ed48483d 0 '+y(view.error)+'px,transparent 0)')
   input.style.backgroundImage=bands.join(',')
 }
-function render({name,line,state,failure,position}) {
+function render({name,line,state,failure,position,grammar}) {
   const view=host?position:manual?.view(state)
   controls(view)
   if (view) line=Math.max(0,(view.error||view.limit)-1)
@@ -100,6 +142,14 @@ function render({name,line,state,failure,position}) {
   if (view && state && !problem && !state.checking) statusLabel.textContent='✓ 已核验至第 '+view.passed+' 行'
   if (failure) return card('服务消息',failure)
   if (!state) return
+  if (view?.passed && view.passed===view.limit && !problem && !state.checking) {
+    const decl=host?grammar:inspect?.atLine(view.limit)
+    if(decl){
+      card(decl.name,'')
+      grammarTable(info.lastElementChild,decl.rows,true)
+      return
+    }
+  }
   if (view && !problem && !state.checking && !state.lines[line] && !Object.values(state.proofs||{}).some(p=>p.end===line)) return card('当前位置','已核验至第 '+view.limit+' 行。点击“下一步”继续。')
   const open = Object.keys(state.lines).filter(i=>state.lines[i].startsWith('Target in '))
   const rows = open.length ? open.map(Number) : problem ? [problem.range.start.line] : []
