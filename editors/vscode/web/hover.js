@@ -152,7 +152,7 @@ function definition(w,text,imports){
       choices.push(output)
     }
     if(choices.length===1&&choices[0]===sym(sort)&&arms[0].startsWith('ident::'))continue
-    rows.push(sym(sort)+' &\\text{::=}\\; '+choices.join(' \\mid '))
+    rows.push(sym(sort)+' &\\text{::=}\\quad '+choices.join(' \\mid '))
   }
   return rows.length?aligned(rows):undefined
 }
@@ -183,9 +183,51 @@ function math(node,tex,fallback){
   try{katex.render(tex,node,{output:'mathml',trust:false,strict:'ignore',maxSize:20,maxExpand:300})}
   catch{node.textContent=fallback||tex}
 }
+// Reflow only generated production arrays, keeping each alternative intact.
+const grammarSize=new ResizeObserver(entries=>{
+  for(const {target:box,contentRect:{width}} of entries){
+    if(!width||width===box.lastWidth)continue
+    box.lastWidth=width
+    const {head,rows,tail}=box.production
+    const result=[]
+    math(box,box.production.tex)
+    const cells=[...box.querySelectorAll('mtr > mtd:first-child')]
+    if(cells.length!==rows.length)continue
+    const room=width-Math.max(...cells.map(c=>c.getBoundingClientRect().width))-24
+    const probe=add(box,'span')
+    probe.style.cssText='position:absolute;visibility:hidden;width:max-content'
+    for(const row of rows){
+      const [lhs,rhs]=row.split(' &')
+      const parts=rhs.split(' \\mid ')
+      let line=parts.shift()
+      let prefix=lhs+' &'
+      for(const alt of parts){
+        const next=line+' \\mid '+alt
+        math(probe,next)
+        if(probe.getBoundingClientRect().width>room){
+          result.push(prefix+line)
+          prefix=' &'
+          line='\\mid '+alt
+        }else line=next
+      }
+      result.push(prefix+line)
+    }
+    probe.remove()
+    if(result.length!==rows.length)math(box,head+result.join(' \\\\ ')+tail)
+  }
+})
+function typeset(box,tex){
+  math(box,tex)
+  const head='\\begin{array}{rl}',tail='\\end{array}'
+  if(!tex.startsWith(head)||!tex.endsWith(tail))return
+  const rows=tex.slice(head.length,-tail.length).split(' \\\\ ')
+  if(!rows.every(row=>row.includes(' &\\text{::=}')&&row.split('&').length===2))return
+  box.production={tex,head,rows,tail}
+  grammarSize.observe(box)
+}
 function paint(node,p,c){
-  const paper=p.data?.mathText?{bg:'#ffffff',ink:'#111111',heading:21,math:24,padding:18}:{}
-  const st={...base,...paper,...cfg.global,...c.style}
+  for(const old of node.querySelectorAll('.formula'))grammarSize.unobserve(old)
+  const st={...base,...cfg.global,...c.style}
   Object.assign(node.style,{backgroundColor:st.bg,color:st.ink,fontSize:st.size+'px',padding:st.padding+'px',borderRadius:st.radius+'px',textAlign:st.align})
   node.replaceChildren()
   if(p.error){node.textContent=p.error;return}
@@ -202,7 +244,7 @@ function paint(node,p,c){
         const block=segment.startsWith('$$'),n=block?2:1
         const span=add(node,'span',null,block?'formula':null)
         if(block)span.style.fontSize=st.math+'px'
-        math(span,segment.slice(n,-n))
+        typeset(span,segment.slice(n,-n))
       }
     }else if(key==='formula'){
       const box=add(node,'span',null,'formula')
@@ -223,6 +265,7 @@ function store(){
 function render(){
   const q=$('q').value.trim().toLowerCase()
   const grid=$('grid')
+  for(const old of grid.querySelectorAll('.formula'))grammarSize.unobserve(old)
   grid.replaceChildren()
   cache=[]
   samples.forEach((s,i)=>{
@@ -258,7 +301,7 @@ function highlight(pre,p,c){
 }
 function styleValues(){
   const local=$('scope').selectedIndex===0
-  const st={...base,...(current.data?.mathText?{bg:'#ffffff',ink:'#111111',heading:21,math:24,padding:18}:{}),...cfg.global,...(local?setting().style:{})}
+  const st={...base,...cfg.global,...(local?setting().style:{})}
   for(const k of Object.keys(base))$('s-'+k).value=st[k]
 }
 function edit(){

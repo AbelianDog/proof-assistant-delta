@@ -21,17 +21,16 @@ textarea{resize:vertical;width:100%;display:block}#q{flex:1}#style{display:grid;
 @media(max-width:820px){main{display:block}aside{position:relative;top:0;max-height:none;margin-top:16px}#grid{max-height:49vh;overflow:auto;padding:3px}}
 body.definitions #grid{grid-template-columns:minmax(0,1fr)}
 body.definitions article pre{max-height:84px}
-body.definitions .tip{border-color:#dce4df;max-height:none}
-body.definitions .tip .formula{margin:22px 0 12px;overflow:auto;padding:5px}
+
+
 .paper:not(.reveal) pre{display:none}
-.paper .row{float:right;position:relative;margin:2px}
+.paper .row{justify-content:flex-end;margin-bottom:6px}
 .paper .row b,.paper .row small{display:none}
 .paper .row button{font-size:12px;padding:3px 9px}
-.paper .tip{border:none;overflow:visible}
-.paper{background:white}
-body.definitions .tip .formula{overflow:visible;clear:both}
-body.definitions .tip mtd:nth-child(2){text-align:left}
-body.definitions .tip mtd:first-child{text-align:right}
+
+.paper .tip .formula,#live .formula{overflow-x:auto;overflow-y:hidden;clear:both;padding-block:6px}
+.tip mtd:nth-child(2){text-align:left}
+.tip mtd:first-child{text-align:right}
 body.definitions .tip math{margin:0 auto}
 body.definitions #grid .paper{overflow-x:auto}
 body.definitions #val{height:140px}
