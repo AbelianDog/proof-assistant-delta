@@ -1,0 +1,119 @@
+// 正则语言的滑移律 (AB)* A = A (BA)*。
+// A、B 是没有附加公理的两个生成元。* 表示连接，star 表示有限次重复（含零次）。
+// 直观上，(ab)(ab)a 与 a(ba)(ba) 是同一个词的两种分组。
+// 建议先读 Forward，再读 Mirror 和最后两个定理。
+language Products {
+    Exp ::= A | B | Exp "*" Exp as Cat left 60 display "$\cdot$"
+          | "star" Exp as Star prefix 80 display "$\star$";
+    Claim ::= Exp "sub" Exp as Sub non 20 display "$\subseteq$"
+            | Exp "=" Exp as Eq non 20;
+}
+
+// 只取所需的公理。若 Y 包含 C，且左接 X 仍留在 Y 内，则 X* C 包含于 Y。
+system LeftStar using Products {
+    derive Claim;
+    axiom Seed($c:Exp,$b:Exp): $c sub $c * star $b;
+    axiom Step($b:Exp): $b * star $b sub star $b;
+    axiom Right($a:Exp,$b:Exp,$c:Exp): ($a * $b) * $c sub $a * ($b * $c);
+    axiom Left($a:Exp,$b:Exp,$c:Exp): $a * ($b * $c) sub ($a * $b) * $c;
+    rule Prefix($a:Exp,$x:Exp,$y:Exp) {
+        premise $x sub $y;
+        conclude $a * $x sub $a * $y;
+    }
+    rule Trans($x:Exp,$y:Exp,$z:Exp) {
+        premise $x sub $y;
+        premise $y sub $z;
+        conclude $x sub $z;
+    }
+    rule Induct($x:Exp,$c:Exp,$y:Exp) {
+        premise $c sub $y;
+        premise $x * $y sub $y;
+        conclude star $x * $c sub $y;
+    }
+}
+
+// 取不变量 Y = A (BA)*。第 2 至 4 行将 (AB)Y 重排为 A ((BA)(BA)*)。
+// 第 5 行吸收一次 BA，最后用左归纳消去任意次 AB。
+expr $s : Exp = star (B * A);
+expr $y : Exp = A * $s;
+theorem Forward in LeftStar : star (A * B) * A sub A * star (B * A) :=
+    A sub $y by Seed
+    (A * B) * $y sub A * (B * (A * $s)) by Right
+    A * (B * (A * $s)) sub A * ((B * A) * $s) by Prefix Left
+    (A * B) * $y sub A * ((B * A) * $s) by Trans 2 3
+    A * ((B * A) * $s) sub $y by Prefix Step
+    (A * B) * $y sub $y by Trans 4 5
+    star (A * B) * A sub $y by Induct 1 6
+
+// 加入右归纳及对称的连接规则。等号只通过双向包含引入。
+system TwoSided extends LeftStar {
+    axiom SeedR($b:Exp,$c:Exp): $c sub star $b * $c;
+    axiom StepR($b:Exp): star $b * $b sub star $b;
+    rule Suffix($a:Exp,$x:Exp,$y:Exp) {
+        premise $x sub $y;
+        conclude $x * $a sub $y * $a;
+    }
+    rule InductR($x:Exp,$c:Exp,$y:Exp) {
+        premise $c sub $y;
+        premise $y * $x sub $y;
+        conclude $c * star $x sub $y;
+    }
+    rule Equal($x:Exp,$y:Exp) {
+        premise $x sub $y;
+        premise $y sub $x;
+        conclude $x = $y;
+    }
+}
+
+// 反转改变连接顺序，保持包含方向。以下模式只负责单步推导。
+lemma schema EmptyWord($b:Exp,$c:Exp) in TwoSided : $c sub star $b * $c := SeedR
+lemma schema Absorb($b:Exp) in TwoSided : star $b * $b sub star $b := StepR
+lemma schema ToLeft($a:Exp,$b:Exp,$c:Exp) in TwoSided : $a * ($b * $c) sub ($a * $b) * $c := Left
+lemma schema ToRight($a:Exp,$b:Exp,$c:Exp) in TwoSided : ($a * $b) * $c sub $a * ($b * $c) := Right
+lemma schema Append($a:Exp,$x:Exp,$y:Exp) in TwoSided : $x * $a sub $y * $a :=
+    premise $x sub $y
+    $x * $a sub $y * $a by Suffix 1
+lemma schema Chain($x:Exp,$y:Exp,$z:Exp) in TwoSided : $x sub $z :=
+    premise $x sub $y
+    premise $y sub $z
+    $x sub $z by Trans 1 2
+lemma schema Iterate($x:Exp,$c:Exp,$y:Exp) in TwoSided : $c * star $x sub $y :=
+    premise $c sub $y
+    premise $y * $x sub $y
+    $c * star $x sub $y by InductR 1 2
+
+// 这里反转的是表达式的乘积次序，固定生成元，不要求 A、B 中的词自反。
+// 例如 star (A * B) * A 变成 A * star (B * A)，恰好是原包含式的右端。
+translation Mirror: LeftStar -> TwoSided {
+    fold reverse: Exp -> Exp {
+        A => A;
+        B => B;
+        $x * $y => $y * $x;
+        star $x => star $x;
+    }
+    fold claim: Claim -> Claim {
+        $x sub $y => $x sub $y;
+        $x = $y => $x = $y;
+    }
+    proofmap reflect via claim {
+        Seed => TwoSided.EmptyWord;
+        Step => TwoSided.Absorb;
+        Right => TwoSided.ToLeft;
+        Left => TwoSided.ToRight;
+        Prefix => TwoSided.Append;
+        Trans => TwoSided.Chain;
+        Induct => TwoSided.Iterate;
+    }
+}
+
+translate Mirror {
+    proof Backward = reflect(LeftStar.Forward);
+}
+
+// 在这里逐行推进，观察 unfold 前后的包含方向。
+theorem CheckMirror in TwoSided : LeftStar[[star (A * B) * A sub A * star (B * A)]] :=
+    unfold LeftStar.
+    TwoSided.Backward
+
+theorem Sliding in TwoSided : star (A * B) * A = A * star (B * A) :=
+    Equal LeftStar.Forward TwoSided.Backward

@@ -23,6 +23,11 @@ for flag in ['--legacy','--v06']:
     run('reject removed mode '+flag,'',1,'unknown option')
 mode=[]
 run('complete hover gallery',source('examples/hover.delta'),0,'PASS Receiver.Receive')
+sliding=source('use-experience/sliding.delta')
+run('sliding law by proof reflection',sliding,0,'PASS TwoSided.Sliding')
+mutation('sliding needs product reversal',sliding,'$x * $y => $y * $x;','$x * $y => $x * $y;','translated conclusion mismatch Seed')
+mutation('sliding needs right induction',sliding,'Induct => TwoSided.Iterate','Induct => TwoSided.Chain','translated premise mismatch Induct')
+mutation('two forward proofs cannot give equality',sliding,'Equal LeftStar.Forward TwoSided.Backward','Equal LeftStar.Forward LeftStar.Forward','proof term mismatch')
 guards=source('examples/guards.delta')
 run('direct syntax condition and display aliases',guards,0,'PASS Guards.Distribute')
 mutation('false direct condition',guards,'with $t := Zero','with $t := y','condition rejected Syntax.instance')
