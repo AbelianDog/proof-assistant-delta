@@ -22,6 +22,7 @@ for flag in ['--legacy','--v06']:
     mode=[flag]
     run('reject removed mode '+flag,'',1,'unknown option')
 mode=[]
+run('complete hover gallery',source('examples/hover.delta'),0,'PASS Receiver.Receive')
 guards=source('examples/guards.delta')
 run('direct syntax condition and display aliases',guards,0,'PASS Guards.Distribute')
 mutation('false direct condition',guards,'with $t := Zero','with $t := y','condition rejected Syntax.instance')

@@ -288,4 +288,28 @@ const sourceFiles=['formulas','logic','comprehension'].map(file=>({file,text:fs.
 const preview=index(conflicting,sourceFiles)(conflicting.indexOf('p ->'))
 assert.match(preview.rule.tex,/\\to/)
 assert.doesNotMatch(preview.rule.tex,/\\lor/)
+const bareProp=reviewAt('PropLang scoped').production
+assert.match(bareProp.tex,/\\to /)
+assert.match(bareProp.tex,/\\sim /)
+assert.doesNotMatch(bareProp.tex,/textascii|->|\\phi|\\psi/)
+assert.deepEqual(bareProp.rows[0].names.map(n=>n.key),['f','f1'])
+for(const m of reviewSource.matchAll(/^[ \t]*(language|system|theorem|lemma|proposition|axiom|rule|abbr) (?:schema )?(\w+)/gm)){
+  if(m[0].trim()==='abbr nat')continue
+  const word=reviewIndex(m.index+m[0].lastIndexOf(m[2]))
+  if(word.production){
+    assert.ok(render.cards(word.production,false).every(c=>c.image),m[0])
+    assert.ok(katex.renderToString(word.production.tex,{output:'mathml'}))
+  }else{
+    assert.ok(word.rule,m[0])
+    assert.ok(render(word.rule.tex,false),m[0])
+    assert.ok(math(word))
+  }
+}
+// Exercise the studio's actual sample index and parser without a DOM.
+const studio=fs.readFileSync(path.join(__dirname,'../editors/vscode/web/hover.js'),'utf8')
+const catalog=studio.slice(studio.indexOf('const samples=[]'),studio.indexOf('// Reflow only'))
+const entries=Function('deltaWords',catalog+'\nreturn samples.map(s=>[s.name,parse(s,{})])')(index)
+for(const [name,preview] of entries)assert.ok(!preview.error,name)
+assert.ok(entries.find(([name])=>name==='翻译源式 · 系统下标')[1].data.mathText.includes('mathsf{IR}'))
+console.log('Hover samples:',entries.length)
 console.log('Word information passed')

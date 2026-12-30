@@ -274,3 +274,74 @@ system Triples using Commands {
         conclude [$p] Seq($c,$d) [$r];
     }
 }
+
+// 5. 无 display 的 ASCII 记号和继承后的文法。
+language PropLang scoped {
+    Fm ::= ident::BigLetter
+         | Fm "->" Fm as Imp right 20
+         | "~" Fm as Not prefix 30;
+}
+language ModalLang extends PropLang {
+    Fm += "box" Fm as Box prefix 40 display "$\Box$";
+}
+
+// 6. 标识符类别与重名消解。比较三个 W 开头的范畴。
+language AlphabetReview scoped {
+    Word ::= ident::SmallWord;
+    WordUpper ::= ident::BigWord;
+    WordTitle ::= ident::Capitalized;
+    Identifier ::= ident::Any;
+    GreekName ::= ident::Greek[nat];
+    Letter ::= ident::SmallLetter | ident::BigLetter;
+}
+
+// 7. 构造子、混合文本、侧条件描述与有序前提。
+language Signals {
+    Signal ::= Low display "$\bot$" | High display "$\top$"
+             | Later(Signal) display "$L$"
+             | Signal "thenSignal" Signal as Chain right 35 display "then $\to$";
+}
+system Circuit using Signals {
+    axiom Start: High;
+    condition same($x:Signal,$y:Signal) display "$x$ 与 $y$ 相同" {
+        eq($x,$y)
+    }
+    rule Repeat($a:Signal,$b:Signal) {
+        premise $a;
+        where same($a,$b);
+        conclude $a thenSignal $b;
+    }
+    rule Delay($a:Signal) {
+        premise $a;
+        conclude Later($a);
+    }
+}
+
+// 8. 三种定理标题，带前提与不带前提的模式。
+theorem StartHigh in Circuit : High := Start
+lemma HighTwice in Circuit : High thenSignal High := Repeat Start
+proposition Delayed in Circuit : Later(High) := Delay Start
+
+theorem schema Wait($a:Signal) in Circuit : Later($a) :=
+    premise $a
+    Later($a) by Delay 1
+proposition schema Twice($a:Signal) in Circuit : $a thenSignal $a :=
+    premise $a
+    $a thenSignal $a by Repeat 1
+theorem schema AddRight($a:Fm,$b:Fm) in Logic : $a -> ($b -> $a) := K
+proposition schema Self($a:Fm) in Logic : $a -> $a := Logic.Id
+
+// 9. 策略、规则集、跨系统引用与交互展开。
+ruleset Starts in Circuit = (Start);
+tactic Begin in Circuit { exact Start; }
+lemma ByTactic in Circuit : High := tactic Begin
+
+system Receiver extends Circuit {}
+translation ReadSignal: Circuit -> Receiver {
+    map read($s:Signal)->Signal { $s }
+}
+abbr Double($p:Signal):Signal = $p thenSignal $p;
+theorem Receive in Receiver : Circuit[[Double(High)]] :=
+    unfold Circuit.
+    unfold Double.
+    Repeat Start

@@ -1,5 +1,13 @@
 'use strict'
 
+function punctuation(t){
+  if(t==='->')return '\\to '
+  if(t==='=>')return '\\Rightarrow '
+  if(t==='~')return '\\sim '
+  if(t==='^')return '\\text{^}'
+  if(t==='\\')return '\\text{\\textbackslash{}}'
+}
+
 function displayTex(parts){
   return parts.filter(p=>p.text).map(p=>p.math?'{'+p.text+'}':'\\text{'+p.text.replace(/[\\{}%#&_]/g,'\\$&')+'}').join('')
 }
@@ -94,8 +102,8 @@ function inference(entry) {
     if(alias) return displayTex(alias)
     if(t==='[')return '\\;['
     if(t===']')return ']\\;'
-    if(t==='->') return '\\to '
-    if(t==='=>') return '\\Rightarrow '
+    const mark=punctuation(t)
+    if(mark)return mark
     if(/^[A-Za-z_$]/.test(t) && t!=='$') {
       const name=display(t).replace(/_/g,'\\_')
       if(name.length===1) return name
@@ -103,7 +111,7 @@ function inference(entry) {
     }
     if(commands[t]) return '\\'+commands[t]+' '
     if(/[{}$%#&]/.test(t)) return '\\'+t
-    return ({'\\':'\\text{\\textbackslash{}}','~':'\\sim ','^':'\\text{\\textasciicircum{}}'}[t] || t)
+    return t
   })
   const main=!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
   const notes=conditions.map(c=>conditionTex(c,entry.descriptions,literal))
@@ -136,6 +144,14 @@ function deltaWords(source, imports=[], collect) {
     conclude:'声明应用规则后得到的结论。', proof:'给出证明，或引用已有证明。',
     by:'给出这一步的证明依据。', in:'指定证明所在的系统。',
     translation:'声明从源系统到目标系统的翻译。', fold:'按源句法结构分支翻译。',
+    representation:'指定如何用目标系统的句法对象表示程序和执行记录。',
+    internalize:'把程序或一次执行的记录编码为目标系统的对象。',
+    verify:'核对已有编码与当前程序或执行记录是否一致，不产生定理。',
+    where:'应用规则时必须通过的侧条件。', implement:'给出已声明侧条件的判定程序。',
+    tactic:'声明或调用证明策略。', ruleset:'声明可供证明策略使用的规则集合。',
+    map:'声明翻译中的表达式映射。', proofmap:'指定翻译推导时如何处理源规则。',
+    binder:'声明绑定记号。',non:'不可结合的中缀记号。',
+    'Syntax.subst':'Syntax.subst(p,x,t) 返回安全代入后的句法对象，不能直接用于 where。',
     unfold:'展开当前目标中的缩写或源系统引用。用 at 1 选择第一次出现，in 1 指定已核验的第 1 行，in * 同时展开目标与已有各行。',
     transfer:'沿指定翻译重建已有推导。', via:'指定迁移使用的翻译。',
     solving:'按原推导的节点编号补充证明。', '?':'待补的证明项。核验后可查看子目标。',
@@ -145,7 +161,7 @@ function deltaWords(source, imports=[], collect) {
     prefix:'前缀记号。', '::=':'给出句法范畴的产生式。', ':=':'给出定义或证明项。'
   }
   const kinds = {theorem:'定理',lemma:'引理',proposition:'命题',language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
-    translation:'翻译',tactic:'策略',ruleset:'规则集',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
+    representation:'表示方案',map:'表达式映射',proofmap:'推导映射',translation:'翻译',tactic:'策略',ruleset:'规则集',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
   const tokens = [], defs = new Map(), stack = [], families = []
   const descriptions = {Greek:'希腊字母英文名，如 alpha、Beta',BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
     BigWord:'全大写字母的词',SmallWord:'全小写字母的词',Capitalized:'首字母大写，其后为小写字母',Any:'以字母开头的标识符'}
@@ -288,6 +304,7 @@ function deltaWords(source, imports=[], collect) {
     const last = (block||k==='rule') && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
     const owner = ['axiom','rule'].includes(k)?system:theorem?proof:undefined
     const entry=add(at(n),kinds[k],i,last,owner)
+    if(entry)tokens[n].declaration=entry
     if(entry&&k==='abbr'){
       for(let pos=n+1;pos<last;pos++){
         if(at(pos)==='as'&&at(pos+1).startsWith('"'))
@@ -298,6 +315,7 @@ function deltaWords(source, imports=[], collect) {
     if(entry && block && tokens[j]?.close!==undefined) {
       entry.snippet=source.slice(t.start,tokens[last].end)
       entry.endLine=tokens[last].row
+      entry.scoped=at(n+1)==='scoped'||(k==='language'&&at(n+1)==='extends')
       for(let pos=n+1;pos<j;pos++){
         if(['using','extends'].includes(at(pos)))entry.base=at(pos+1)
       }
@@ -443,12 +461,18 @@ function deltaWords(source, imports=[], collect) {
       if (name===owner+'.'+key) matches=(defs.get(key)||[]).filter(d=>d.owner===owner)
     }
     if (!matches.length) matches=external.get(name)||[]
+    if(t.declaration)matches=[t.declaration]
     const prev=at(lo-2)
     const kind=prev==='language'?'语言':prev==='system'||prev==='in'?'系统':
       prev==='using' && at(lo-4)==='system'?'语言':undefined
     if(kind && matches.some(d=>d.kind===kind)) matches=matches.filter(d=>d.kind===kind)
     matches=matches.filter(d=>d.kind!=='构造子'||!matches.some(x=>
       x.kind==='句法范畴'&&x.owner===d.owner&&x.file===d.file))
+    if(!t.language&&!t.declaration&&matches.some(d=>d.language?.scoped)){
+      const scope=defs.get(t.owner)?.find(d=>d.kind==='系统')?.base
+      const visible=matches.filter(d=>scope?d.language?.name===scope:!d.language?.scoped)
+      if(visible.length)matches=visible
+    }
     const local = matches.filter(d=>d.owner && d.owner===t.owner)
     if (local.length) matches=local
     const sorts=matches.filter(d=>d.kind==='句法范畴'&&d.owner===t.language)
@@ -633,7 +657,7 @@ function definition(w,text,imports=[],onlySort=null){
           counts.set(key,i+1)
           parts.push(slot(key,i))
         }else{
-          const value=(key===marked&&w.aliases.has(key)&&displayTex(w.aliases.get(key)))||(m[1]&&alias)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key==='~'?'\\text{\\textasciitilde{}}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
+          const value=(key===marked&&w.aliases.has(key)&&displayTex(w.aliases.get(key)))||(m[1]&&alias)||punctuation(key)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
           parts.push({tex:value})
         }
       }
