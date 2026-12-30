@@ -205,3 +205,13 @@ proof Changed in Target := transfer Target.Pair via After solving {
 ### 四、性能和长期存储
 
 独立测量首次打开、重复编辑、改依赖和峰值内存。按热点推进符号整数化、树驻留和证明 DAG。地址或哈希不能单独充当跨进程的证明身份。预编译模块须有格式版本、依赖校验及重验路径。只有求值仍是主要瓶颈时再引入字节码，并与解释器逐例比较返回值、错误和资源边界。
+
+## 悬停设计室
+
+用浏览器打开 [hover.html](../editors/vscode/web/hover.html)，无需启动服务。可搜索源码和词条，在两种预览之间切换。绿色底纹表示取词位置。修改源码时用 « » 标出一个词，示例只经过悬停索引，不会提交给核验器。
+
+网页和 VS Code 分别保存模板。字段内容、备注和外观由两个预览共享。模板中的 {formula} 使用公式字段的 TeX，{premises} 和 {conclusion} 是单独的纯文本字段。改源码可重新生成公式，已有字段覆盖值优先，点“恢复字段”可重新跟随源码。
+
+导出文件 delta-hover.json 保存设计以及各例的原始字段供审阅，也可在设计室重新导入。它不会改动正在使用的扩展或网页面板。设计室使用浏览器数学排版，VS Code 的 Markdown、主题、MathJax 和核验行信息只能近似预览。
+
+要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。

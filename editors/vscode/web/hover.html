@@ -1,0 +1,45 @@
+﻿<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delta · 悬停设计室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#213634;background:#f3f5f2;font:14px/1.55 system-ui,sans-serif}
+header,.row,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{background:#103b39;color:white;padding:16px 3vw}header b{font-size:19px;letter-spacing:.6px}header small{color:#acd7c9}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #cedbd6;border-radius:7px;background:white;padding:7px 10px;min-width:0}
+button,select,input[type=color]{cursor:pointer}button{color:#244441}button:hover,button.on{border-color:#19837a;background:#d8f2e9}
+.primary{background:#9ce3ce;border-color:transparent;color:#073733;font-weight:700}#msg{margin-left:auto;color:#a8e9d9}
+main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:24px;padding:20px 3vw}aside{background:white;padding:19px;border-radius:14px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 3px 22px #2543380c}
+h2,h3{margin:0 0 10px}h2{font-size:19px}h3{font-size:15px;margin-top:18px}small,#count{color:#607773}label{display:block;font-size:13px;margin:8px 0 4px}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:12px}
+article{background:#fff;padding:15px;border:1px solid #dae4de;border-radius:12px;cursor:pointer;min-width:0}
+article.active{border-color:#098677;box-shadow:0 0 0 2px #65c6b4}article .row{justify-content:space-between}code,pre,textarea{font:13px/1.6 Consolas,monospace}
+pre{overflow:auto;background:#eef3f1;border-radius:6px;padding:9px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:125px}mark{background:#a6ead7;border-radius:3px;color:#0c3e38;padding:1px}
+.tip{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #69808c;overflow:auto;max-height:340px;font-family:system-ui;line-height:1.55}
+.tip .formula{display:block;text-align:center;margin:14px 0 4px}.tip code{font-size:.94em;white-space:pre-wrap}
+#tabs{margin:14px 0}#tabs button,#fields button{font-size:12px;padding:4px 8px}
+textarea{resize:vertical;width:100%;display:block}#q{flex:1}#style{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px}#style input,#style select{width:100%;height:34px;padding:4px}
+#live{margin:10px 0;max-height:195px}#fields{gap:4px;margin:7px 0}summary{cursor:pointer;color:#007967;margin-top:10px}footer{margin:14px 0}#extra{font-size:12px;color:#63716e}#extra code{display:inline-block;margin-right:8px}
+@media(max-width:820px){main{display:block}aside{position:relative;top:0;max-height:none;margin-top:16px}#grid{max-height:49vh;overflow:auto;padding:3px}}
+</style>
+<header><b>Δ　悬停设计室</b><small>Delta / 0.54.4</small><span id="msg" role="status"></span>
+<button id="load">导入设计</button><input hidden id="file" type="file" accept=".json"><button class="primary" id="save">导出 JSON ↓</button></header>
+<main><section>
+<div class="row"><input id="q" placeholder="搜索名称、记号、示例或提示内容" aria-label="搜索"><select id="mode"><option>网页</option><option>VS Code 近似预览</option></select><span id="count"></span></div>
+<div id="tabs" class="row"></div>
+<small>点击卡片编辑。绿色底纹标出悬停位置。示例是索引片段，不作证明核验。</small>
+<div id="grid" style="margin-top:12px"></div>
+<details><summary>显示范围与限制</summary>
+<p>使用本地 words.js 提取词条，用 KaTeX 预览。VS Code 实际使用 Markdown 与 MathJax，字体、主题和换行由编辑器决定。已核验行的附加信息采用示例数据。注释、空白和普通分隔符没有独立提示。未收录的关键字可能走未找到声明的分支。</p>
+<p>设计稿仅用于审阅。导出的 JSON 包含模板、示例、样式和备注，不会写入源码或安装到编辑器。此格式独立于证明面板的设计配置。</p></details>
+</section>
+<aside><h2 id="title"></h2><div id="live" class="tip"></div>
+<label for="tpl">提示模板 · 可修改文字、顺序和换行</label>
+<textarea id="tpl" rows="3" spellcheck="false"></textarea><div class="row" id="fields"></div>
+<details><summary>编辑示例源码及悬停位置</summary>
+<label for="src">用 « » 包住要查看的词</label><textarea id="src" rows="6" spellcheck="false"></textarea><pre id="external" hidden></pre></details>
+<details open><summary>修改字段内容</summary><select id="key" style="width:100%;margin:6px 0"></select><textarea id="val" rows="2" spellcheck="false"></textarea>
+<small>公式使用 TeX，不加美元符号。修改字段会覆盖自动提取的值。</small><button id="auto">恢复字段</button></details>
+<div class="row"><h3>卡片外观</h3><select id="scope"><option>当前样例</option><option>全部样例</option></select></div><div id="style"></div>
+<label for="note">设计备注</label><textarea id="note" rows="2" placeholder="在这里记录你希望我怎样修改"></textarea>
+<footer><button id="reset">还原本例</button><button id="clear">还原全部</button></footer>
+<small>修改自动保存在当前浏览器。建议导出文件备份。</small></aside></main>
+<script src="katex.min.js"></script><script src="words.js"></script><script src="hover.js"></script></html>
