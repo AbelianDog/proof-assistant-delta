@@ -85,7 +85,7 @@ function parse(s,c){
   const r=w.rule
   const label=r?.label||(w.definition?(w.kind==='系统'?'System ':'Language ')+w.text:'')
   const words=label.split(' '),name=words.pop()
-  const data={...w,title:s.title||w.text,word:w.text,name:name||w.text,kind:words.join(' ')||w.kind||'',formula:r?.tex,alias:w.alias?.map(p=>p.math?'$'+p.text+'$':p.text).join(''),note:r?.note,state:s.state}
+  const data={...w,title:s.title||(w.definition?label:w.text),word:w.text,name:name||w.text,kind:words.join(' ')||w.kind||'',formula:r?.tex,alias:w.alias?.map(p=>p.math?'$'+p.text+'$':p.text).join(''),note:r?.note,state:s.state}
   for(const k of ['premises','conclusion','conditions','plain'])data[k]=r?.[k]
   if(w.kind==='缩写'&&r)data.mathText='$$'+r.tex+'$$'
   if(w.production?.laws?.length===0)return {src,data,layout:'{title}',md:'{title}',w}

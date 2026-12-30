@@ -20,7 +20,7 @@ Tree program(const string& entry){
             if(item.tag=="Condition")pending.insert(item.args[0].tag);
             if(item.tag=="Rule"){
                 require(item.args.size()==5,"ProgramV1 does not support imported rules");
-                for(auto& call:item.args[3].args)pending.insert(call.tag);
+                for(auto& call:item.args[3].args)if(!syntaxOp(call.tag))pending.insert(call.tag);
             }
         }
     };

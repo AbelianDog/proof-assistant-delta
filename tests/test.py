@@ -22,6 +22,13 @@ for flag in ['--legacy','--v06']:
     mode=[flag]
     run('reject removed mode '+flag,'',1,'unknown option')
 mode=[]
+guards=source('examples/guards.delta')
+run('direct syntax condition and display aliases',guards,0,'PASS Guards.Distribute')
+mutation('false direct condition',guards,'with $t := Zero','with $t := y','condition rejected Syntax.instance')
+mutation('direct condition arity',guards,'Syntax.instance($p,$x,$t,$q)','Syntax.instance($p,$x,$t)','condition arity')
+mutation('term result is not a condition',guards,'Syntax.instance($p,$x,$t,$q)','Syntax.subst($p,$x,$t)','boolean syntax operation')
+mutation('malformed constructor display',guards,r'$\bot$',r'$\bot','unclosed math segment')
+mutation('malformed condition display',guards,'$x$ 不在','$x 不在','unclosed math segment')
 notation=source('examples/proofs/notation.delta')
 run('abbreviation operators and display',notation,0,'PASS Example.Expanded')
 mutation('invalid unary infix',notation,'prefix 40','left 40','operator arity')

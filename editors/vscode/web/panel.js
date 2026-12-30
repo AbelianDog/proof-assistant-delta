@@ -154,7 +154,7 @@ function render({name,line,state,failure,position,grammar}) {
   if (view?.passed && view.passed===view.limit && !problem && !state.checking) {
     const decl=host?grammar:inspect?.atLine(view.limit)
     if(decl){
-      card(decl.name,'')
+      card((decl.laws?'System ':'Language ')+decl.name,'')
       grammarTable(info.lastElementChild,decl,true)
       return
     }

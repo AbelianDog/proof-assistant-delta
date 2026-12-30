@@ -325,6 +325,7 @@ struct Runtime : WitnessIO {
                         vector<string> a;
                         if(p.peek()=="(")a=p.list(argumentSort);
                         ctor(qualify(h),s,a);
+                        p.displayAlias();
                     }
                 }while(p.take("|"));
             }
@@ -479,6 +480,13 @@ struct Runtime : WitnessIO {
                 while(p.take("premise")){pre.args.push_back(object(p,l,vars,s));p.expect(";");}
                 while(p.take("where")){
                     auto name=conditionName(s,p.name());
+                    if(syntaxOp(name)){
+                        Tree call(name,p.list([&]{return object(p,l,vars,s);}));
+                        validateCall(call,vars);
+                        cond.args.push_back(move(call));
+                        p.expect(";");
+                        continue;
+                    }
                     const auto& params=declarations.at(name).args[1].args;
                     size_t index=0;
                     Tree call(name,p.list([&]{
@@ -554,8 +562,11 @@ struct Runtime : WitnessIO {
                         "premise mismatch "+a[1].tag);
             }
             for(auto&c:r.args[3].args){
-                require(functions.count(c.tag),"missing condition implementation "+c.tag);
-                if(!(eval(c,restricted?original:env)==Tree("true")))
+                require(syntaxOp(c.tag)||functions.count(c.tag),"missing condition implementation "+c.tag);
+                const auto& bindings=restricted?original:env;
+                // Built-in guards consume instantiated object trees, not executable terms.
+                auto result=syntaxOp(c.tag)?syntaxOperation(c.tag,replace_vars(c,bindings).args):eval(c,bindings);
+                if(!(result==Tree("true")))
                     throw ConditionRejected("condition rejected "+c.tag);
             }
             return replace_vars(r.args[4],env);

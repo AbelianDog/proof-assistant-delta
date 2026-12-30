@@ -178,7 +178,10 @@ exports.activate = function(context) {
           const card=new v.MarkdownString()
           return image?card.appendMarkdown(image):card.appendText(plain)
         })
-        if(word.definition)cards.unshift(md.appendText(word.text))
+        if(word.definition){
+          md.appendMarkdown(word.production.laws?'**System** ':'**Language** ')
+          cards.unshift(md.appendText(word.text))
+        }
         return new v.Hover(cards,range)
       }
       if(word.alias) {
@@ -189,7 +192,11 @@ exports.activate = function(context) {
         if(word.kind==='记号') md.appendCodeblock(word.detail,'delta')
         return new v.Hover(md,range)
       }
-      if(word.kind!=='缩写'||!word.rule)md.appendText(word.rule?.label || word.text)
+      if(word.rule?.label){
+        const split=word.rule.label.lastIndexOf(' ')
+        md.appendMarkdown('**'+word.rule.label.slice(0,split)+'** ')
+        md.appendText(word.rule.label.slice(split+1))
+      }else if(word.kind!=='缩写'||!word.rule)md.appendText(word.text)
       if (word.rule) {
         math.block(md,word.rule.tex,light,word.rule.plain)
         md.appendMarkdown('\n\n')

@@ -190,6 +190,10 @@ void requireProofSource(const string& target,const string& source){
     require(inheritsFrom(target,source),"proof must belong to this system or an ancestor");
 }
 string conditionName(string s,const string& name){
+    if(syntaxOp(name)){
+        require(name!="Syntax.subst","where requires a boolean syntax operation");
+        return name;
+    }
     for(;;){
         auto id="#"+s+"."+name;
         if(declarations.count(id))return id;
@@ -199,6 +203,11 @@ string conditionName(string s,const string& name){
     throw runtime_error("undeclared condition "+name);
 }
 void validateCall(const Tree& call,const Types& vars){
+    if(syntaxOp(call.tag)){
+        require(call.args.size()==syntaxArity(call.tag),"condition arity "+call.tag);
+        for(auto& arg:call.args)require(sorts.count(sortOf(arg,vars)),"expected object syntax");
+        return;
+    }
     auto& pars=declarations.at(call.tag).args[1].args;
     require(pars.size()==call.args.size(),"condition arity "+call.tag);
     for(size_t i=0;i<pars.size();++i)
@@ -211,6 +220,7 @@ void condition(Parser& p,const string& s,const string& l,Tree& def){
     declarations[id]=Tree("Function",{Tree(id),pars,Tree("Bool")});
     conditionLanguages[id]=l;
     def.args.push_back(Tree("Condition",{Tree(id),pars}));
+    p.displayAlias();
     if(!p.take(";"))implement(p,s+"."+name);
 }
 // Private calls are lexically linked to unspellable internal names. No

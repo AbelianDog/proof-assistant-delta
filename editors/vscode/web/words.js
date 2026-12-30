@@ -1,5 +1,28 @@
 'use strict'
 
+function displayTex(parts){
+  return parts.filter(p=>p.text).map(p=>p.math?'{'+p.text+'}':'\\text{'+p.text.replace(/[\\{}%#&_]/g,'\\$&')+'}').join('')
+}
+
+function conditionTex(call,descriptions,literal){
+  const m=call.match(/^(\w+)\s*\((.*)\)$/)
+  const template=m&&descriptions?.get(m[1])
+  if(!template)return literal(call)
+  const args=[]
+  let depth=0,start=0
+  for(let i=0;i<m[2].length;i++){
+    const c=m[2][i]
+    if('([{'.includes(c))depth++
+    if(')]}'.includes(c))depth--
+    if(!depth&&c===','){args.push(m[2].slice(start,i));start=i+1}
+  }
+  args.push(m[2].slice(start))
+  return displayTex(template.text.split('$').map((text,i)=>{
+    const j=template.params.indexOf('$'+text)
+    return {math:i%2===1,text:i%2&&j>=0&&args[j]?literal(args[j]):text}
+  }))
+}
+
 function inference(entry) {
   const {kind,snippet}=entry
   const source=snippet.replace(/\/\/[^\n]*/g,' ').replace(/\s+/g,' ')
@@ -68,7 +91,9 @@ function inference(entry) {
     '⊥':'bot','⊤':'top','∈':'in','⊢':'vdash','⇒':'Rightarrow','≤':'le','≥':'ge','≠':'ne'}
   const literal=s=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
     const alias=entry.aliases?.get(t)
-    if(alias) return alias.map(part=>part.math?'{'+part.text+'}':'\\text{'+part.text.replace(/[\\{}%#&_]/g,'\\$&')+'}').join('')
+    if(alias) return displayTex(alias)
+    if(t==='[')return '\\;['
+    if(t===']')return ']\\;'
     if(t==='->') return '\\to '
     if(t==='=>') return '\\Rightarrow '
     if(/^[A-Za-z_$]/.test(t) && t!=='$') {
@@ -80,8 +105,11 @@ function inference(entry) {
     if(/[{}$%#&]/.test(t)) return '\\'+t
     return ({'\\':'\\text{\\textbackslash{}}','~':'\\sim ','^':'\\text{\\textasciicircum{}}'}[t] || t)
   })
-  const tex=!bar?literal(bottom):'\\dfrac{'+premises.map(literal).join('\\qquad ')+'}{'+literal(bottom)+'}'+
-    (side?'\\quad '+conditions.map(literal).join(', '):'')
+  const main=!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
+  const notes=conditions.map(c=>conditionTex(c,entry.descriptions,literal))
+  const wide=notes.some(n=>n.includes('\\text{'))&&width+notes.join('').length>52
+  const tex=wide?'\\begin{array}{c}'+main+' \\\\ '+notes.join(' \\\\ ')+'\\end{array}':
+    main+(side?'\\quad '+notes.join(', '):'')
   const note=entry.context && bottom!==entry.statement ?
     bottom.split('[')[0]+' 表示同一个句法模板，方括号表示填入的项。实际应用仍须通过侧条件检查。':''
   return {tex,plain,bar,note,premises:top,conclusion,conditions:side}
@@ -97,7 +125,13 @@ function deltaWords(source, imports=[], collect) {
     condition:'声明系统的侧条件。规则用 where 调用，核验时按该系统的实现检查。源码中的声明本身不提供证明。',
     fresh:'FOL.fresh(x, p) 检查变量 x 是否不在公式 p 中自由出现。其他系统以各自实现为准。',
     instance:'FOL.instance(x, t, p, q) 检查把公式 p 中自由出现的 x 替换为项 t 后是否得到 q，并检查变量捕获。其他系统以各自实现为准。',
-    display:'为记号指定显示别名。成对的 $ 包围数学片段，其他文字照原样显示。',
+    'Syntax.instance':'Syntax.instance(p,x,t,q) 检查将 p 中自由出现的 x 安全替换为 t 后是否得到 q。',
+    'Syntax.fresh':'Syntax.fresh(x,p) 检查 x 是否不在 p 中自由出现。',
+    'Syntax.free':'Syntax.free(x,p) 检查 x 是否在 p 中自由出现。',
+    'Syntax.occurs':'Syntax.occurs(x,p) 检查 x 是否在 p 中出现。',
+    'Syntax.alpha':'Syntax.alpha(p,q) 检查两个表达式是否 α 等价。',
+    'Syntax.freeFor':'Syntax.freeFor(t,x,p) 检查 t 能否安全地替换 p 中的 x。',
+    display:'为记号、构造子或侧条件指定显示内容。成对的 $ 包围数学片段，其他文字照原样显示。',
     axiom:'声明零前提规则。', premise:'声明应用规则时需要的一个前提。',
     conclude:'声明应用规则后得到的结论。', proof:'给出证明，或引用已有证明。',
     by:'给出这一步的证明依据。', in:'指定证明所在的系统。',
@@ -154,12 +188,18 @@ function deltaWords(source, imports=[], collect) {
   for(let i=0;i<tokens.length;i++) {
     if(at(i)!=='display' || !at(i+1)?.startsWith('"')) continue
     let j=i-1
-    while(j>=0 && !at(j).startsWith('"') && ![';','{','}','|'].includes(at(j))) j--
-    if(!at(j)?.startsWith('"')) continue
+    if(at(j)===')'){
+      while(j>=0&&at(j)!=='(')j--
+      j--
+    }
+    const bare=j>0&&['=','::=','|'].includes(at(j-1))&&/^\w+$/.test(at(j))
+    if(!bare)j=i-1
+    while(!bare&&j>=0 && !at(j).startsWith('"') && ![';','{','}','|'].includes(at(j))) j--
+    if(!bare&&!at(j)?.startsWith('"')) continue
     const alias=at(i+1).slice(1,-1)
     if (alias.split('$').length%2===0) continue
     const parts=alias.split('$').map((text,n)=>({text,math:n%2===1}))
-    aliases.set(at(j).slice(1,-1),parts)
+    aliases.set(bare?at(j):at(j).slice(1,-1),parts)
     tokens[i+1].alias=parts
   }
   const numerals=new Map()
@@ -239,6 +279,7 @@ function deltaWords(source, imports=[], collect) {
     const last = (block||k==='rule') && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
     const owner = ['axiom','rule'].includes(k)?system:theorem?proof:undefined
     const entry=add(at(n),kinds[k],i,last,owner)
+    if(entry&&k==='rule')entry.system=defs.get(system)?.find(d=>d.kind==='系统')
     if(entry && block && tokens[j]?.close!==undefined) {
       entry.snippet=source.slice(t.start,tokens[last].end)
       entry.endLine=tokens[last].row
@@ -352,7 +393,12 @@ function deltaWords(source, imports=[], collect) {
       detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
         f.language+'.'+f.sort+' · ident::'+f.kind+(f.indexed?'[nat]':'')+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
-    const rule=matches.length===1?inference(matches[0]):undefined
+    let rule=matches.length===1?inference(matches[0]):undefined
+    if(rule?.conditions&&matches[0].system?.endLine){
+      const sys=deltaWords.definition(matches[0].system,source,imports)
+      const law=sys?.laws?.find(l=>l.name===matches[0].name)
+      if(law)rule.tex=law.tex
+    }
     if(rule&&matches[0].kind!=='缩写') {
       const d=matches[0]
       const title={规则:'Rule',公理:'Axiom',定理:'Theorem',引理:'Lemma',命题:'Proposition',证明:'Theorem'}[d.kind]
@@ -415,13 +461,15 @@ function definition(w,text,imports=[],onlySort=null){
   const tex=s=>s.replace(/_/g,'\\_')
   const aligned=rows=>'$$\\begin{array}{rl}'+rows.join(' \\\\ ')+'\\end{array}$$'
   if(kind==='system'){
-    const laws=[]
+    const laws=[],descriptions=new Map()
     let nat
     for(const body of bodies){
       let rest=body.trim()
       while(rest){
         // A condition may contain nested match blocks and internal semicolons.
         if(/^condition\b/.test(rest)){
+          const desc=rest.match(/^condition\s+(\w+)\s*\(([^()]*)\)\s*display\s+"([^"]+)"/)
+          if(desc)descriptions.set(desc[1],{params:desc[2].match(/\$\w+/g)||[],text:desc[3]})
           let depth=0,end=0
           for(const token of rest.matchAll(/"[^"]*"|[{};]/g)){
             if(token[0]==='{')depth++
@@ -437,7 +485,7 @@ function definition(w,text,imports=[],onlySort=null){
         const digits=m[0].match(/^abbr\s+nat\s*=\s*(\w+)\s*\|\s*(\w+)/)
         if(digits)nat={zero:digits[1],succ:digits[2]}
         if(m[1]){
-          const rule=inference({kind:m[1]==='rule'?'规则':'公理',snippet:m[0],aliases:w.aliases,nat})
+          const rule=inference({kind:m[1]==='rule'?'规则':'公理',snippet:m[0],aliases:w.aliases,nat,descriptions})
           if(!rule)return
           laws.push({name:m[2],tex:rule.tex,plain:rule.plain})
         }
@@ -500,7 +548,9 @@ function definition(w,text,imports=[],onlySort=null){
         choices.push(parts)
         continue
       }
-      const [pattern,decl]=arm.split(/\s+as\s+/)
+      const [raw,decl]=arm.split(/\s+as\s+/)
+      const pattern=raw.replace(/\s+display\s+"[^"]*"\s*$/,'')
+      const marked=raw!==pattern?raw.match(/^\w+/)?.[0]:null
       const alias=decl?.match(/display\s+"\$([^$]+)\$"/)?.[1]
       const counts=new Map(),parts=[]
       for(const m of pattern.matchAll(/"([^"]+)"|\w+|[^\s]/g)){
@@ -510,7 +560,7 @@ function definition(w,text,imports=[],onlySort=null){
           counts.set(key,i+1)
           parts.push(slot(key,i))
         }else{
-          const value=(m[1]&&alias)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key==='~'?'\\text{\\textasciitilde{}}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
+          const value=(key===marked&&w.aliases.has(key)&&displayTex(w.aliases.get(key)))||(m[1]&&alias)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key==='~'?'\\text{\\textasciitilde{}}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
           parts.push({tex:value})
         }
       }

@@ -123,20 +123,19 @@ system Logic using SecondOrder {
         conclude $q;
     }
     axiom Refl($t:Term): $t = $t;
-    condition instance($x:Num,$t:Term,$p:Fm,$q:Fm);
     rule Replace($x:Num,$a:Term,$b:Term,$p:Fm,$u:Fm,$v:Fm) {
-        where instance($x,$a,$p,$u);
-        where instance($x,$b,$p,$v);
+        where Syntax.instance($p,$x,$a,$u);
+        where Syntax.instance($p,$x,$b,$v);
         conclude ($a = $b) -> ($u -> $v);
     }
 
-    condition fresh($x:Num,$p:Fm);
+    condition fresh($x:Num,$p:Fm) display "$x$ 不在 $p$ 中自由出现";
     rule Gen($x:Num,$p:Fm) {
         premise $p;
         conclude forall $x, $p;
     }
     rule Spec($x:Num,$t:Term,$p:Fm,$q:Fm) {
-        where instance($x,$t,$p,$q);
+        where Syntax.instance($p,$x,$t,$q);
         conclude (forall $x, $p) -> $q;
     }
     rule Dist($x:Num,$p:Fm,$q:Fm) {
@@ -144,14 +143,13 @@ system Logic using SecondOrder {
         conclude (forall $x, $p -> $q) -> ($p -> (forall $x, $q));
     }
 
-    condition instanceSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm);
-    condition freshSet($x:SetVar,$p:Fm);
+    condition freshSet($x:SetVar,$p:Fm) display "$x$ 不在 $p$ 中自由出现";
     rule GenSet($x:SetVar,$p:Fm) {
         premise $p;
         conclude forallSet $x, $p;
     }
     rule SpecSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm) {
-        where instanceSet($x,$t,$p,$q);
+        where Syntax.instance($p,$x,$t,$q);
         conclude (forallSet $x, $p) -> $q;
     }
     rule DistSet($x:SetVar,$p:Fm,$q:Fm) {
@@ -160,8 +158,6 @@ system Logic using SecondOrder {
     }
 }
 
-implement Logic.instance { Syntax.instance($p,$x,$t,$q) }
-implement Logic.instanceSet { Syntax.instance($p,$x,$t,$q) }
 implement Logic.fresh { Syntax.fresh($x,$p) }
 implement Logic.freshSet { Syntax.fresh($x,$p) }
 
@@ -179,8 +175,8 @@ system RCA0 extends Logic {
     condition sigma($p:Fm);
     rule Induction($x:Num,$p:Fm,$base:Fm,$step:Fm) {
         where sigma($p);
-        where instance($x,0,$p,$base);
-        where instance($x,S($x),$p,$step);
+        where Syntax.instance($p,$x,0,$base);
+        where Syntax.instance($p,$x,S($x),$step);
         conclude $base -> ((forall $x, $p -> $step) -> (forall $x, $p));
     }
     rule Delta($x:Num,$X:SetVar,$p:Fm,$q:Fm) {

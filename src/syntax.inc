@@ -162,9 +162,12 @@ bool substituteName(Tree& p,const Tree& x,const Tree& t,const string& type,
     return true;
 }
 
+size_t syntaxArity(const string& h)const{
+    return h=="Syntax.instance"?4u:(h=="Syntax.freeFor"||h=="Syntax.subst"?3u:2u);
+}
 Tree syntaxOperation(const string& h,const vector<Tree>& a){
     bool instance=h=="Syntax.instance",safe=h=="Syntax.freeFor",subst=h=="Syntax.subst";
-    require(a.size()==(instance?4u:(safe||subst?3u:2u)),h+" arity");
+    require(a.size()==syntaxArity(h),h+" arity");
     auto truth=[](bool b){return Tree(b?"true":"false");};
     vector<string> types;
     string lang;

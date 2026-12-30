@@ -1,0 +1,28 @@
+language GuardLanguage {
+    Var ::= x | y;
+    Term ::= Var | Zero display "$0$" | Next(Term) display "$S$";
+    Formula ::= Bot display "$\bot$"
+              | Term "=" Term as Eq non 50
+              | Formula "->" Formula as Imp right 20 display "$\to$"
+              | "forall" Var Formula as All binder display "$\forall$";
+}
+
+system Guards using GuardLanguage {
+    derive Formula;
+    condition fresh($x:Var,$p:Formula) display "$x$ 不在 $p$ 中自由出现" {
+        Syntax.fresh($x,$p)
+    }
+    rule Dist($v:Var,$a:Formula,$b:Formula) {
+        where fresh($v,$a);
+        conclude (forall $v, $a -> $b) -> ($a -> (forall $v, $b));
+    }
+    rule Spec($x:Var,$t:Term,$p:Formula,$q:Formula) {
+        where Syntax.instance($p,$x,$t,$q);
+        conclude (forall $x, $p) -> $q;
+    }
+}
+
+theorem Specialize in Guards : (forall x, x = x) -> Zero = Zero :=
+    Spec with $t := Zero
+theorem Distribute in Guards : (forall x, Bot -> x = x) -> (Bot -> (forall x, x = x)) :=
+    Dist
