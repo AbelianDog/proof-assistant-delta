@@ -23,7 +23,7 @@
 
 写法参考 [Rocq 的 unfold](https://rocq-prover.org/doc/v8.20/refman/proofs/writing-proofs/equality.html#coq:tacn.unfold)。Delta 用行号引用已有事实，默认只操作当前目标。在证明开头或完整推导行之间写独立命令。展开不计入证明步骤，末尾仍须给出证明。
 
-在 [main.delta](../reverse-mathematics/main.delta) 中，指向 IR[[Injection(G) -> RangeExists(G)]] 的双括号内部可高亮整个源式。悬停公式右下角的 IR 表示源系统。外部参数不属于源式，预览不执行翻译。
+在 [main.delta](../reverse-mathematics/main.delta) 中，指向 IR[[Injection(G) -> RangeExists(G)]] 的双括号内部可高亮整个源式。定理等声明中的源式也采用相同的下标排版。悬停公式右下角的 IR 表示源系统。外部参数不属于源式，预览不执行翻译。
 
 在 [guards.delta](../examples/guards.delta) 悬停 Bot、Next、Guards 和 Dist。普通构造子后的 display 指定名称的排版，带参数的构造子仍保留参数列表。条件描述中独立的数学片段如 $x$ 引用同名形参，规则显示时替换为实参。其余数学片段按 TeX 排版。长描述按估计宽度放到规则下方。对照 Spec 可查看直接使用 Syntax.instance 的写法。
 
@@ -61,7 +61,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.57.2.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.57.3.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -245,7 +245,7 @@ proof Changed in Target := transfer Target.Pair via After solving {
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
 
-打开 [examples/hover.delta](../examples/hover.delta) 的第 5 至 9 节可检查默认 ASCII 记号、范畴首字母冲突、显示别名、各类定理与模式、策略及跨系统展开。设计室另收录跨文件引用、同名候选、不完整声明和排版失败等无法在单个有效文件中同时构造的情况。BNF 中的 Bot、Zero 等构造子保留原名，记号可通过 display 指定排版。
+打开 [examples/hover.delta](../examples/hover.delta) 的第 5 至 9 节可检查默认 ASCII 记号、范畴首字母冲突、显示别名、各类定理与模式、策略及跨系统展开。设计室另收录跨文件引用、同名候选、不完整声明和排版失败等无法在单个有效文件中同时构造的情况。BNF 中的 Bot、Zero 等构造子保留原名，未声明 display 的 ->、=> 和 ~ 保留原字符。带 [nat] 的标识符类别在文法中统一举三个下标为 0 的例子，实际使用处保留原下标。
 
 网页和 VS Code 中，悬停语言名可查看完整 BNF，悬停句法范畴、构造子或文法记号只显示所属范畴的一行。缩写记号与缩写名显示同一条定义。VS Code 按分支拆分长产生式。缩写用数学公式显示名称、参数及定义体。系统卡片从祖先到当前系统按声明顺序排列，左列为名称，右列为公理公式或推理规则，省略 derive。逐步核验到系统结束行时，交互面板也显示这张表。无法完整解析时保留源码提示。
 

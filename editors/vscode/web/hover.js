@@ -80,6 +80,7 @@ example('希腊标识符 · 使用处','language Names { V ::= ident::Greek[nat]
 example('长产生式','language «Long» { T ::= '+Array.from({length:18},(_,i)=>'Node'+i+'(T,T)').join(' | ')+'; }')
 example('文法回退 · 缺少父语言','language «Partial» extends Missing { F += Q; }')
 group='翻译与条件'
+example('定理 · 系统下标','language Signals { Signal ::= High display "$\\top$"; }\nsystem Circuit using Signals {}\ntheorem «Receive» in Receiver : Circuit[[Double(High)]] := ?')
 example('翻译源式 · 系统下标','IR[[«Injection(G) -> RangeExists(G)»]]')
 example('翻译源式 · 外部参数','CPL[[«p -> q»]]($v)')
 example('翻译源式 · 多行','Module.S_1[[«[P] Skip [Q]\n -> R»]]')

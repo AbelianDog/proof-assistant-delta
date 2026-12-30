@@ -13,10 +13,10 @@ assert.match(mp.rule.plain,/a → b    a\n─+\n +b/)
 assert.match(math(mp),/<mi>a<\/mi>/)
 assert.doesNotMatch(mp.rule.tex,/\$|\\text/)
 const arrow=index('axiom Id($A:Fm): $A -> $A;')(6)
-assert.match(arrow.rule.tex,/A \\to\s+A/)
+assert.equal(arrow.rule.tex,'A \\texttt{->} A')
 assert.match(arrow.snippet,/\$A/)
 const link=inspect(example.indexOf('Link Given'))
-assert.equal(link.rule.tex,'P \\to  Q')
+assert.equal(link.rule.tex,'P → Q')
 assert.doesNotMatch(math(link),/<mfrac>/)
 const guarded='rule R { premise $x; where fresh($x,$p); where second($x); conclude $p; }'
 const r=index(guarded)(5)
@@ -174,7 +174,11 @@ assert.doesNotMatch(exampleGrammar.tex,/SmallLetter|Greek/)
 assert.deepEqual(exampleGrammar.rows[0].choices.map(parts=>parts.filter(p=>p.sort==='Prop').map(p=>p.key)),
   [['a','b','c'],['alpha','beta','gamma']])
 assert.equal(exampleGrammar.tex.match(/\\ldots/g).length,2)
-assert.match(index(greek).atLine(1).rows[0].choices[0][2].tex,/\\beta_\{1\}/)
+for(const kind of ['Greek','SmallLetter','BigLetter','BigWord','SmallWord','Capitalized','Any']){
+  const ids=index(greek.replace('Greek',kind)).atLine(1).rows[0].choices[0].filter(x=>x.key)
+  assert.equal(ids.length,3)
+  for(const id of ids){assert.match(id.tex,/_\{0\}$/);assert.match(id.key,/0$/)}
+}
 assert.ok(render(exampleGrammar.tex,false))
 assert.ok(katex.renderToString(exampleGrammar.tex,{output:'mathml'}))
 const markdown=[]
@@ -274,7 +278,7 @@ assert.equal(quoted.text,body)
 assert.equal(quoted.system,'IR')
 assert.equal(quoted.end,start+body.length)
 for(let i=0;i<body.length;i++)assert.equal(reverseIndex(start+i),quoted)
-assert.match(quoted.rule.tex,/Injection.*\\to.*RangeExists.*_\{\\mathsf\{IR\}\}$/)
+assert.match(quoted.rule.tex,/Injection.*\\texttt\{->\}.*RangeExists.*_\{\\mathsf\{IR\}\}$/)
 assert.ok(render(quoted.rule.tex,false))
 assert.ok(math(quoted))
 for(const i of [-4,-2,-1,body.length,body.length+1])assert.notEqual(reverseIndex(start+i)?.system,'IR')
@@ -289,9 +293,30 @@ const preview=index(conflicting,sourceFiles)(conflicting.indexOf('p ->'))
 assert.match(preview.rule.tex,/\\to/)
 assert.doesNotMatch(preview.rule.tex,/\\lor/)
 const bareProp=reviewAt('PropLang scoped').production
-assert.match(bareProp.tex,/\\to /)
-assert.match(bareProp.tex,/\\sim /)
-assert.doesNotMatch(bareProp.tex,/textascii|->|\\phi|\\psi/)
+assert.match(bareProp.tex,/\\texttt\{->\}/)
+assert.doesNotMatch(bareProp.tex,/\\to\b|\\sim\b|\\phi|\\psi/)
+const separateNotation='language L scoped { F ::= A | F "->" F as Arr right 20; } system PC using L { axiom Self: A -> A; } language Other scoped { F ::= A | F "->" F as Arr right 20 display "$\\to$"; } PC[[A -> A]]'
+const localIndex=index(separateNotation)
+for(const location of ['PC using','Self:','A -> A]]']){
+  const w=localIndex(separateNotation.indexOf(location))
+  assert.match((w.rule||w.production).tex,/\\texttt\{->\}/)
+}
+assert.match(localIndex(separateNotation.indexOf('Other scoped')).production.tex,/\\to\b/)
+const receive=reviewAt('Receive in Receiver').rule
+assert.equal(receive.tex,reviewAt('Double(High)]]').rule.tex)
+assert.match(receive.tex,/Double.*\\top.*_\{\\mathsf\{Circuit\}\}$/)
+assert.doesNotMatch(receive.tex,/\\bigl|\[|\]/)
+assert.equal(reverseIndex(reverseSource.indexOf('CheckInstance')).rule.tex,quoted.rule.tex)
+const nested='axiom Test: Pair(A[[[p] c [q]]],B[[Foo]]($v));'
+const nestedTex=index(nested)(nested.indexOf('Test')).rule.tex
+assert.match(nestedTex,/mathsf\{A\}.*mathsf\{B\}.*\(v\)/)
+assert.ok(render(nestedTex,false))
+const rawSVG=Buffer.from(render(bareProp.tex,false).split(',')[1],'base64').toString()
+for(const code of ['2D','3E','7E'])assert.ok(rawSVG.includes('data-c="'+code+'"'))
+assert.doesNotMatch(rawSVG,/data-c="(2192|223C|5C)"/)
+const rawMath=katex.renderToString(bareProp.tex,{output:'mathml'})
+assert.match(rawMath,/>-&gt;</)
+assert.match(rawMath,/>~</)
 assert.deepEqual(bareProp.rows[0].names.map(n=>n.key),['f','f1'])
 for(const m of reviewSource.matchAll(/^[ \t]*(language|system|theorem|lemma|proposition|axiom|rule|abbr) (?:schema )?(\w+)/gm)){
   if(m[0].trim()==='abbr nat')continue

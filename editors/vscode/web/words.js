@@ -1,9 +1,8 @@
 'use strict'
 
 function punctuation(t){
-  if(t==='->')return '\\to '
-  if(t==='=>')return '\\Rightarrow '
-  if(t==='~')return '\\sim '
+  if(/^[=<>+\-*/!|:]+$/.test(t)&&t.length>1)return '\\texttt{'+t+'}'
+  if(t==='~')return '\\text{\\textasciitilde}'
   if(t==='^')return '\\text{^}'
   if(t==='\\')return '\\text{\\textbackslash{}}'
 }
@@ -29,6 +28,13 @@ function conditionTex(call,descriptions,literal){
     const j=template.params.indexOf('$'+text)
     return {math:i%2===1,text:i%2&&j>=0&&args[j]?literal(args[j]):text}
   }))
+}
+
+function sourceTex(system,body,tex){
+  // A single name or application already has a clear right boundary.
+  const atom=/^\$?[\w.]+(?:\s*\([^()]*\))?$/.test(body.trim())
+  const formula=atom?tex:'\\bigl('+tex+'\\bigr)'
+  return '{'+formula+'}_{\\mathsf{'+system.replace(/_/g,'\\_')+'}}'
 }
 
 function inference(entry) {
@@ -95,10 +101,8 @@ function inference(entry) {
   const center=s=>' '.repeat(Math.floor((width-s.length)/2))+s
   const plain=!bar?conclusion:(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(conclusion)
   // Only generated commands enter KaTeX. Object-language symbols are data.
-  const commands={'→':'to','∀':'forall','∃':'exists','¬':'neg','∧':'land','∨':'lor','↔':'leftrightarrow',
-    '⊥':'bot','⊤':'top','∈':'in','⊢':'vdash','⇒':'Rightarrow','≤':'le','≥':'ge','≠':'ne'}
-  const literal=s=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
-    const alias=entry.aliases?.get(t)
+  const tokensTex=(s,marks)=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
+    const alias=marks?.get(t)
     if(alias) return displayTex(alias)
     if(t==='[')return '\\;['
     if(t===']')return ']\\;'
@@ -109,10 +113,29 @@ function inference(entry) {
       if(name.length===1) return name
       return (t.startsWith('$')?'\\mathit{':'\\mathrm{')+name+'}'
     }
-    if(commands[t]) return '\\'+commands[t]+' '
     if(/[{}$%#&]/.test(t)) return '\\'+t
     return t
   })
+  function formula(s,marks,depth=0){
+    if(depth>=64||!s.includes('[['))return tokensTex(s,marks)
+    const openings=/\b([A-Za-z_][\w.]*)\s*\[\[/g
+    let start=0,out='',m
+    while((m=openings.exec(s))){
+      const begin=openings.lastIndex
+      let i=begin,level=2
+      for(;i<s.length&&level;i++){
+        if(s[i]==='[')level++
+        if(s[i]===']')level--
+      }
+      if(level||s.slice(i-2,i)!==']]')break
+      const body=s.slice(begin,i-2)
+      const source=entry.sourceAliases?.(m[1])||marks
+      out+=tokensTex(s.slice(start,m.index),marks)+sourceTex(m[1],body,formula(body,source,depth+1))
+      start=openings.lastIndex=i
+    }
+    return out+tokensTex(s.slice(start),marks)
+  }
+  const literal=s=>formula(s,entry.aliases)
   const main=!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
   const notes=conditions.map(c=>conditionTex(c,entry.descriptions,literal))
   const wide=notes.some(n=>n.includes('\\text{'))&&width+notes.join('').length>52
@@ -322,6 +345,11 @@ function deltaWords(source, imports=[], collect) {
       if(k==='language'){
         entry.marks=new Map()
         for(let pos=j+1;pos<last;pos++){
+          // An unaliased production masks same-spelled aliases from other languages.
+          if(at(pos).startsWith('"')&&at(pos-1)!=='display')
+            entry.marks.set(at(pos).slice(1,-1),null)
+          if(['::=','|','as'].includes(at(pos-1))&&/^[A-Z]/.test(at(pos)))
+            entry.marks.set(at(pos),null)
           if(tokens[pos].displaySymbol)entry.marks.set(tokens[pos].displaySymbol,tokens[pos+1].alias)
         }
       }
@@ -422,16 +450,25 @@ function deltaWords(source, imports=[], collect) {
       key=d.base
       if(key&&d.module&&external.has(d.module+'.'+key))key=d.module+'.'+key
     }
-    for(const marks of languages.reverse())for(const [symbol,parts] of marks)result.set(symbol,parts)
+    for(const marks of languages.reverse())for(const [symbol,parts] of marks){
+      if(parts)result.set(symbol,parts)
+      else result.delete(symbol)
+    }
     return result
+  }
+  function scopedEntry(d){
+    const system=d.kind==='系统'?d.name:d.owner
+    if(!system)return {...d,sourceAliases}
+    const key=d.module?d.module+'.'+system:system
+    return {...d,aliases:sourceAliases(key),sourceAliases}
   }
   function quotation(q){
     if(q.word)return q.word
     const {start,end,system}=q,text=source.slice(start,end)
     const statement=text.replace(/\/\/[^\n]*/g,' ').replace(/\s+/g,' ').trim()
-    const rule=inference({snippet:'',statement,premises:[],aliases:sourceAliases(system)})
+    const rule=inference({snippet:'',statement,premises:[],aliases:sourceAliases(system),sourceAliases})
     if(!rule)return
-    rule.tex='\\bigl('+rule.tex+'\\bigr)_{\\mathsf{'+system.replace(/_/g,'\\_')+'}}'
+    rule.tex=sourceTex(system,statement,rule.tex)
     rule.plain='('+rule.plain+') ['+system+']'
     return q.word={start,end,text,kind:'翻译源式',system,rule,detail:rule.plain}
   }
@@ -489,9 +526,9 @@ function deltaWords(source, imports=[], collect) {
       detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
         f.language+'.'+f.sort+' · ident::'+f.kind+(f.indexed?'[nat]':'')+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
-    let rule=matches.length===1?inference(matches[0]):undefined
+    let rule=matches.length===1?inference(scopedEntry(matches[0])):undefined
     if(rule?.conditions&&matches[0].system?.endLine){
-      const sys=deltaWords.definition(matches[0].system,source,imports)
+      const sys=deltaWords.definition(scopedEntry(matches[0].system),source,imports)
       const law=sys?.laws?.find(l=>l.name===matches[0].name)
       if(law)rule.tex=law.tex
     }
@@ -508,14 +545,14 @@ function deltaWords(source, imports=[], collect) {
     const parent=entry?.language||(definition?entry:null)
     let model
     if(row)model=rowModel(entry?.kind==='句法范畴'?entry.name:row.sort)
-    else if(parent?.endLine)model=deltaWords.definition(parent,source,imports,entry?.language?(entry.sort||entry.name):null)
+    else if(parent?.endLine)model=deltaWords.definition(scopedEntry(parent),source,imports,entry?.language?(entry.sort||entry.name):null)
     const production=model?.tex!==undefined?model:null
     return {start,end,text,detail,alias,rule,definition:!row&&definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
   inspect.atLine=line=>{
     for(const list of defs.values())for(const d of list)
       if(['语言','系统'].includes(d.kind)&&d.endLine===line){
-        const result=definition(d,source,imports)
+        const result=definition(scopedEntry(d),source,imports)
         if(result?.tex!==undefined)return {name:d.name,...result}
       }
   }
@@ -582,7 +619,7 @@ function definition(w,text,imports=[],onlySort=null){
         const digits=m[0].match(/^abbr\s+nat\s*=\s*(\w+)\s*\|\s*(\w+)/)
         if(digits)nat={zero:digits[1],succ:digits[2]}
         if(m[1]){
-          const rule=inference({kind:m[1]==='rule'?'规则':'公理',snippet:m[0],aliases:w.aliases,nat,descriptions})
+          const rule=inference({kind:m[1]==='rule'?'规则':'公理',snippet:m[0],aliases:w.aliases,sourceAliases:w.sourceAliases,nat,descriptions})
           if(!rule)return
           laws.push({name:m[2],tex:rule.tex,plain:rule.plain})
         }
@@ -636,9 +673,9 @@ function definition(w,text,imports=[],onlySort=null){
         const parts=[]
         examples[id[1]].forEach((name,i)=>{
           if(i)parts.push({tex:',\\,'})
-          const key=name+(id[2]?i:'')
+          const key=name+(id[2]?'0':'')
           const glyph=id[1]==='Greek'?'\\'+name:name.length>1?'\\mathrm{'+name+'}':name
-          parts.push({key,sort,tex:glyph+(id[2]?'_{'+i+'}':'')})
+          parts.push({key,sort,tex:glyph+(id[2]?'_{0}':'')})
         })
         parts.push({tex:',\\,\\ldots'})
         choices.push(parts)
@@ -647,7 +684,7 @@ function definition(w,text,imports=[],onlySort=null){
       const [raw,decl]=arm.split(/\s+as\s+(?=\w+[^"]*(?:"[^"]*")?\s*$)/)
       const pattern=raw.replace(/\s+display\s+"[^"]*"\s*$/,'')
       const marked=raw!==pattern?raw.match(/^\w+/)?.[0]:null
-      const label=decl?.match(/display\s+"([^"]+)"/)?.[1]
+      const label=(decl||raw).match(/display\s+"([^"]+)"/)?.[1]
       const alias=label&&displayTex(label.split('$').map((text,i)=>({text,math:i%2===1})))
       const counts=new Map(),parts=[]
       for(const m of pattern.matchAll(/"([^"]+)"|\w+|[^\s]/g)){
@@ -657,7 +694,7 @@ function definition(w,text,imports=[],onlySort=null){
           counts.set(key,i+1)
           parts.push(slot(key,i))
         }else{
-          const value=(key===marked&&w.aliases.has(key)&&displayTex(w.aliases.get(key)))||(m[1]&&alias)||punctuation(key)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
+          const value=((key===marked||m[1])&&alias)||punctuation(key)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
           parts.push({tex:value})
         }
       }
