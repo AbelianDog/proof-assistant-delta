@@ -205,6 +205,7 @@ let sources=[], inspect, caret, hoverTimer
 function mark(word,event) {
   clearTimeout(hoverTimer)
   highlight.hidden = tip.hidden = true
+  highlight.replaceChildren()
   if (!word) return
   const range = document.createRange()
   range.setStart(mirror.firstChild,word.start)
@@ -217,6 +218,17 @@ function mark(word,event) {
   const h = Math.min(area.top+input.clientHeight,box.bottom)-y
   if (w<=0 || h<=0) return
   Object.assign(highlight.style,{left:x-area.left+'px',top:y-area.top+'px',width:w+'px',height:h+'px'})
+  // Keep the rest of each line unmarked for multi-line quotations.
+  const rects=Array.from(range.getClientRects())
+  highlight.style.backgroundColor=rects.length>1?'transparent':''
+  if(rects.length>1){
+    for(const rect of rects){
+      const part=document.createElement('span')
+      Object.assign(part.style,{position:'absolute',backgroundColor:'#55cbbb45',
+        left:(rect.left-x)+'px',top:(rect.top-y)+'px',width:rect.width+'px',height:rect.height+'px'})
+      highlight.append(part)
+    }
+  }
   highlight.hidden = false
   if (event) {
     tip.replaceChildren()

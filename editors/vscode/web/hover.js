@@ -87,7 +87,7 @@ function parse(s,c){
   const words=label.split(' '),name=words.pop()
   const data={...w,title:s.title||(w.definition?label:w.text),word:w.text,name:name||w.text,kind:words.join(' ')||w.kind||'',formula:r?.tex,alias:w.alias?.map(p=>p.math?'$'+p.text+'$':p.text).join(''),note:r?.note,state:s.state}
   for(const k of ['premises','conclusion','conditions','plain'])data[k]=r?.[k]
-  if(w.kind==='缩写'&&r)data.mathText='$$'+r.tex+'$$'
+  if(r&&!r.label)data.mathText='$$'+r.tex+'$$'
   if(w.production?.laws?.length===0)return {src,data,layout:'{title}',md:'{title}',w}
   if(w.production||w.definition)data.mathText=w.production?'$$'+w.production.tex+'$$':deltaWords.definition(w,text,s.imports)
   const layout=data.mathText?(!w.definition?'{mathText}':'{title}{mathText}'):w.alias?'{alias}':r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'

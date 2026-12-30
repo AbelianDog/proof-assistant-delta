@@ -199,7 +199,9 @@ function deltaWords(source, imports=[], collect) {
     const alias=at(i+1).slice(1,-1)
     if (alias.split('$').length%2===0) continue
     const parts=alias.split('$').map((text,n)=>({text,math:n%2===1}))
-    aliases.set(bare?at(j):at(j).slice(1,-1),parts)
+    const symbol=bare?at(j):at(j).slice(1,-1)
+    tokens[i].displaySymbol=symbol
+    aliases.set(symbol,parts)
     tokens[i+1].alias=parts
   }
   const numerals=new Map()
@@ -295,6 +297,15 @@ function deltaWords(source, imports=[], collect) {
     if(entry && block && tokens[j]?.close!==undefined) {
       entry.snippet=source.slice(t.start,tokens[last].end)
       entry.endLine=tokens[last].row
+      for(let pos=n+1;pos<j;pos++){
+        if(['using','extends'].includes(at(pos)))entry.base=at(pos+1)
+      }
+      if(k==='language'){
+        entry.marks=new Map()
+        for(let pos=j+1;pos<last;pos++){
+          if(tokens[pos].displaySymbol)entry.marks.set(tokens[pos].displaySymbol,tokens[pos+1].alias)
+        }
+      }
       if(k==='language' && j===n+1) {
         const body=tokens.slice(j+1,last).map(x=>x.text)
         const sorts=new Set(body.filter((_,i)=>body[i+1]==='::='))
@@ -363,6 +374,48 @@ function deltaWords(source, imports=[], collect) {
   // Local notation wins. Never choose between conflicting imported displays.
   for (const [symbol,parts] of importedMarks)
     if (parts && !aliases.has(symbol)) aliases.set(symbol,parts)
+  // Pair ordinary brackets too: mixfix terms may close immediately before ]].
+  // Attach the span to tokens so a lookup also covers gaps between them.
+  const brackets=[]
+  for(let i=0;i<tokens.length;i++){
+    if(at(i)==='[')brackets.push(i)
+    if(at(i)!==']'||!brackets.length)continue
+    const open=brackets.pop()
+    tokens[open].close=i
+    if(!/^[A-Za-z_][\w.]*$/.test(at(open-1)||'')||at(open+1)!=='['||
+       tokens[open+1].close!==i-1||i<=open+3)continue
+    const quote={system:at(open-1),start:tokens[open+1].end,end:tokens[i-1].start}
+    for(let j=open+1;j<i-1;j++){
+      if(tokens[j].quote)j=tokens[j].quote.last
+      else tokens[j].quote=quote
+    }
+    quote.last=i-2
+  }
+  function sourceAliases(system){
+    const seen=new Set(),result=new Map(aliases),languages=[]
+    let key=system
+    while(key&&!seen.has(key)){
+      seen.add(key)
+      const choices=(defs.get(key)||external.get(key)||[]).filter(d=>d.kind==='系统'||d.kind==='语言')
+      if(choices.length!==1)break
+      const d=choices[0]
+      if(d.marks)languages.push(d.marks)
+      key=d.base
+      if(key&&d.module&&external.has(d.module+'.'+key))key=d.module+'.'+key
+    }
+    for(const marks of languages.reverse())for(const [symbol,parts] of marks)result.set(symbol,parts)
+    return result
+  }
+  function quotation(q){
+    if(q.word)return q.word
+    const {start,end,system}=q,text=source.slice(start,end)
+    const statement=text.replace(/\/\/[^\n]*/g,' ').replace(/\s+/g,' ').trim()
+    const rule=inference({snippet:'',statement,premises:[],aliases:sourceAliases(system)})
+    if(!rule)return
+    rule.tex='\\bigl('+rule.tex+'\\bigr)_{\\mathsf{'+system.replace(/_/g,'\\_')+'}}'
+    rule.plain='('+rule.plain+') ['+system+']'
+    return q.word={start,end,text,kind:'翻译源式',system,rule,detail:rule.plain}
+  }
   function inspect(offset, trailing=false) {
     let lo=0, hi=tokens.length
     while (lo<hi) {
@@ -371,6 +424,7 @@ function deltaWords(source, imports=[], collect) {
       else hi=mid
     }
     let t=tokens[lo-1]
+    if(t?.quote&&offset>=t.quote.start&&offset<t.quote.end)return quotation(t.quote)
     if (trailing && t?.start===offset && /^[;(),{}]$/.test(t.text)) t=tokens[lo-2]
     if (!t || offset>t.end || (!trailing && offset===t.end) || /^[;(),{}]$/.test(t.text)) return
     // Resolve the enclosing production even for punctuation, display strings

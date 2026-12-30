@@ -195,13 +195,14 @@ exports.activate = function(context) {
         const split=word.rule.label.lastIndexOf(' ')
         md.appendMarkdown('**'+word.rule.label.slice(0,split)+'** ')
         md.appendText(word.rule.label.slice(split+1))
-      }else if(word.kind!=='缩写'||!word.rule)md.appendText(word.text)
+      }else if(!word.rule)md.appendText(word.text)
       if (word.rule) {
         math.block(md,word.rule.tex,light,word.rule.plain)
         md.appendMarkdown('\n\n')
         if(word.rule.note) md.appendText(word.rule.note)
       }
       else md.appendCodeblock(word.detail,'delta')
+      if(word.kind==='翻译源式')return new v.Hover(md,range)
       const text = states.get(key(d))?.lines[p.line]
       if (text) md.appendCodeblock(text,'delta')
       return new v.Hover(md,range)
