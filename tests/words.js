@@ -211,4 +211,17 @@ for(const name of ['Record','Program']){
   assert.match(rule.tex,/:=/)
   assert.ok(render(rule.tex,false).length<95000)
 }
+const reviewSource=fs.readFileSync(path.join(__dirname,'../examples/hover.delta'),'utf8')
+const reviewIndex=index(reviewSource)
+const reviewAt=s=>reviewIndex(reviewSource.indexOf(s))
+for(const key of ['Tables {','Audit using','SecondOrder {','Logic using','RCA0 extends','ACA0 extends','IR extends','Commands {','Triples using']){
+  const model=reviewAt(key).production
+  assert.ok(model,key)
+  assert.ok(render.cards(model,false).every(c=>c.image),key)
+}
+assert.match(reviewAt('Bot |').production.tex,/\\mathrm\{Bot\}/)
+assert.match(reviewAt('Zero |').production.tex,/\\mathrm\{Zero\}/)
+assert.doesNotMatch(reviewAt('SecondOrder {').production.tex,/\\bot|\\cdot/)
+assert.match(reviewAt('SecondOrder {').production.tex,/\\forall/)
+assert.doesNotMatch(reviewAt('Iff(').rule.tex,/display|right|non/)
 console.log('Word information passed')

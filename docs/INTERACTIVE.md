@@ -36,7 +36,7 @@
 
 ### VS Code
 
-1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.3.vsix`。
+1. 运行 `python -B editors/vscode/package.py`。无需 npm。打开 VS Code 命令面板，执行 `Extensions: Install from VSIX...`，选择 `build/delta-proofs-0.55.4.vsix`。
 2. 用 VS Code 1.85 或更新版本打开本仓库文件夹，打开 [goals.delta](../examples/proofs/goals.delta)。扩展只处理第一个本地工作区根目录中的文件。扩展内含 Python 服务，默认从 PATH 启动 `python`，调用工作区根目录的 `delta.exe` 或 `delta`。可在用户设置指定 `delta.python` 和 `delta.executable` 的绝对路径，随后重新加载窗口。
 3. 按 Ctrl+Shift+P，执行 `Delta: Show Proof State`。点击具体证明或编号步骤查看该行结论。将 `MP Link Given` 改为 `MP Link ?`，无需保存。面板显示目标 Q 和待证项 P。点击定位按钮回到缺口，填入 Given 后重新核验。改成 Link 会看到错误。
 4. 试把 `by (MP 1 2);` 改成 `by (MP 1 ?);`，查看已有前提。迁移补证的练习见下文第三阶段。一个入口只检查到首个未完成声明。面板列出对应的待证行，默认展示光标所在的待证行或第一处缺口。
@@ -219,6 +219,8 @@ proof Changed in Target := transfer Target.Pair via After solving {
 导出文件 delta-hover.json 保存设计以及各例的原始字段供审阅，也可在设计室重新导入。它不会改动正在使用的扩展或网页面板。设计室使用浏览器数学排版，VS Code 的 Markdown、主题、MathJax 和核验行信息只能近似预览。
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
+
+打开 [examples/hover.delta](../examples/hover.delta) 可检查长文法、继承系统、侧条件、缩写和混合记号。BNF 中的 Bot、Zero 等构造子保留原名，记号可通过 display 指定排版。
 
 网页和 VS Code 中，悬停语言名可查看完整 BNF，悬停句法范畴或构造子只显示所属范畴的一行。VS Code 按分支拆分长产生式。缩写用数学公式显示名称、参数及定义体。系统卡片从祖先到当前系统按声明顺序排列，左列为名称，右列为公理公式或推理规则，省略 derive。逐步核验到系统结束行时，交互面板也显示这张表。无法完整解析时保留源码提示。
 

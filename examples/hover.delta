@@ -1,0 +1,280 @@
+// Hover review. Each section is self-contained within this file.
+// 1. execution.delta: Tables, Book, Program, Audit, ReadSecond, Flip, Native.
+// Source. Change either result and see which proof must be updated.
+language Switch { State ::= On | Off; }
+system S using Switch {}
+translation Flip: S -> S {
+    fold once: State -> State { On => Off; Off => On; }
+}
+
+// A small independent theory of two-row tables. Both keys may be the same.
+language Tables {
+    Sign ::= Light | Dark;
+    Data ::= Sign | Book(Data,Data) | Entry(Data,Data) | Definitions(Data,Data)
+           | Table(Data,Data,Data,Data,Data,Data) | Row(Data,Data)
+           | Parameters(Data) | InputOf(Data) | Kind | Input | Name
+           | Run(Data,Data) | Call(Data,Data,Data,Data,Data,Data)
+           | Argument(Data) | First | Second | NoCalls
+           | Group(Data,Data) | Alias | Ends(Data,Data)
+           | Theory(Data,Data) | Title | Grammar(Data,Data,Data,Data)
+           | Alphabet | SortOf(Data) | Constructor(Data,Data);
+    Claim ::= Returns(Data,Sign,Sign,Data);
+}
+abbr Program($header:Data,$system:Data,$k:Sign,$u:Sign,$j:Sign,$v:Sign):Data =
+    Book(Entry(Name,$header),
+         Definitions($system,Table(Name,Parameters(InputOf(Kind)),Kind,Input,
+                                   Row($k,$u),Row($j,$v))));
+abbr Record($program:Data,$x:Sign,$row:Data,$y:Sign):Data =
+    Run($program,Call(Name,Argument($x),$x,$row,NoCalls,$y));
+
+system Audit using Tables {
+    derive Claim;
+    condition different($x:Sign,$y:Sign) {
+        match eq($x,$y) { true => false, false => true }
+    }
+    rule ReadFirst($h:Data,$s:Data,$x:Sign,$y:Sign,$j:Sign,$v:Sign) {
+        conclude Returns(Program($h,$s,$x,$y,$j,$v),$x,$y,
+            Record(Program($h,$s,$x,$y,$j,$v),$x,First,$y));
+    }
+    rule ReadSecond($h:Data,$s:Data,$k:Sign,$u:Sign,$x:Sign,$y:Sign) {
+        where different($k,$x);
+        conclude Returns(Program($h,$s,$k,$u,$x,$y),$x,$y,
+            Record(Program($h,$s,$k,$u,$x,$y),$x,Second,$y));
+    }
+}
+
+// Direct renaming preserves arity and order. No digits, bits or fallback.
+representation Native in Audit : Data {
+    case "Code" = Book;
+    case "ProgramV1" = Entry;
+    case "Dependencies" = Definitions;
+    case "Function" = Table;
+    case "Case" = Row;
+    case "Params" = Parameters;
+    case "$value" = InputOf;
+    case "$value" = Input;
+    case "State" = Kind;
+    case "Flip.once" = Name;
+    case "On" = Light;
+    case "Off" = Dark;
+
+    case "ExecutionV1" = Run;
+    case "Call" = Call;
+    case "Args" = Argument;
+    case "1" = First;
+    case "2" = Second;
+    case "Calls" = NoCalls;
+
+    case "Translation" = Group;
+    case "Flip" = Alias;
+    case "Endpoints" = Ends;
+    case "System" = Theory;
+    case "S" = Title;
+    case "Language" = Grammar;
+    case "Switch" = Alphabet;
+    case "Sort" = SortOf;
+    case "Ctor" = Constructor;
+}
+
+expr $on : State = On;
+expr $off : State = Off;
+internalize $table = Native(Flip.once);
+internalize $a = Native(Flip.once($on));
+internalize $b = Native(Flip.once($off));
+verify $b = Native(Flip.once($off));
+
+theorem FromLight in Audit : Returns($table,Light,Dark,$a) := ReadFirst
+theorem FromDark in Audit : Returns($table,Dark,Light,$b) := ReadSecond
+
+// 2. reverse-mathematics: Fm, Bot, Zero, Iff, ExSet, Replace, RCA0, ACA0, IR.
+// Bot and Zero keep their names. Only declared notation gets a display alias here.
+language SecondOrder {
+    Num ::= ident::SmallLetter [nat];
+    SetVar ::= ident::BigLetter [nat];
+    Term ::= Num | Zero | S(Term)
+           | Term "+" Term as Add left 60
+           | Term "*" Term as Mul left 70;
+    Fm ::= Bot | Term "=" Term as Equal non 50
+         | Term "<" Term as Less non 50
+         | Term "in" SetVar as Member non 50 display "$\in$"
+         | Fm "->" Fm as Imp right 20 display "$\to$"
+         | "forall" Num Fm as All binder display "$\forall$"
+         | "forallSet" SetVar Fm as Every binder display "$\forall$";
+}
+abbr Not($p:Fm):Fm = $p -> Bot as "~" prefix 40 display "$\neg$";
+abbr And($p:Fm,$q:Fm):Fm = ~($p -> ~$q);
+abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p) as "iff" non 10 display "$\leftrightarrow$";
+abbr Ex($x:Num,$p:Fm):Fm = ~(forall $x, ~$p) as "exists" binder display "$\exists$";
+abbr ExSet($X:SetVar,$p:Fm):Fm = ~(forallSet $X, ~$p) as "existsSet" binder display "$\exists$";
+abbr Pair($x:Term,$y:Term):Term = ($x + $y) * ($x + $y) + $x;
+
+
+system Logic using SecondOrder {
+    derive Fm;
+    abbr nat = Zero | S;
+    axiom K($p:Fm,$q:Fm): $p -> ($q -> $p);
+    axiom Compose($p:Fm,$q:Fm,$r:Fm):
+        ($p -> ($q -> $r)) -> (($p -> $q) -> ($p -> $r));
+    axiom Classical($p:Fm,$q:Fm): (~$p -> ~$q) -> ($q -> $p);
+    axiom Explosion($p:Fm): Bot -> $p;
+    rule MP($p:Fm,$q:Fm) {
+        premise $p -> $q;
+        premise $p;
+        conclude $q;
+    }
+    axiom Refl($t:Term): $t = $t;
+    condition instance($x:Num,$t:Term,$p:Fm,$q:Fm);
+    rule Replace($x:Num,$a:Term,$b:Term,$p:Fm,$u:Fm,$v:Fm) {
+        where instance($x,$a,$p,$u);
+        where instance($x,$b,$p,$v);
+        conclude ($a = $b) -> ($u -> $v);
+    }
+
+    condition fresh($x:Num,$p:Fm);
+    rule Gen($x:Num,$p:Fm) {
+        premise $p;
+        conclude forall $x, $p;
+    }
+    rule Spec($x:Num,$t:Term,$p:Fm,$q:Fm) {
+        where instance($x,$t,$p,$q);
+        conclude (forall $x, $p) -> $q;
+    }
+    rule Dist($x:Num,$p:Fm,$q:Fm) {
+        where fresh($x,$p);
+        conclude (forall $x, $p -> $q) -> ($p -> (forall $x, $q));
+    }
+
+    condition instanceSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm);
+    condition freshSet($x:SetVar,$p:Fm);
+    rule GenSet($x:SetVar,$p:Fm) {
+        premise $p;
+        conclude forallSet $x, $p;
+    }
+    rule SpecSet($x:SetVar,$t:SetVar,$p:Fm,$q:Fm) {
+        where instanceSet($x,$t,$p,$q);
+        conclude (forallSet $x, $p) -> $q;
+    }
+    rule DistSet($x:SetVar,$p:Fm,$q:Fm) {
+        where freshSet($x,$p);
+        conclude (forallSet $x, $p -> $q) -> ($p -> (forallSet $x, $q));
+    }
+}
+
+implement Logic.instance { Syntax.instance($p,$x,$t,$q) }
+implement Logic.instanceSet { Syntax.instance($p,$x,$t,$q) }
+implement Logic.fresh { Syntax.fresh($x,$p) }
+implement Logic.freshSet { Syntax.fresh($x,$p) }
+
+
+system RCA0 extends Logic {
+    axiom Nonzero($t:Term): ~(S($t) = 0);
+    axiom Injective($s:Term,$t:Term): S($s) = S($t) -> $s = $t;
+    axiom AddZero($t:Term): $t + 0 = $t;
+    axiom AddSucc($s:Term,$t:Term): $s + S($t) = S($s + $t);
+    axiom MulZero($t:Term): $t * 0 = 0;
+    axiom MulSucc($s:Term,$t:Term): $s * S($t) = $s * $t + $s;
+    axiom BelowZero($t:Term): ~($t < 0);
+    axiom BelowSucc($s:Term,$t:Term): $s < S($t) iff (~($s < $t) -> $s = $t);
+
+    condition sigma($p:Fm);
+    rule Induction($x:Num,$p:Fm,$base:Fm,$step:Fm) {
+        where sigma($p);
+        where instance($x,0,$p,$base);
+        where instance($x,S($x),$p,$step);
+        conclude $base -> ((forall $x, $p -> $step) -> (forall $x, $p));
+    }
+    rule Delta($x:Num,$X:SetVar,$p:Fm,$q:Fm) {
+        where sigma($p);
+        where sigma($q);
+        where freshSet($X,$p);
+        where freshSet($X,$q);
+        conclude (forall $x, $p iff ~$q) -> (existsSet $X, forall $x, $x in $X iff $p);
+    }
+}
+
+implement RCA0.sigma {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    private bounded($p:Fm)->Bool {
+        match $p {
+            Bot => true,
+            Equal($a,$b) => true,
+            Less($a,$b) => true,
+            Member($a,$B) => true,
+            Imp($a,$b) => both(bounded($a),bounded($b)),
+            All($x,Imp(Less($y,$t),$a)) =>
+                both(eq($x,$y),both(Syntax.fresh($x,$t),bounded($a))),
+            _ => false
+        }
+    }
+    match $p {
+        Imp(All($x,Imp($a,Bot)),Bot) => sigma($a),
+        _ => bounded($p)
+    }
+}
+
+system ACA0 extends RCA0 {
+    condition arithmetic($p:Fm);
+    rule Arithmetic($x:Num,$X:SetVar,$p:Fm) {
+        where arithmetic($p);
+        where freshSet($X,$p);
+        conclude existsSet $X, forall $x, $x in $X iff $p;
+    }
+}
+
+implement ACA0.arithmetic {
+    private both($a:Bool,$b:Bool)->Bool { match $a { true => $b, false => false } }
+    match $p {
+        Every($X,$a) => false,
+        All($x,$a) => arithmetic($a),
+        Imp($a,$b) => both(arithmetic($a),arithmetic($b)),
+        _ => true
+    }
+}
+
+// Pair(input,output) belongs to the graph. All variables except F are bound.
+symbol x, y, z : Num;
+symbol R, F : SetVar;
+abbr Total($F:SetVar):Fm = forall x, exists y, Pair(x,y) in $F;
+abbr Functional($F:SetVar):Fm =
+    forall x y z, Pair(x,y) in $F -> (Pair(x,z) in $F -> y = z);
+abbr OneToOne($F:SetVar):Fm =
+    forall x y z, Pair(x,z) in $F -> (Pair(y,z) in $F -> x = y);
+abbr Injection($F:SetVar):Fm = And(Total($F),And(Functional($F),OneToOne($F)));
+abbr RangeExists($F:SetVar):Fm =
+    existsSet R, forall y, y in R iff (exists x, Pair(x,y) in $F);
+
+system IR extends RCA0 {
+    axiom RangePrinciple: forallSet F, Injection(F) -> RangeExists(F);
+}
+
+// 3. basic.delta: compare a theorem schema with and without premises.
+
+lemma schema Id($p:Fm) in Logic : $p -> $p :=
+    $p -> (($p -> $p) -> $p) by K
+    ($p -> ($p -> $p)) -> ($p -> $p) by MP Compose 1
+    $p -> $p by MP 2 K
+
+lemma schema Apply($p:Fm,$q:Fm,$r:Fm) in Logic : $p -> $r :=
+    premise $p -> ($q -> $r)
+    premise $q
+    $p -> $q by MP K 2
+    $p -> $r by MP (MP Compose 1) 3
+
+
+// 4. Mixed delimiters adapted from theories/hoare.delta.
+language Commands {
+    Register ::= ident::SmallLetter;
+    Value ::= Register | ZeroValue;
+    Assertion ::= Value "eqv" Value as Same non 50 display "$=$";
+    Command ::= Skip | Seq(Command,Command)
+              | Register "gets" Value as Assign non 25 display "$\leftarrow$";
+    Triple ::= "[" Assertion "]" Command "[" Assertion "]" as SpecTriple;
+}
+system Triples using Commands {
+    axiom SkipLaw($p:Assertion): [$p] Skip [$p];
+    rule Sequence($p:Assertion,$q:Assertion,$r:Assertion,$c:Command,$d:Command) {
+        premise [$p] $c [$q];
+        premise [$q] $d [$r];
+        conclude [$p] Seq($c,$d) [$r];
+    }
+}

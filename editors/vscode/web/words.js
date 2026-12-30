@@ -7,7 +7,8 @@ function inference(entry) {
   let bottom
   const bar=kind==='规则'||entry.schema
   if(kind==='缩写'){
-    const m=source.match(/^abbr ([\w.]+)(?:\s*\(([^()]*)\))?\s*:\s*[\w.]+\s*=\s*(.+);$/)
+    const body=source.replace(/\s+as\s+"[^"]+"[^;]*;$/, ';')
+    const m=body.match(/^abbr ([\w.]+)(?:\s*\(([^()]*)\))?\s*:\s*[\w.]+\s*=\s*(.+);$/)
     if(!m)return
     const args=m[2]?.match(/\$\w+/g)||[]
     bottom=m[1]+(args.length?'('+args.join(',')+')':'')+' := '+m[3]
@@ -446,7 +447,6 @@ function definition(w,text,imports=[],onlySort=null){
     const lines=laws.map(l=>'\\mathsf{'+tex(l.name)+'}&\\quad '+l.tex)
     return {laws,tex:lines.length?aligned(lines).slice(2,-2):'\\varnothing'}
   }
-  const ops={'->':'\\to','~':'\\neg',box:'\\Box',forall:'\\forall',exists:'\\exists',Bot:'\\bot',Zero:'0','*':'\\cdot'}
   const rules=new Map()
   for(const body of bodies)for(const line of body.split(';')){
     if(!line.trim())continue
@@ -510,7 +510,7 @@ function definition(w,text,imports=[],onlySort=null){
           counts.set(key,i+1)
           parts.push(slot(key,i))
         }else{
-          const value=(m[1]&&alias)||(Object.hasOwn(ops,key)?ops[key]:key.replace(/[\\{}%#&_$]/g,'\\$&'))
+          const value=(m[1]&&alias)||(/^[A-Za-z_]\w+$/.test(key)&&key.length>1?'\\mathrm{'+tex(key)+'}':key==='~'?'\\text{\\textasciitilde{}}':key.replace(/[\\{}%#&_$]/g,'\\$&'))
           parts.push({tex:value})
         }
       }
