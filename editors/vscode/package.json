@@ -2,7 +2,7 @@
   "name": "delta-proofs",
   "displayName": "Delta Proofs",
   "publisher": "delta-local",
-  "version": "0.57.3",
+  "version": "0.57.4",
   "description": "Interactive proof states for Delta",
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",
@@ -12,7 +12,8 @@
     "virtualWorkspaces": { "supported": false }
   },
   "contributes": {
-    "languages": [{ "id": "delta", "aliases": ["Delta"], "extensions": [".delta"] }],
+    "languages": [{ "id": "delta", "aliases": ["Delta"], "extensions": [".delta"],
+      "configuration": "./language-configuration.json" }],
     "commands": [{ "command": "delta.showProof", "title": "Delta: Show Proof State" },
       {"command":"delta.back","title":"Delta: 上一步"},
       {"command":"delta.next","title":"Delta: 下一步"}

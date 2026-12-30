@@ -10,6 +10,23 @@ const uri = vscodeURI(file)
 const text = fs.readFileSync(file,'utf8')
 const timer = setTimeout(()=>{throw Error('No proof state received')},15000)
 const Manual = require('../editors/vscode/web/manual')
+const config=require('../editors/vscode/language-configuration.json')
+const increase=new RegExp(config.indentationRules.increaseIndentPattern)
+for (const header of ['system PC {','lemma Id in PC : A -> A :=','    rule MP { // premises']) {
+  assert.ok(increase.test(header))
+  assert.equal(Manual.editKey(header,header.length,header.length,'Enter').insert,'\n'+header.match(/^ */)[0]+'    ')
+}
+for (const line of ['// {','display "{"','    x by MP']) assert.ok(!increase.test(line))
+for (const [left,right] of config.brackets) {
+  assert.ok(config.autoClosingPairs.some(([a,b])=>a===left&&b===right))
+  assert.equal(Manual.editKey('',0,0,left).insert,left+right)
+  assert.equal(Manual.editKey(left+right,1,1,'Enter').insert,'\n    \n')
+  assert.equal(Manual.editKey(left+right,1,1,'Backspace').insert,'')
+  assert.equal(Manual.editKey(left+right,1,1,right).caret,2)
+}
+assert.equal(Manual.editKey('IR[]',3,3,'[').insert,'[]')
+assert.equal(Manual.editKey('x+y',0,3,'(').insert,'(x+y)')
+assert.equal(Manual.editKey('// ',3,3,'{'),undefined)
 const steps = fs.readFileSync(path.join(root,'examples/proofs/steps.delta'),'utf8')
 const splitAbbr = new Manual('abbr Or($a:F,$b:F):F = Neg($a) ⇒ $b\n    as "∨" right 30 display "$a$";')
 assert.deepEqual(splitAbbr.stops,[0,2])

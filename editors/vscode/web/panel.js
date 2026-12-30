@@ -344,6 +344,22 @@ if (host) {
 } else {
   find('main').className = 'local'
   find('section').hidden = false
+  input.onkeydown = e=>{
+    if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return
+    if (!['Enter','Backspace','(',')','[',']','{','}'].includes(e.key)) return
+    const edit=DeltaManual.editKey(input.value,input.selectionStart,input.selectionEnd,e.key)
+    if (!edit) return
+    e.preventDefault()
+    if (edit.insert!==undefined) {
+      input.setSelectionRange(edit.start,edit.end)
+      // Keep browser undo history when the native editing command is available.
+      if (!document.execCommand?.(edit.insert?'insertText':'delete',false,edit.insert)) {
+        input.setRangeText(edit.insert,edit.start,edit.end,'end')
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+      }
+    }
+    input.setSelectionRange(edit.caret,edit.anchor??edit.caret)
+  }
   input.oninput = ()=>{
     if (manual) {
       const prefix=manual.source()

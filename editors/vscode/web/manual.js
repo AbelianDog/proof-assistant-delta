@@ -97,4 +97,37 @@ class DeltaManual {
     return {limit:this.limit,passed,error}
   }
 }
+// Return the replacement and caret range for one edit in the browser panel.
+DeltaManual.editKey = function(text,start,end,key) {
+  const pairs={'(':')','[':']','{':'}'}
+  const line=text.slice(0,start).split('\n').pop()
+  const indent=line.match(/^[ \t]*/)[0]
+  const next=text[end]||''
+  const empty=start===end
+  const before=text[start-1]
+  const code=line.replace(/"(?:\\.|[^"\\])*"/g,'X')
+  const prefix=code.split('//',1)[0].trimEnd()
+  const literal=prefix.includes('"')||code.includes('//')
+  if (key==='Enter') {
+    const unit=indent.includes('\t')?'\t':'    '
+    const open=!prefix.includes('"') && /(?:[({\[]|:=)$/.test(prefix)
+    const inner='\n'+indent+(open?unit:'')
+    const split=open && pairs[prefix.slice(-1)]===next
+    return {start,end,insert:inner+(split?'\n'+indent:''),caret:start+inner.length}
+  }
+  if (literal) return
+  if (Object.hasOwn(pairs,key) && (!empty || !next || /[\s;:.,=)}\]]/.test(next))) {
+    return {start,end,insert:key+text.slice(start,end)+pairs[key],caret:start+1,anchor:end+1}
+  }
+  if (!empty) return
+  if (key==='Backspace' && next && pairs[before]===next)
+    return {start:start-1,end:end+1,insert:'',caret:start-1}
+  if ([')',']','}'].includes(key)) {
+    if (next===key) return {caret:start+1}
+    if (line===indent && indent) {
+      const from=start-indent.match(/(?:\t| {1,4})$/)[0].length
+      return {start:from,end,insert:key,caret:from+1}
+    }
+  }
+}
 if (typeof module!=='undefined') module.exports=DeltaManual
