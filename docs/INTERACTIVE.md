@@ -216,4 +216,8 @@ proof Changed in Target := transfer Target.Pair via After solving {
 
 要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
 
+在“声明”分类中，语言按句法范畴合并产生式，系统按名称列出公理与规则。设计室从样例及其导入文本读取完整继承链。点击“源码”可对照原文。标题与数学定义字段可编辑，支持 $…$ 行内公式和 $$…$$ 独立公式。当前仅预览简单声明，无法识别的语法保留原提示，缺少祖先定义时显示提示。正式悬停不受影响。
+
+要传到平板或另一台电脑，在仓库根目录运行 `python -B editors/vscode/pack_hover.py`，只需复制生成的 `build/delta-hover.html`。
+
 在“声明”分类中，语言和系统样例提供可编辑的“数学定义”字段。用 $…$ 和 $$…$$ 分别排版行内公式和独立公式。把模板换为 {snippet} 可以对照源码。设计室仅对能识别的简单产生式、继承、derive、公理和规则生成说明，其余情况保留原提示。这是设计预览，不改变正式悬停。
