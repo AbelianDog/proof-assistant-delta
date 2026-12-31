@@ -22,7 +22,7 @@ function card(title,text,kind='') {
 }
 
 function grammarTable(node,{rows,laws},interactive){
-  if(laws?.length===0)return
+  if(laws?.length===0||rows?.length===0)return
   const grid=document.createElement('div')
   grid.className='grammar'
   node.append(grid)

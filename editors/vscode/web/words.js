@@ -704,7 +704,8 @@ function definition(w,text,imports=[],onlySort=null){
   }
   const lines=rows.map(row=>'\\mathsf{'+tex(row.sort)+'}\\quad '+row.names.map(n=>n.tex).join(',')+
     ' &\\text{::=}\\quad '+row.choices.map(parts=>parts.map(p=>p.tex).join(' ')).join(' \\mid '))
-  return rows.length?{rows,tex:aligned(lines).slice(2,-2)}:undefined
+  if(onlySort&&!rows.length)return
+  return {rows,tex:rows.length?aligned(lines).slice(2,-2):''}
 }
 const greekLetters='alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(' ')
 function greekTex(name){
