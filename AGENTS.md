@@ -16,7 +16,7 @@
 1. 先读 [PHILOSOPHY.md](PHILOSOPHY.md)，理解“系统间关系”和“内部化”在本项目中的含义。读 [ARCHITECTURE.md](ARCHITECTURE.md) 确认信任边界。
 2. 写 DML 前读 [DML.md](DML.md)，先看 textbook/lessons 的独立示例。理论定义见 theories，配套证明见 examples/proofs。研究翻译时看 theories/samples 和 examples/translation。
 3. 读 [ROADMAP.md](ROADMAP.md) 区分现状、建议和未决问题。若只接到“熟悉项目”，先报告理解和基线，不直接按路线图改代码。
-4. 先检查本地变动。若有 Git 仓库，保留用户未提交的工作。修改前后运行相关用例和完整回归。构建命令见下。
+4. 先检查本地变动。若有 Git 仓库，保留用户未提交的工作。优先运行与改动相关的精简测试，避免每次遍历所有项目。按影响范围或用户要求安排完整回归。构建命令见下。
 
 ## 不可悄悄改变的设计决定
 

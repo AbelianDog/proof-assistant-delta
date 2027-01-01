@@ -228,6 +228,7 @@ struct Runtime : WitnessIO {
             for(auto&v:a){require(inLanguage(v,l),"unknown sort "+v);c.args.emplace_back(v);}
             add(h,s,a,l);def.args.push_back(c);
         };
+        map<string,string> representatives;
         while(!p.take("}")){
             if(p.take("symbol")){
                 auto family=localName();
@@ -253,6 +254,14 @@ struct Runtime : WitnessIO {
                 if(p.take("+")){
                     p.expect("=");require(sorts.count(s)&&sorts.at(s)==l,"unknown sort "+s);
                 }else{
+                    // Display names are not constructors or object identifiers.
+                    if(p.peek()!=":"){
+                        do{
+                            auto name=p.name();
+                            require(name.find('.')==string::npos&&representatives.emplace(name,s).second,
+                                    "invalid or duplicate representative "+name);
+                        }while(p.take(","));
+                    }
                     p.expect(":");p.expect(":");p.expect("=");declare(s);
                 }
                 do{
@@ -330,6 +339,11 @@ struct Runtime : WitnessIO {
                 }while(p.take("|"));
             }
             p.expect(";");
+        }
+        for(const auto& [id,sort]:representatives){
+            auto existing=category(qualify(id));
+            bool allowed=existing.empty() ? openNames.count(sort)&&allowsName(sort,id) : existing==sort;
+            require(allowed,"invalid representative "+id+" for "+sort);
         }
         // A binder introduces one identifier, never a compound term.
         for(auto& b:binders)if(owner.at(b)==l){

@@ -1,0 +1,71 @@
+language langFOL {
+    Var x, y ::= ident::SmallLetter[nat];
+    Term ::= Var;
+    symbol Constant : Term;
+    symbol Function(Term*) : Term;
+
+    Formula phi, psi ::= ident::Greek
+        | Bot display "$\bot$"
+        | Term "=" Term as Eq non 50
+        | Formula "->" Formula as Imp right 20 display "$\to$"
+        | "forall" Var Formula as All binder display "$\forall$";
+    symbol Predicate(Term*) : Formula;
+}
+
+abbr Not($p:Formula):Formula = $p -> Bot as "~" prefix 60 display "$\neg$";
+abbr And($p:Formula,$q:Formula):Formula = ~($p -> ~$q) as "&" right 40 display "$\land$";
+abbr Or($p:Formula,$q:Formula):Formula = ~$p -> $q as "or" right 30 display "$\lor$";
+abbr Iff($p:Formula,$q:Formula):Formula = ($p -> $q) & ($q -> $p) as "iff" non 10 display "$\leftrightarrow$";
+abbr Exists($x:Var,$p:Formula):Formula = ~(forall $x, ~$p) as "exists" binder display "$\exists$";
+
+system FOL using langFOL {
+    derive Formula;
+
+    axiom K($p:Formula,$q:Formula): $p -> ($q -> $p);
+    axiom Compose($p:Formula,$q:Formula,$r:Formula):
+        ($p -> ($q -> $r)) -> (($p -> $q) -> ($p -> $r));
+    axiom Classical($p:Formula,$q:Formula): (~$p -> ~$q) -> ($q -> $p);
+    axiom Explosion($p:Formula): Bot -> $p;
+    rule MP($p:Formula,$q:Formula) {
+        premise $p -> $q;
+        premise $p;
+        conclude $q;
+    }
+
+    rule Gen($x:Var,$p:Formula) {
+        premise $p;
+        conclude forall $x, $p;
+    }
+    rule Inst($x:Var,$t:Term,$phi:Formula,$psi:Formula) {
+        conclude (forall $x, $phi) -> $psi;
+        where Syntax.instance($phi,$x,$t,$psi);
+    }
+    rule Dist($x:Var,$p:Formula,$q:Formula) {
+        where Syntax.fresh($x,$p);
+        conclude (forall $x, $p -> $q) -> ($p -> (forall $x, $q));
+    }
+
+    axiom Refl($t:Term): $t = $t;
+    rule Replace($x:Var,$a:Term,$b:Term,$p:Formula,$u:Formula,$v:Formula) {
+        where Syntax.instance($p,$x,$a,$u);
+        where Syntax.instance($p,$x,$b,$v);
+        conclude ($a = $b) -> ($u -> $v);
+    }
+}
+
+symbol Home : Constant;
+symbol Next : Function(1);
+symbol Edge : Predicate(2);
+
+theorem Reflexivity in FOL : forall x, x = x := Gen Refl
+
+theorem Specialize in FOL :
+    (forall x, Edge(x,Home)) -> Edge(Next(Home),Home) :=
+    Inst with $t := Next(Home)
+
+theorem Symmetry in FOL : forall x, forall y, x = y -> y = x :=
+    x = y -> (x = x -> y = x) by Replace with $x := z, $p := z = x
+    x = x by Refl
+    x = y -> (x = x) by MP K 2
+    x = y -> y = x by MP (MP Compose 1) 3
+    forall x, forall y, x = y -> y = x by Gen (Gen 4)

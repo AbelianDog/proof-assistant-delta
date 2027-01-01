@@ -151,13 +151,13 @@ const modal='language Base { Prop ::= ident::SmallLetter; Formula ::= Prop | Bot
 const forms=index(modal)
 const card=forms(modal.indexOf('Modal'))
 const rows=forms.atLine(2).rows
-assert.deepEqual(rows[1].names.map(n=>n.key),['f','f1'])
+assert.deepEqual(rows[1].names.map(n=>n.key),['f','g'])
 assert.equal(rows[1].choices[0][0].sort,'Prop')
-assert.equal(rows[1].choices[2][2].key,'f1')
+assert.equal(rows[1].choices[2][2].key,'g')
 assert.equal(forms.atLine(3),undefined)
 const generic=index('language L { Fm ::= A | Fm "->" Fm as Imp right 20; Fruit ::= B; Var ::= x; }').atLine(1)
-assert.deepEqual(generic.rows.map(r=>r.names.map(n=>n.key)),[['f','f2'],['f1'],['v']])
-assert.equal(generic.rows[0].choices[1][2].tex,'f_{2}')
+assert.deepEqual(generic.rows.map(r=>r.names.map(n=>n.key)),[['f','h'],['g'],['v']])
+assert.equal(generic.rows[0].choices[1][2].tex,'h')
 assert.ok(render(card.production.tex,false))
 assert.ok(katex.renderToString(card.production.tex,{output:'mathml'}))
 const greek='language L { V ::= ident::Greek[nat]; } alpha Beta2'
@@ -317,7 +317,18 @@ assert.doesNotMatch(rawSVG,/data-c="(2192|223C|5C)"/)
 const rawMath=katex.renderToString(bareProp.tex,{output:'mathml'})
 assert.match(rawMath,/>-&gt;</)
 assert.match(rawMath,/>~</)
-assert.deepEqual(bareProp.rows[0].names.map(n=>n.key),['f','f1'])
+assert.deepEqual(bareProp.rows[0].names.map(n=>n.key),['f','g'])
+const reps='language L { Formula phi, psi ::= ident::Greek | Quad(Formula,Formula,Formula,Formula); Zed ::= Pair(Zed,Zed); }'
+const repIndex=index(reps)
+const repRows=repIndex(9).production.rows
+assert.deepEqual(repRows[0].names.map(n=>n.key),['phi','psi','f','g'])
+assert.deepEqual(repRows[1].names.map(n=>n.key),['z','a'])
+assert.deepEqual(repIndex(reps.indexOf('Quad')).production.rows,[repRows[0]])
+const folSource=fs.readFileSync(path.join(__dirname,'../use-experience/trans.delta'),'utf8')
+const folCard=index(folSource)(folSource.indexOf('langFOL')).production
+assert.deepEqual(folCard.rows[2].names.map(n=>n.tex),['φ','ψ'])
+assert.match(folCard.tex,/Predicate/)
+assert.ok(render.cards(folCard,true).every(c=>c.image))
 for(const m of reviewSource.matchAll(/^[ \t]*(language|system|theorem|lemma|proposition|axiom|rule|abbr) (?:schema )?(\w+)/gm)){
   if(m[0].trim()==='abbr nat')continue
   const word=reviewIndex(m.index+m[0].lastIndexOf(m[2]))

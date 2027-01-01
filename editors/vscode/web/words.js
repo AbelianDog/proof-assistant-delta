@@ -282,12 +282,17 @@ function deltaWords(source, imports=[], collect) {
       if (at(j)===':=') j=tokens[j+1]?.boundary??tokens.length
       add(k,'参数',i,i+2,null,[t.start,tokens[tokens[j]?.close??j]?.end??source.length])
     }
-    if (at(i+1)==='::='||(language&&at(i+1)==='+'&&at(i+2)==='=')) {
+    let op=i+1
+    if(language && !t.grammarRow && /^\w+$/.test(at(op)||'')){
+      op++
+      while(at(op)===',')op+=2
+    }
+    if (!t.grammarRow && (at(op)==='::='||(language&&at(i+1)==='+'&&at(i+2)==='='))) {
       const end=t.boundary
       const marks=new Set()
       const row={sort:k,language:defs.get(language)?.find(d=>d.kind==='语言')}
       for(let j=i;j<end;j++)tokens[j].grammarRow=row
-      for (let j=i+2;j<end;j++) {
+      for (let j=op+1;j<end;j++) {
         const name = at(j)
         if (name==='ident' && at(j+1)===':' && at(j+2)===':' && Object.hasOwn(names,at(j+3))) {
           const indexed=at(j+4)==='[' && at(j+5)==='nat' && at(j+6)===']'
@@ -315,7 +320,7 @@ function deltaWords(source, imports=[], collect) {
           }
         }
       }
-      const sort=at(i+1)==='::='&&add(k,'句法范畴',i,end,language)
+      const sort=at(op)==='::='&&add(k,'句法范畴',i,end,language)
       if(sort)sort.language=defs.get(language)?.find(d=>d.kind==='语言')
     }
     if (!Object.hasOwn(kinds,k) || (theorem && !proofHeader)) continue
@@ -629,13 +634,19 @@ function definition(w,text,imports=[],onlySort=null){
     const lines=laws.map(l=>'\\mathsf{'+tex(l.name)+'}&\\quad '+l.tex)
     return {laws,tex:lines.length?aligned(lines).slice(2,-2):''}
   }
-  const rules=new Map()
+  const preferred=new Map(),rules=new Map()
   for(const body of bodies)for(const line of body.match(/(?:"[^"]*"|[^";])+/g)||[]){
     if(!line.trim())continue
-    const m=line.trim().match(/^(\w+)\s*(::=|\+=)\s*([\s\S]+)$/)
-    if(!m||rules.has(m[1])!==(m[2]==='+='))return
+    const family=line.trim().match(/^symbol\s+(\w+)(?:\((\w+)\*\))?\s*:\s*(\w+)$/)
+    if(family && rules.has(family[3])){
+      rules.get(family[3]).push(family[1]+(family[2]?'('+family[2]+',...,'+family[2]+')':''))
+      continue
+    }
+    const m=line.trim().match(/^(\w+)(?:\s+(?<names>\w+(?:\s*,\s*\w+)*))?\s*(::=|\+=)\s*([\s\S]+)$/)
+    if(!m||rules.has(m[1])!==(m[3]==='+='))return
+    if(m.groups.names)preferred.set(m[1],m.groups.names.split(/\s*,\s*/))
     const arms=rules.get(m[1])||[]
-    for(const chunk of m[3].match(/(?:"[^"]*"|[^"|])+/g)||[]){
+    for(const chunk of m[4].match(/(?:"[^"]*"|[^"|])+/g)||[]){
       const raw=chunk.trim()
       if(!raw)continue
       if(!/^ident::/.test(raw)&&!/^["\w]/.test(raw))return
@@ -643,14 +654,21 @@ function definition(w,text,imports=[],onlySort=null){
     }
     rules.set(m[1],arms)
   }
-  const used=new Set(),slots=new Map()
+  const used=new Set([...preferred.values()].flat()),slots=new Map()
+  for(const sort of rules.keys()){
+    slots.set(sort,(preferred.get(sort)||[]).map(key=>({sort,key,
+      tex:greekTex(key)||key.replace(/_/g,'\\_')})))
+  }
   function slot(sort,i){
-    if(!slots.has(sort))slots.set(sort,[])
     const list=slots.get(sort)
     if(!list[i]){
       const base=sort[0].toLowerCase()
-      let key=base,j=1
-      while(used.has(key))key=base+j++
+      let key,j=0
+      do {
+        const letter=String.fromCharCode(97+((/^[a-z]$/.test(base)?base.charCodeAt(0)-97:0)+j)%26)
+        key=letter+(j<26?'':Math.floor(j/26))
+        j++
+      }while(used.has(key))
       used.add(key)
       list.push({sort,key,tex:key.replace(/(\d+)$/,'_{$1}')})
     }
