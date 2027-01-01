@@ -78,7 +78,7 @@ Tree program(const string& entry){
     }
     for(auto& l:languages)if(!included.count(l))deps.args.push_back(langs.at(l));
     for(auto& b:binders)if(languages.count(owner.at(b)))
-        deps.args.emplace_back("Binder",vector<Tree>{Tree(b)});
+        deps.args.push_back(binderMetadata(b));
     for(auto& name:abbreviations){
         auto& m=macros.at(name);
         deps.args.emplace_back("Abbreviation",vector<Tree>{Tree(name),m.params,Tree(m.result),m.body});

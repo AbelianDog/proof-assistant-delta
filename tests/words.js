@@ -353,6 +353,11 @@ for(const [name,preview] of entries)assert.ok(!preview.error,name)
 assert.ok(entries.find(([name])=>name==='翻译源式 · 系统下标')[1].data.mathText.includes('mathsf{IR}'))
 const quotedExpr='expr "2+2=4" : Formula := P; expr $q : Formula = "2+2=4";'
 assert.equal(index(quotedExpr)(quotedExpr.lastIndexOf('2+2=4')).code,'2+2=4')
+const scopeCode=fs.readFileSync(path.join(__dirname,'../examples/proofs/scopes.delta'),'utf8')
+const scopeGrammar=index(scopeCode)(scopeCode.indexOf('Terms')).production
+assert.doesNotMatch(scopeGrammar.tex,/binds|mixfix|\$|\* 2/)
+assert.match(scopeGrammar.tex,/Split\} \( x , y , t , u \)/)
+assert.ok(render.cards(scopeGrammar,true).every(c=>c.image))
 const subCode=fs.readFileSync(path.join(__dirname,'../examples/proofs/subscripts.delta'),'utf8')
 const subWords=index(subCode)
 const subBNF=subWords(subCode.indexOf('FirstOrder')).production

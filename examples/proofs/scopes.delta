@@ -1,0 +1,34 @@
+language Terms {
+    Var $x, $y ::= #lower;
+    Term $t, $u ::= Var | Pair(Term*2)
+        | "lambda" ($x:Var) ":" ($a:Term) "." ($b:Term)
+            as Lambda mixfix 10 binds $x in $b
+        | Let(($x:Var), ($a:Term), ($b:Term)) binds $x in $b
+        | LetRec(($x:Var), ($a:Term), ($b:Term)) binds $x in $a, $b
+        | Split(($x:Var), ($y:Var), ($a:Term), ($b:Term)) binds $x, $y in $b;
+}
+
+symbol x, y, z, w : Var;
+system ScopeChecks using Terms {
+    derive Term;
+    rule Substitute($p:Term,$v:Var,$t:Term) {
+        where Syntax.freeFor($t,$v,$p);
+        conclude Pair($p,$p[$v := $t]);
+    }
+}
+
+// Only the initializer has a free x.
+theorem Local in ScopeChecks :
+    Pair(Let(x,x,x),Let(x,z,x)) := Substitute with $v := x
+
+// Both arguments are in scope.
+theorem Recursive in ScopeChecks :
+    Pair(LetRec(x,x,x),LetRec(x,x,x)) := Substitute with $v := x, $t := z
+
+// The two names bind only the body.
+theorem Destructure in ScopeChecks :
+    Pair(Split(x,y,y,Pair(x,y)),Split(x,y,z,Pair(x,y))) := Substitute with $v := y
+
+// x is free in the annotation, bound in the body.
+theorem Annotation in ScopeChecks :
+    Pair(lambda x : x . x, lambda x : z . x) := Substitute with $v := x

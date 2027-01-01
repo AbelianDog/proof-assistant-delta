@@ -52,6 +52,16 @@ struct Runtime : WitnessIO {
     }
     map<string,Parser::Op> ops;
     set<string> binders;
+    struct Binding { set<size_t> names, scopes; };
+    map<string,Binding> binding;
+    Tree binderMetadata(const string& ctor)const{
+        auto& b=binding.at(ctor);
+        Tree meta("Binder",{Tree(ctor)});
+        if(signature.at(ctor).second.size()==2&&b.names.count(0)&&b.scopes.count(1))return meta;
+        for(auto i:b.names)meta.args.emplace_back("NameSlot",vector<Tree>{Tree(to_string(i))});
+        for(auto i:b.scopes)meta.args.emplace_back("ScopeSlot",vector<Tree>{Tree(to_string(i))});
+        return meta;
+    }
     #include "templates.inc"
     // Freeze object names before substituting rule parameters.
     Tree resolveAbbreviation(Tree t,const map<string,string>& vars){
@@ -267,6 +277,23 @@ struct Runtime : WitnessIO {
             for(auto&v:a){require(inLanguage(v,l),"unknown sort "+v);c.args.emplace_back(v);}
             add(h,s,a,l);def.args.push_back(c);
         };
+        auto declareBinding=[&](const string& head,const map<string,size_t>& slots){
+            if(!slots.empty()){
+                p.expect("binds");
+                auto positions=[&]{
+                    set<size_t> result;
+                    do{
+                        auto id=p.metaName();
+                        require(slots.count(id)&&result.insert(slots.at(id)).second,"invalid binding parameter "+id);
+                    }while(p.take(","));
+                    return result;
+                };
+                auto names=positions();p.expect("in");auto scopes=positions();
+                for(auto i:names)require(!scopes.count(i),"binding name cannot be its own scope");
+                binders.insert(head);
+                binding[head]={move(names),move(scopes)};
+            }
+        };
         set<string> representatives;
         while(!p.take("}")){
             if(p.take("symbol")){
@@ -323,7 +350,8 @@ struct Runtime : WitnessIO {
                     if(p.quoted()){
                         vector<string> a;
                         string symbol;
-                        auto op=p.production(h,a,symbol);
+                        map<string,size_t> slots;
+                        auto op=p.production(h,a,symbol,slots);
                         for(auto& v:a)if(v!="nat")v=qualify(v);
                         op.ctor=qualify(op.ctor);
                         p.ops[symbol]=op;
@@ -331,8 +359,10 @@ struct Runtime : WitnessIO {
                         if(op.kind=="binder"){
                             require(a[1]==s,"binder must bind its result category");
                             binders.insert(op.ctor);
+                            binding[op.ctor]={{0},{1}};
                         }
                         ctor(op.ctor,s,a);
+                        declareBinding(op.ctor,slots);
                         if(!scoped)ops=p.ops;
                     }else if(h=="nat"){
                         require(!accepts("nat",s),"duplicate nat inclusion");
@@ -394,8 +424,15 @@ struct Runtime : WitnessIO {
                             def.args.emplace_back("Family",vector<Tree>{Tree(family),Tree(s),Tree(input)});
                             continue;
                         }
+                        map<string,size_t> slots;
                         if(p.take("(")&&!p.take(")")){
                             do{
+                                if(p.take("(")){
+                                    auto id=p.metaName();
+                                    require(slots.emplace(id,a.size()).second,"duplicate binding parameter "+id);
+                                    p.expect(":");a.push_back(argumentSort());p.expect(")");
+                                    continue;
+                                }
                                 auto ty=argumentSort();
                                 size_t count=1;
                                 if(p.take("*")){
@@ -411,14 +448,15 @@ struct Runtime : WitnessIO {
                         }
                         ctor(qualify(h),s,a);
                         p.displayAlias();
+                        declareBinding(qualify(h),slots);
                     }
                 }while(p.take("|"));
             }
             p.expect(";");
         }
         // A binder introduces one identifier, never a compound term.
-        for(auto& b:binders)if(owner.at(b)==l){
-            const auto& ty=signature.at(b).second[0];
+        for(auto& b:binders)if(owner.at(b)==l)for(auto i:binding.at(b).names){
+            const auto& ty=signature.at(b).second[i];
             bool inhabited=false;
             for(auto& v:names)inhabited|=accepts(v.second,ty);
             for(auto& v:series)inhabited|=accepts(v.second,ty);

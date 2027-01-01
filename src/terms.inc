@@ -154,9 +154,17 @@ const Tree* replacementAt(const Tree& before,const Tree& after,const Tree& x,con
     if(a==x)return &b;
     if(a.tag!=b.tag||a.args.size()!=b.args.size())return nullptr;
     if(binders.count(a.tag)){
-        auto& bound=deref(a.args[0],env);
-        if(hole(bound)||bound==x)return nullptr;
-        return replacementAt(a.args[1],b.args[1],x,env);
+        auto& slots=binding.at(a.tag);
+        bool shadow=false;
+        for(auto i:slots.names){
+            auto& bound=deref(a.args[i],env);
+            if(hole(bound)||bound==x)shadow=true;
+        }
+        for(size_t i=0;i<a.args.size();++i){
+            if(slots.names.count(i)||(shadow&&slots.scopes.count(i)))continue;
+            if(auto value=replacementAt(a.args[i],b.args[i],x,env))return value;
+        }
+        return nullptr;
     }
     for(size_t i=0;i<a.args.size();++i)
         if(auto value=replacementAt(a.args[i],b.args[i],x,env))return value;

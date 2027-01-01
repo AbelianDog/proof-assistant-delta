@@ -21,21 +21,23 @@ const SourceView* sourceView(const Tree& t)const{
 void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& param=""){
     Frame frame(depth);tick();
     if(binders.count(t.tag)){
-        const auto& n=t.args.at(0);
-        if(!param.empty()&&n.tag==param){
-            inspectTemplate(t.args.at(1),move(bound),binds,param);
-            return;
+        auto& slots=binding.at(t.tag);
+        auto inner=bound;
+        for(auto i:slots.names){
+            auto& n=t.args[i];
+            if(!param.empty()&&n.tag==param)continue;
+            binds=true;
+            require(n.tag[0]=='@',"template binder needs a literal object name");
+            inner.insert(n.tag);
         }
-        binds=true;
-        require(n.tag[0]=='@',"template binder needs a literal object name");
-        bound.insert(n.tag);
-        inspectTemplate(t.args.at(1),move(bound),binds,param);
+        for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i))
+            inspectTemplate(t.args[i],slots.scopes.count(i)?inner:bound,binds,param);
         return;
     }
     if(t.tag[0]=='@'&&!bound.count(t.tag)){
         auto type=category(t.tag.substr(1));
-        for(auto& b:binders)
-            require(!accepts(type,signature.at(b).second[0]),"free template name "+t.tag);
+        for(auto& b:binders)for(auto i:binding.at(b).names)
+            require(!accepts(type,signature.at(b).second[i]),"free template name "+t.tag);
     }
     for(auto& a:t.args)inspectTemplate(a,bound,binds,param);
 }
@@ -85,7 +87,7 @@ void abbreviation(Parser& p){
             param=params.args[0].tag;
             require(params.args[1].args[0].tag==result,"binder must bind its result category");
             std::function<bool(const Tree&)> uses=[&](const Tree& t){
-                if(binders.count(t.tag)&&t.args[0].tag==param)return true;
+                if(binders.count(t.tag))for(auto i:binding.at(t.tag).names)if(t.args[i].tag==param)return true;
                 for(auto& a:t.args)if(uses(a))return true;
                 return false;
             };
@@ -133,17 +135,22 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
     Tree result(t.tag);
     result.abbreviation=t.abbreviation;
     if(binders.count(t.tag)){
-        auto original=t.args[0].tag;
-        if(original.front()=='$'&&args.count(original)){
-            result.args.push_back(args.at(original));
-            result.args.push_back(instantiate(t.args[1],args,move(renaming),avoid,used));
-            return result;
+        auto& slots=binding.at(t.tag);
+        auto inner=renaming;
+        result.args.edit().resize(t.args.size());
+        for(auto i:slots.names){
+            auto original=t.args[i].tag;
+            if(original.front()=='$'&&args.count(original)){
+                result.args.edit()[i]=args.at(original);
+                continue;
+            }
+            auto chosen=avoid.count(original)?unused(original,used):original;
+            used.insert(chosen);
+            inner[original]=chosen;
+            result.args.edit()[i]=Tree(chosen);
         }
-        auto chosen=avoid.count(original)?unused(original,used):original;
-        used.insert(chosen);
-        renaming[original]=chosen;
-        result.args.emplace_back(chosen);
-        result.args.push_back(instantiate(t.args[1],args,move(renaming),avoid,used));
+        for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i))
+            result.args.edit()[i]=instantiate(t.args[i],args,slots.scopes.count(i)?inner:renaming,avoid,used);
     }else for(auto& child:t.args)
         result.args.push_back(instantiate(child,args,renaming,avoid,used));
     return result;

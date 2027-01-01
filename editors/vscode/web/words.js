@@ -837,8 +837,10 @@ function definition(w,text,imports=[],onlySort=null){
         continue
       }
       const [raw,decl]=arm.split(/\s+as\s+(?=\w+[^"]*(?:"[^"]*")?\s*$)/)
-      const pattern=raw.replace(/\s+display\s+"[^"]*"\s*$/,'')
+      const pattern=raw.replace(/\s+binds\s+\$[\s\S]*$/,'').replace(/\s+display\s+"[^"]*"\s*$/,'')
         .replace(/\(\s*\$\w+\s*:\s*(\w+)\s*\)/g,' $1 ')
+        .replace(/"[^"]*"|(\w+)\s*\*\s*(\d+)/g,(raw,sort,n)=>
+          sort&&Number(n)>0&&Number(n)<=32?Array(Number(n)).fill(sort).join(','):raw)
         .replace(/\b(\w+)\s*\*\s*(?=\))/g,'$1,...,$1')
       const marked=/\s+display\s+/.test(raw)?raw.match(/^\w+/)?.[0]:null
       const label=(decl||raw).match(/display\s+"([^"]+)"/)?.[1]

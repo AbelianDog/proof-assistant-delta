@@ -206,7 +206,7 @@ struct Parser{
     static string fixity(string k){
         return k=="infix"?"non":k=="infixl"?"left":k=="infixr"?"right":k;
     }
-    Op production(const string& left,vector<string>& args,string& symbol){
+    Op production(const string& left,vector<string>& args,string& symbol,map<string,size_t>& slots){
         require(quoted(),"expected quoted operator");
         string q=peek();++pos;
         symbol=q.substr(1,q.size()-2);
@@ -215,17 +215,22 @@ struct Parser{
         for(auto& item:ops)for(auto& sep:item.second.after)
             require(symbol!=sep||symbol=="[","operator conflicts with separator "+symbol);
         // A quoted separator after the first hole selects a mixfix production.
-        if(left.empty()&&pos+1<tokens.size()&&tokens.at(pos+1).first.front()=='"'){
+        auto separator=pos+(peek()=="("?6:1);
+        if(left.empty()&&separator<tokens.size()&&tokens.at(separator).first.front()=='"'){
             require(mark||symbol=="["||symbol=="|","invalid mixfix opener");
             vector<string> after;
             do{
-                args.push_back(name());
+                if(take("(")){
+                    auto id=metaName();
+                    require(slots.emplace(id,args.size()).second,"duplicate binding parameter "+id);
+                    expect(":");args.push_back(name());expect(")");
+                }else args.push_back(name());
                 string sep;
                 if(quoted()){
                     auto token=peek();++pos;
                     sep=token.substr(1,token.size()-2);
                     bool paired=after.empty()&&sep==symbol&&peek()=="as"&&(unicodeMark(symbol)||symbol=="|");
-                    require(paired||operatorWord(sep)||unicodeMark(sep)||sep=="["||sep=="]"||sep==","||sep==":",
+                    require(paired||operatorWord(sep)||unicodeMark(sep)||sep=="["||sep=="]"||sep==","||sep==":"||sep==".",
                             "invalid mixfix separator "+sep);
                     require(paired||(!ops.count(sep)&&sep!=symbol)||sep=="[","separator conflicts with operator "+sep);
                 }
@@ -235,8 +240,14 @@ struct Parser{
             expect("as");
             auto ctor=name();
             require(symbol!="|"||(after.size()==1&&after.front()==symbol),"expected paired delimiter");
-            if(after.size()==1&&after.front()==symbol)displayAlias();
-            return {ctor,"mixfix",0,move(after)};
+            int power=0;
+            if(take("mixfix")){
+                require(isdigit((unsigned char)peek()[0]),"expected mixfix precedence");
+                power=stoi(peek());++pos;
+                require(power>0&&power<=999,"precedence outside 1..999");
+            }
+            displayAlias();
+            return {ctor,"mixfix",power,move(after)};
         }
         require(mark||(symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos)
                 ||symbol=="->","unsupported operator "+symbol);
@@ -350,7 +361,7 @@ struct Parser{
             if(op.kind=="mixfix"){
                 vector<Tree> args;
                 for(auto& sep:op.after){
-                    args.push_back(expr());
+                    args.push_back(expr(sep.empty()?op.power:0));
                     if(!sep.empty())expect(sep);
                 }
                 return {op.ctor,move(args)};
