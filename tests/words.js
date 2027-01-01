@@ -318,7 +318,7 @@ const rawMath=katex.renderToString(bareProp.tex,{output:'mathml'})
 assert.match(rawMath,/>-&gt;</)
 assert.match(rawMath,/>~</)
 assert.deepEqual(bareProp.rows[0].names.map(n=>n.key),['f','g'])
-const reps='language L { Formula phi, psi ::= ident::Greek | Quad(Formula,Formula,Formula,Formula); Zed ::= Pair(Zed,Zed); }'
+const reps='language L { Formula $phi, $psi ::= Quad(Formula,Formula,Formula,Formula); Zed ::= Pair(Zed,Zed); }'
 const repIndex=index(reps)
 const repRows=repIndex(9).production.rows
 assert.deepEqual(repRows[0].names.map(n=>n.key),['phi','psi','f','g'])
@@ -328,6 +328,9 @@ const folSource=fs.readFileSync(path.join(__dirname,'../use-experience/trans.del
 const folCard=index(folSource)(folSource.indexOf('langFOL')).production
 assert.deepEqual(folCard.rows[2].names.map(n=>n.tex),['φ','ψ'])
 assert.match(folCard.tex,/Predicate/)
+const namedFOL=folSource.replace(/axiom K.*;/,'axiom K($p:Formula): Not(Not($p)) -> $p;')
+assert.match(index(namedFOL)(namedFOL.indexOf('K(')).rule.tex,/\\neg.*\\neg/)
+assert.match(index(folSource)(folSource.indexOf('Inst(')).rule.tex,/φ.*ψ/)
 assert.ok(render.cards(folCard,true).every(c=>c.image))
 for(const m of reviewSource.matchAll(/^[ \t]*(language|system|theorem|lemma|proposition|axiom|rule|abbr) (?:schema )?(\w+)/gm)){
   if(m[0].trim()==='abbr nat')continue

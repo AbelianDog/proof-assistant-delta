@@ -1,8 +1,8 @@
 # Delta 开发状态与待决问题
 
-基线为 0.57.6。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+基线为 0.57.7。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
 
-已实现 BNF 代表元列表、代表元所属标识符类别检查及开放符号族的悬停展示。见 [trans.delta](use-experience/trans.delta)。
+已实现 BNF 代表元列表、代表元与对象标识符分离、缩写按名称调用时的记号显示及开放符号族的悬停展示。见 [trans.delta](use-experience/trans.delta)。
 
 手动核验会将跨行 abbr 声明读到结尾分号，包含后续的 as 与 display 子句。
 

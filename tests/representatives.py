@@ -5,7 +5,7 @@ import sys
 import tempfile
 
 exe = Path(sys.argv[1]).resolve()
-demo = (Path(__file__).resolve().parents[1] / 'use-experience/trans.delta').read_text(encoding='utf8')
+demo = Path(sys.argv[2]).read_text(encoding='utf8') if len(sys.argv)>2 else (Path(__file__).resolve().parents[1] / 'use-experience/trans.delta').read_text(encoding='utf8')
 
 def check(source, error=None):
     with tempfile.TemporaryDirectory() as folder:
@@ -19,15 +19,13 @@ def check(source, error=None):
         return output
 
 assert 'PASS FOL.Symmetry' in check(demo)
-check(demo.replace('ident::Greek', 'ident::SmallLetter'), 'invalid representative phi')
-check(demo.replace('phi, psi', 'phi, phi'), 'duplicate representative')
+check(demo.replace('$phi, $psi', 'phi, psi'), 'expected $')
+check(demo.replace('$phi, $psi', '$phi, $phi'), 'duplicate representative')
 check(demo + '''
 theorem Capture in FOL : (forall x, forall y, Edge(x,y)) -> (forall y, Edge(y,y)) :=
     Inst with $t := y
 ''', 'condition rejected')
-for family in ['SmallLetter', 'Any', 'SmallWord']:
-    check('language L { Formula p ::= ident::' + family + '; }')
-check('language L { Formula p ::= Bot; }', 'invalid representative p')
-check('language L { Formula p ::= ident::BigLetter; }', 'invalid representative p')
-check('language L { Formula p ::= p | Bot; }')
+check('language L { Formula $p ::= Bot; }')
+check('language L { Formula $p ::= ident::BigLetter; }')
+check('language L { Formula $phi ::= Bot; } expr $a : Formula = phi;', 'unknown')
 print('Representative checks passed')

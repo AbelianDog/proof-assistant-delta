@@ -109,6 +109,7 @@ function inference(entry) {
     const mark=punctuation(t)
     if(mark)return mark
     if(/^[A-Za-z_$]/.test(t) && t!=='$') {
+      if(t.startsWith('$')&&greekTex(t.slice(1)))return greekTex(t.slice(1))
       const name=display(t).replace(/_/g,'\\_')
       if(name.length===1) return name
       return (t.startsWith('$')?'\\mathit{':'\\mathrm{')+name+'}'
@@ -117,7 +118,7 @@ function inference(entry) {
     return t
   })
   function formula(s,marks,depth=0){
-    if(depth>=64||!s.includes('[['))return tokensTex(s,marks)
+    if(depth>=64||!s.includes('[['))return tokensTex(namedCalls(s,marks),marks)
     const openings=/\b([A-Za-z_][\w.]*)\s*\[\[/g
     let start=0,out='',m
     while((m=openings.exec(s))){
@@ -135,8 +136,33 @@ function inference(entry) {
     }
     return out+tokensTex(s.slice(start),marks)
   }
+  function namedCalls(s,marks,depth=0){
+    if(!marks||depth>=32)return s
+    const calls=/\$?[\w.]+\s*\(/g
+    let out='',start=0
+    for(let m;(m=calls.exec(s));){
+      const op=marks.get('@abbr:'+m[0].slice(0,-1).trim())
+      if(!op)continue
+      let level=1,i=calls.lastIndex,begin=i
+      const args=[]
+      for(;i<s.length;i++){
+        if(s[i]==='(')level++
+        if(s[i]===')'&&!--level)break
+        if(level===1&&s[i]===','){args.push(s.slice(begin,i).trim());begin=i+1}
+      }
+      if(level)continue
+      args.push(s.slice(begin,i).trim())
+      const [a,b]=args.map(arg=>namedCalls(arg,marks,depth+1))
+      let result
+      if(op.fix==='prefix'&&args.length===1)result=op.mark+' '+(/^\$?\w+$/.test(a)?a:'('+a+')')
+      if(args.length===2&&['left','right','non'].includes(op.fix))result='(('+a+') '+op.mark+' ('+b+'))'
+      if(args.length===2&&op.fix==='binder')result='('+op.mark+' '+a+', '+b+')'
+      if(result){out+=s.slice(start,m.index)+result;start=calls.lastIndex=i+1}
+    }
+    return out+s.slice(start)
+  }
   const literal=s=>formula(s,entry.aliases)
-  const main=!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
+  const main=kind==='缩写'?tokensTex(bottom.split(' := ')[0],entry.aliases)+' := '+literal(bottom.slice(bottom.indexOf(' := ')+4)):!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
   const notes=conditions.map(c=>conditionTex(c,entry.descriptions,literal))
   const wide=notes.some(n=>n.includes('\\text{'))&&width+notes.join('').length>52
   const tex=wide?'\\begin{array}{c}'+main+' \\\\ '+notes.join(' \\\\ ')+'\\end{array}':
@@ -283,7 +309,7 @@ function deltaWords(source, imports=[], collect) {
       add(k,'参数',i,i+2,null,[t.start,tokens[tokens[j]?.close??j]?.end??source.length])
     }
     let op=i+1
-    if(language && !t.grammarRow && /^\w+$/.test(at(op)||'')){
+    if(language && !t.grammarRow && /^\$\w+$/.test(at(op)||'')){
       op++
       while(at(op)===',')op+=2
     }
@@ -335,8 +361,11 @@ function deltaWords(source, imports=[], collect) {
     if(entry)tokens[n].declaration=entry
     if(entry&&k==='abbr'){
       for(let pos=n+1;pos<last;pos++){
-        if(at(pos)==='as'&&at(pos+1).startsWith('"'))
-          add(at(pos+1).slice(1,-1),'缩写',i,last,owner)
+        if(at(pos)==='as'&&at(pos+1).startsWith('"')){
+          const mark=at(pos+1).slice(1,-1)
+          add(mark,'缩写',i,last,owner)
+          if(aliases.has(mark))aliases.set('@abbr:'+at(n),{mark,fix:at(pos+2)})
+        }
       }
     }
     if(entry&&k==='rule')entry.system=defs.get(system)?.find(d=>d.kind==='系统')
@@ -642,9 +671,9 @@ function definition(w,text,imports=[],onlySort=null){
       rules.get(family[3]).push(family[1]+(family[2]?'('+family[2]+',...,'+family[2]+')':''))
       continue
     }
-    const m=line.trim().match(/^(\w+)(?:\s+(?<names>\w+(?:\s*,\s*\w+)*))?\s*(::=|\+=)\s*([\s\S]+)$/)
+    const m=line.trim().match(/^(\w+)(?:\s+(?<names>\$\w+(?:\s*,\s*\$\w+)*))?\s*(::=|\+=)\s*([\s\S]+)$/)
     if(!m||rules.has(m[1])!==(m[3]==='+='))return
-    if(m.groups.names)preferred.set(m[1],m.groups.names.split(/\s*,\s*/))
+    if(m.groups.names)preferred.set(m[1],m.groups.names.replace(/\$/g,'').split(/\s*,\s*/))
     const arms=rules.get(m[1])||[]
     for(const chunk of m[4].match(/(?:"[^"]*"|[^"|])+/g)||[]){
       const raw=chunk.trim()

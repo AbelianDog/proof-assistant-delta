@@ -1,6 +1,6 @@
-# Delta 0.57.6
+# Delta 0.57.7
 
-[一阶逻辑示例](use-experience/trans.delta)展示了如何用 `Formula phi, psi ::= ident::Greek | ...;` 指定 BNF 代表元。显式代表元须匹配该范畴的标识符声明。例如 p 匹配 ident::SmallLetter 或 ident::Any。其余位置从范畴名首字母的小写形式起按字母顺序补齐，跳过占用的名字，z 后回到 a。
+[一阶逻辑示例](use-experience/trans.delta)展示了如何用 `Formula $phi, $psi ::= Bot;` 指定 BNF 代表元。显式代表元是元变量，必须带 $，显示为 φ、ψ，不引入任何对象符号。其余位置从范畴名首字母的小写形式起按字母顺序补齐，跳过占用的名字，z 后回到 a。
 
 [悬停设计室](editors/vscode/web/hover.html)可直接在浏览器打开。选择样例后编辑模板、文案和外观，导出 `delta-hover.json` 用于设计审阅。网页与 VS Code 各有一套模板，VS Code 为近似预览。
 

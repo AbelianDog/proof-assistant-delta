@@ -1,11 +1,10 @@
 language langFOL {
-    Var x, y ::= ident::SmallLetter[nat];
-    Term ::= Var;
+    Var $x, $y ::= ident::SmallLetter[nat];
+    Term $t, $u ::= Var;
     symbol Constant : Term;
     symbol Function(Term*) : Term;
 
-    Formula phi, psi ::= ident::Greek
-        | Bot display "$\bot$"
+    Formula $phi, $psi ::= Bot display "$\bot$"
         | Term "=" Term as Eq non 50
         | Formula "->" Formula as Imp right 20 display "$\to$"
         | "forall" Var Formula as All binder display "$\forall$";
@@ -37,8 +36,8 @@ system FOL using langFOL {
         conclude forall $x, $p;
     }
     rule Inst($x:Var,$t:Term,$phi:Formula,$psi:Formula) {
-        conclude (forall $x, $phi) -> $psi;
         where Syntax.instance($phi,$x,$t,$psi);
+        conclude (forall $x, $phi) -> $psi;
     }
     rule Dist($x:Var,$p:Formula,$q:Formula) {
         where Syntax.fresh($x,$p);
