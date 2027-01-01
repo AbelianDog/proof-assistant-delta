@@ -18,10 +18,10 @@
 
 ```delta
 language FirstOrder {
-    Var $x, $y ::= #lower[#num];
-    Constant $c ::= #lower[#num];
-    Function $f ::= #any[#num];
-    Relation $R ::= #any[#num];
+    Var $x, $y ::= #lower_#num;
+    Constant $c ::= #lower_#num;
+    Function $f ::= #any_#num;
+    Relation $R ::= #any_#num;
 
     Term $t, $u ::= Var | Constant | Function(Term*);
     Formula $phi, $psi ::= Bot()
@@ -56,12 +56,12 @@ language FirstOrder {
 | `#greek` | 希腊字母的英文名 |
 | `#any` | 任意合法的标识符 |
 
-`[]` 表示下标。方括号内指定下标允许使用的符号。
+`_` 引出下标。产生式中的下标默认可选，无需另写无下标分支。`[]` 用于代入，`[[]]` 用于系统间翻译。
 
 | 声明 | 含义 |
 |---|---|
-| `#lower[#num]` | 小写字母可带自然数下标，如 x₀、x₁₂ |
-| `#lower[#any]` | 小写字母可用任意允许的符号作下标，如 xᵢ |
+| `#lower_#num` | 接受 `x`、`x_0`、`x_12`，拒绝 `x0`、`x_i` |
+| `#lower_#any` | 接受 `x` 或以合法标识符作下标的名字，如 `x_i` |
 | `abbr #nat = Zero \| Succ;` | 在系统内将数词展开成对象表达式 |
 
 本阶段对象标识符本体禁用数字。数字只允许出现在显式开放的自然数下标中。普通数字后缀暂不引入。#num 不可单独作为产生式，不调用 #nat。优先级、元数、参数重复次数等使用 Delta 自己的数字。
@@ -72,9 +72,9 @@ language FirstOrder {
 
 ```delta
 open FirstOrder;
-symbol x, y : Var;
+symbol x, x_0, x_1 : Var;
 symbol c : Constant;
-symbol f : Function(1);
+symbol f_0 : Function(1);
 symbol R : Relation(2);
 ```
 
@@ -83,7 +83,7 @@ symbol R : Relation(2);
 | `Pair(Term*2)` | 等同于 Pair(Term, Term) |
 | `C(Term*2, Var, Term*3)` | 两个 Term、一个 Var、三个 Term |
 | `Tuple(Term*)` | 固定构造子，每次可取任意有限多个 Term，包括零个 |
-| `Function(Term*)` | Function 已声明为名字范畴，具体符号 f 登记后元数固定 |
+| `Function(Term*)` | Function 已声明为名字范畴，具体符号 f_0 登记后元数固定 |
 | `C(Term*, Var, Term*)` | 切分歧义时要求显式标注范畴，如 C(x:Term, y:Var, z:Term) |
 
 名字归属唯一时允许隐式登记。归属不唯一时用 symbol 指明。需要指定元数的符号必须预先登记。同一语言中的同一个具体名字不能重复登记到不同范畴。
@@ -100,6 +100,8 @@ symbol R : Relation(2);
 优先级为 1 至 999，数值越大结合越紧。淘汰 left、right、non 和 binder。
 
 绑定参数用带括号的 `($名字:范畴)`。第 2 节的 All 仍是二元构造子，binds 指定名字声明位置和作用域。参数名只在该产生式中有效。自由出现、代入、遮蔽、α 等价检查和 Delta.Syntax 编码共用绑定信息。单纯出现检查不排除绑定出现。
+
+例如 `$phi[x_0 := f_0(x_1)]` 将公式中的自由出现 `x_0` 替换为 `f_0(x_1)`。下标属于名字本身，`x`、`x_0` 和 `x_1` 是三个不同的名字。
 
 代入保留可代入性侧条件及 Syntax.instance。匹配时先处理普通位置，再从自由出现处提取候选项，复查全部出现和捕获。没有自由出现时不能唯一恢复替换项，必要时显式给参。
 
@@ -118,10 +120,14 @@ display FirstOrder {
 
 排版不改变句法树、翻译或证明核验。编辑器应复用内核提供的结构化文法，展示继承后的完整定义。
 
-## 7　待讨论
+## 7　名称
 
-- 下标与代入如何共用方括号。下标的具体输入形式、允许嵌套的范围。
-- 表达式元变量的引用名如何书写，如何区分名字本身与数学显示。数字开头和含运算符的名字如何引用。
+普通表达式元变量写作 `$phi`，以数学字体显示。特殊表达式名称用双引号声明，例如 `expr "2+2=4" : Formula := 2+2=4;`，显示为行内代码 `2+2=4`。语言、系统、公理、规则和定理等声明直接写名称，不允许用双引号包围。
+
+## 8　待讨论
+
+- 是否允许嵌套下标及其范围。
+- 双引号声明的表达式名称在使用处如何引用。
 - 公理、规则、系统等声明名称的词法边界，限定名中的点和特殊字符如何引用。
 - 多个变长参数段在范畴标注后仍有歧义时如何分段。变长参数的绑定作用域如何指定。
 - 旧文法中独立的 nat 范畴如何迁移。不得直接替换成 #num 或 #nat。
