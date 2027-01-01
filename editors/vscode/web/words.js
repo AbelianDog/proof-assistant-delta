@@ -45,6 +45,25 @@ function sourceTex(system,body,tex){
   return '{'+formula+'}_{\\mathsf{'+system.replace(/_/g,'\\_')+'}}'
 }
 
+// A display block can live in a different file from the grammar it decorates.
+function displayBlocks(files){
+  const tables=new Map()
+  for(const file of files){
+    const clean=file.replace(/"[^"\n]*"|\/\/[^\n]*/g,x=>x.startsWith('/')?'':x)
+    for(const block of clean.matchAll(/\bdisplay\s+([\w.]+)\s*\{((?:"[^"]*"|[^"}])*)\}/g)){
+      const table=tables.get(block[1])||new Map()
+      tables.set(block[1],table)
+      for(const m of block[2].matchAll(/([\w.]+)\s*(?:\(([^()]*)\))?\s*:=\s*"([^"]*)"\s*;/g)){
+        const params=m[2]?.match(/\$\w+/g)||[]
+        const parts=m[3].split('$').map((text,i)=>({text,math:i%2===1,
+          slot:i%2===1?params.indexOf('$'+text):-1}))
+        const symbol=parts.filter(p=>p.slot<0&&p.text.trim())
+        table.set(m[1],{params,parts,symbol})
+      }
+    }
+  }
+  return tables
+}
 function inference(entry) {
   const {kind,snippet}=entry
   const source=snippet.replace(/\/\/[^\n]*/g,' ').replace(/\s+/g,' ')
@@ -109,7 +128,9 @@ function inference(entry) {
   const center=s=>' '.repeat(Math.floor((width-s.length)/2))+s
   const plain=!bar?conclusion:(top?center(top)+'\n':'')+'─'.repeat(width)+(side?'  '+side:'')+'\n'+center(conclusion)
   // Only generated commands enter KaTeX. Object-language symbols are data.
-  const tokensTex=(s,marks)=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
+  const tokensTex=(s,marks)=>s.replace(/"[^"]*"|\$?[A-Za-z_][A-Za-z_0-9.]*|:=|->|=>|[^\s]/gu,t=>{
+    if(t.startsWith('"'))return '\\texttt{'+t.slice(1,-1).replace(/[\\{}%#&_$^~]/g,'\\$&')+'}'
+    if(t===':=')return ':='
     const alias=marks?.get(t)
     if(alias) return displayTex(alias)
     const indexed=t.match(/^\$?([a-zA-Z]+)_([a-zA-Z]+|\d+)$/)
@@ -135,8 +156,33 @@ function inference(entry) {
     if(/[{}$%#&]/.test(t)) return '\\'+t
     return t
   })
+  function callsTex(s,marks,depth=0){
+    if(depth>32||!marks)return tokensTex(s,marks)
+    const re=/\$?[\w.]+\s*\(/g
+    let start=0,out=''
+    for(let m;(m=re.exec(s));){
+      const spec=marks.get('@display:'+m[0].slice(0,-1).trim())
+      if(!spec)continue
+      const args=[]
+      let i=re.lastIndex,begin=i,level=1
+      for(;i<s.length;i++){
+        if('(['.includes(s[i]))level++
+        if(')]'.includes(s[i])&&!--level)break
+        if(level===1&&s[i]===','){args.push(s.slice(begin,i));begin=i+1}
+      }
+      if(level)break
+      if(i>begin)args.push(s.slice(begin,i))
+      if(args.length!==spec.params.length)continue
+      const values=args.map(a=>callsTex(a,marks,depth+1))
+      if(values.some(v=>v.length>12000))return tokensTex(s,marks)
+      out+=tokensTex(s.slice(start,m.index),marks)+displayTex(spec.parts.map(p=>
+        p.slot<0?p:{math:true,text:values[p.slot]}))
+      start=re.lastIndex=i+1
+    }
+    return out+tokensTex(s.slice(start),marks)
+  }
   function formula(s,marks,depth=0){
-    if(depth>=64||!s.includes('[['))return tokensTex(namedCalls(s,marks),marks)
+    if(depth>=64||!s.includes('[['))return callsTex(namedCalls(s,marks),marks)
     const openings=/\b([A-Za-z_][\w.]*)\s*\[\[/g
     let start=0,out='',m
     while((m=openings.exec(s))){
@@ -173,7 +219,7 @@ function inference(entry) {
       const [a,b]=args.map(arg=>namedCalls(arg,marks,depth+1))
       let result
       if(op.fix==='prefix'&&args.length===1)result=op.mark+' '+(/^\$?\w+$/.test(a)?a:'('+a+')')
-      if(args.length===2&&['left','right','non'].includes(op.fix))result='(('+a+') '+op.mark+' ('+b+'))'
+      if(args.length===2&&['left','right','non','infix','infixl','infixr'].includes(op.fix))result='(('+a+') '+op.mark+' ('+b+'))'
       if(op.fix==='postfix'&&args.length===1)result='('+a+') '+op.mark
       if(args.length===2&&op.fix==='binder')result='('+op.mark+' '+a+', '+b+')'
       if(result){out+=s.slice(start,m.index)+result;start=calls.lastIndex=i+1}
@@ -181,7 +227,7 @@ function inference(entry) {
     return out+s.slice(start)
   }
   const literal=s=>formula(s,entry.aliases)
-  const main=kind==='缩写'?tokensTex(bottom.split(' := ')[0],entry.aliases)+' := '+literal(bottom.slice(bottom.indexOf(' := ')+4)):!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
+  const main=kind==='缩写'?literal(bottom.split(' := ')[0])+' := '+literal(bottom.slice(bottom.indexOf(' := ')+4)):!bar?literal(bottom):'\\dfrac{\\displaystyle '+premises.map(literal).join('\\qquad ')+'}{\\displaystyle '+literal(bottom)+'}'
   const notes=conditions.map(c=>conditionTex(c,entry.descriptions,literal))
   const wide=notes.some(n=>n.includes('\\text{'))&&width+notes.join('').length>52
   const tex=wide?'\\begin{array}{c}'+main+' \\\\ '+notes.join(' \\\\ ')+'\\end{array}':
@@ -377,6 +423,11 @@ function deltaWords(source, imports=[], collect) {
     if (!Object.hasOwn(kinds,k) || (theorem && !proofHeader)) continue
     if ((k==='tactic'||k==='ruleset') && (t.scope || at(i+2)!=='in')) continue
     const n = i+(schema?2:1)
+    if(k==='expr'&&at(n)?.startsWith('"')){
+      const end=at(t.boundary)===':='?tokens[t.boundary+1]?.boundary:t.boundary
+      if(end<tokens.length)add(at(n),kinds[k],i,end)
+      continue
+    }
     if (!/^[A-Za-z_$]/.test(at(n)||'')) continue
     const j=t.boundary
     const block=k==='system'||k==='language'
@@ -499,6 +550,24 @@ function deltaWords(source, imports=[], collect) {
     }
     quote.last=i-2
   }
+  const displays=displayBlocks([...imports.map(i=>i.text),source])
+  for(const [name,table] of displays){
+    const lang=(defs.get(name)||external.get(name)||[]).find(d=>d.kind==='语言')
+    if(!lang?.marks)continue
+    for(const [ctor,spec] of table){
+      lang.marks.set('@display:'+ctor,spec)
+      const abbr=(defs.get(ctor)||external.get(ctor)||[]).find(d=>d.kind==='缩写')
+      if(abbr){
+        abbr.aliases=new Map(abbr.aliases)
+        abbr.aliases.set('@display:'+ctor,spec)
+        const mark=abbr.snippet.match(/\bas\s+"([^"]+)"/)?.[1]
+        if(mark)lang.marks.set(mark,spec.symbol)
+      }
+      if(!spec.params.length)lang.marks.set(ctor,spec.symbol)
+      for(const m of lang.snippet.matchAll(/"([^"]+)"[^";|]*?\bas\s+(\w+)/g))
+        if(m[2]===ctor)lang.marks.set(m[1],spec.symbol)
+    }
+  }
   function sourceAliases(system){
     const seen=new Set(),result=new Map(aliases),languages=[]
     let key=system
@@ -518,7 +587,7 @@ function deltaWords(source, imports=[], collect) {
     return result
   }
   function scopedEntry(d){
-    const system=d.kind==='系统'?d.name:d.owner
+    const system=['系统','语言'].includes(d.kind)?d.name:d.owner
     if(!system)return {...d,sourceAliases}
     const key=d.module?d.module+'.'+system:system
     return {...d,aliases:sourceAliases(key),sourceAliases}
@@ -552,6 +621,10 @@ function deltaWords(source, imports=[], collect) {
     if(t.family)return {...t.family,production:rowModel(row.sort)}
     if(t.hint) return {start:t.start,end:t.end,text:t.text,detail:t.hint,production:row&&rowModel(row.sort)}
     const {start,end,text}=t
+    if(text.startsWith('"')&&!row&&!t.alias){
+      const quoted=(defs.get(text)||external.get(text))?.find(d=>d.kind==='表达式')
+      if(quoted)return {start,end,text,code:text.slice(1,-1),detail:quoted.snippet,kind:quoted.kind}
+    }
     const name = text.replace(/^"|"$/g,'')
     let matches = (defs.get(name)||[]).filter(d=>!d.scope || (start>=d.scope[0] && start<d.scope[1]))
     if (!matches.length && name.includes('.')) {
@@ -632,12 +705,14 @@ function definition(w,text,imports=[],onlySort=null){
   const kind=w.kind==='语言'?'language':'system'
   const clean=s=>s.replace(/"[^"\n]*"|\/\/[^\n]*/g,v=>v.startsWith('/')?'':v)
   const sources=[clean(text),...imports.map(i=>clean(i.text))]
-  const bodies=[],seen=new Set()
+  const bodies=[],seen=new Set(),displays=displayBlocks(sources.reverse())
+  const notation=new Map()
   let src=clean(w.snippet)
   while(src){
     const m=src.match(/^(language|system)\s+([\w.]+)(?:\s+scoped)?(?:\s+(using|extends)\s+([\w.]+))?\s*\{([\s\S]*)\}$/)
     if(!m||seen.has(m[2]))return
     seen.add(m[2])
+    for(const [key,spec] of displays.get(m[2])||[])if(!notation.has(key))notation.set(key,spec)
     bodies.unshift(m[5])
     if(m[3]!=='extends')break
     const parents=[]
@@ -767,7 +842,9 @@ function definition(w,text,imports=[],onlySort=null){
         .replace(/\b(\w+)\s*\*\s*(?=\))/g,'$1,...,$1')
       const marked=/\s+display\s+/.test(raw)?raw.match(/^\w+/)?.[0]:null
       const label=(decl||raw).match(/display\s+"([^"]+)"/)?.[1]
-      const alias=label&&displayTex(label.split('$').map((text,i)=>({text,math:i%2===1})))
+      const target=(decl||raw).match(/^\w+/)?.[0]
+      const spec=notation.get(target)
+      const alias=spec?displayTex(spec.symbol):label&&displayTex(label.split('$').map((text,i)=>({text,math:i%2===1})))
       const counts=new Map(),parts=[]
       for(const m of pattern.matchAll(/"([^"]+)"|\w+|[^\s]/g)){
         const key=m[1]||m[0]
@@ -780,7 +857,7 @@ function definition(w,text,imports=[],onlySort=null){
           parts.push({tex:value})
         }
       }
-      choices.push(parts)
+      choices.push(spec&&!decl&&!spec.params.length?[{tex:alias}]:parts)
     }
     if(!onlySort||onlySort===sort)rows.push({sort,names:slots.get(sort),choices})
   }

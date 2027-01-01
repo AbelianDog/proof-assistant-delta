@@ -171,6 +171,12 @@ exports.activate = function(context) {
       const {word,range} = lookup(d,p)
       if (!word) return
       const md = new v.MarkdownString()
+      if(word.code){
+        const fence='\x60'.repeat(1+Math.max(0,...(word.code.match(/\x60+/g)||[]).map(s=>s.length)))
+        md.appendMarkdown(fence+' '+word.code+' '+fence+'\n\n')
+        md.appendCodeblock(word.detail,'delta')
+        return new v.Hover(md,range)
+      }
       const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
       const math=require('./math')
       if(word.production){

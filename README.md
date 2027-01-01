@@ -1,4 +1,6 @@
-# Delta 0.58.0
+# Delta 0.59.0
+
+[全称实例化](examples/proofs/subscripts.delta)演示独立的 display 声明和规则结论中的 `$p[$x := $t]`。证明末尾只写 `Inst` 即可。表达式也可用双引号命名和引用，例如 `expr "R(x,c)" : Formula := R(x,c);` 和 `expr $q : Formula = "R(x,c)"[x := x_1];`。
 
 [带下标的一阶逻辑](examples/proofs/subscripts.delta)使用 `#lower_#num`、`Function(Term*)` 和显式 `binds`。运行 `./delta --brief examples/proofs/subscripts.delta`，应看到 `PASS Logic.Example`。专项测试为 `python -B -X utf8 tests/subscripts.py ./delta`。
 

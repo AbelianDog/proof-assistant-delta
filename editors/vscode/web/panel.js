@@ -74,6 +74,12 @@ function showWord(node,word,hover=false) {
     return
   }
   node.classList.toggle("rule-card",!!word.rule)
+  if(word.code){
+    const code=document.createElement('code')
+    code.textContent=word.code
+    node.append(code,'\n'+word.detail)
+    return
+  }
   if(word.alias) {
     for(const part of word.alias) {
       if(!part.math) node.append(part.text)

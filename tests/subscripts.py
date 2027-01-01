@@ -17,13 +17,29 @@ def check(code, error=''):
         return output
 
 assert 'PASS Logic.Example' in check(example)
+check(example+'''
+expr "R(x,c)" : Formula := R(x,c);
+expr $copy : Formula = "R(x,c)"[x := x_1];
+theorem Named in Logic : (forall x, "R(x,c)") -> $copy := Inst
+''')
+check(example+'expr "" : Formula := Bot;', 'empty expression name')
+check(example+'expr $copy : Formula = "missing";', 'unknown metavariable')
+check(example+'theorem "Bad" in Logic : Bot := Inst', 'expected identifier')
 for bad in ('x0','x_','x_i','x_1_2'):
     check(example.replace('x_0', bad), 'does not match')
 check(example.replace('Function(1)', 'Function(2)'), 'arity')
 check(example.replace('binds $x in $phi','binds $phi in $x'), 'expected binding name')
 check(example.replace('R(x_0,x_1)', 'forall x_1, R(x_0,x_1)')
-      .replace('R(f_0(c),x_1)', '(forall x_1, R(x_1,x_1))').replace(':= f_0(c)', ':= x_1'),
+      .replace('R(f_0(c),x_1)', '(forall x_1, R(x_1,x_1))'),
       'condition rejected')
+check(example.replace('R(x_0,x_1)', 'R(x_0,x_0)'), 'condition rejected')
+check(example.replace('Imp($p,$q)', 'Imp($p)'), 'display arity mismatch')
+check(example.replace('Imp($p,$q)', 'Missing($p,$q)'), 'unknown display target')
+check(example+'''
+expr $original : Formula = R(x_0,x_1);
+expr $result : Formula = $original[x_0 := f_0(c)];
+theorem Concrete in Logic : (forall x_0, R(x_0,x_1)) -> $result := Inst
+''')
 check(example + '''
 theorem Shadow in Logic :
     (forall x, forall x, R(x,c)) -> (forall x, R(x,c)) :=

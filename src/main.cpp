@@ -199,6 +199,27 @@ struct Runtime : WitnessIO {
     struct Family {string input,result;};
     map<string,Family> families;
     #include "imports.inc"
+    void displayBlock(Parser& p){
+        auto lang=p.reference();
+        require(langs.count(lang),"unknown display language "+lang);
+        set<string> seen;
+        p.expect("{");
+        while(!p.take("}")){
+            auto name=p.name();
+            if(localOps.count(lang)&&name.find('.')==string::npos)name=lang+"."+name;
+            auto macro=macros.find(name);
+            bool abbreviation=macro!=macros.end()&&inLanguage(macro->second.result,lang);
+            require(abbreviation||(signature.count(name)&&owner.at(name)==lang),"unknown display target "+name);
+            require(seen.insert(name).second,"duplicate display target "+name);
+            if(p.peek()=="("){
+                set<string> args;
+                auto list=p.list([&]{auto id=p.metaName();require(args.insert(id).second,"duplicate display parameter");return id;});
+                auto arity=abbreviation?macro->second.params.args.size():signature.at(name).second.size();
+                require(list.size()==arity,"display arity mismatch "+name);
+            }
+            p.expect(":");p.expect("=");p.displayText();p.expect(";");
+        }
+    }
     void language(Parser&p){
         string l=p.declaration();require(!systems.count(l)&&!langs.count(l),"duplicate language");
         bool extending=p.take("extends");
@@ -563,7 +584,7 @@ struct Runtime : WitnessIO {
                 }
                 p.expect("conclude");
             }
-            auto end=object(p,l,vars,s,domains[s]);p.expect(";");
+            auto end=object(p,l,vars,s,domains[s],ax?nullptr:&pars,&cond);p.expect(";");
             validateDomain(s,end,vars);
             if(!ax)p.expect("}");
             def.args.emplace_back("Rule",vector<Tree>{Tree(h),pars,pre,cond,end});
@@ -867,6 +888,7 @@ struct Runtime : WitnessIO {
                         kind=="abbr"||kind=="tactic"||kind=="ruleset"||kind=="representation","invalid private declaration "+kind);
             }
             if(p.take("language"))language(p);
+            else if(p.take("display"))displayBlock(p);
             else if(p.take("representation"))representationDef(p);
             else if(p.peek()=="internalize"||p.peek()=="verify"){
                 bool verify=p.take("verify");

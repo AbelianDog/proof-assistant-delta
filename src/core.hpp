@@ -282,16 +282,22 @@ struct Parser{
         return ops[symbol]={ctor,kind,power};
     }
     void displayAlias(){
-        if(take("display")){
-            require(quoted()&&peek().size()>2,"expected quoted display alias");
-            auto q=peek();++pos;
-            bool math=false;
-            for(size_t i=1;i+1<q.size();++i)if(q[i]=='$'){
-                require(math||q[i+1]!='$',"empty math segment");
-                math=!math;
-            }
-            require(!math,"unclosed math segment");
+        if(take("display"))displayText();
+    }
+    void displayText(){
+        require(quoted()&&peek().size()>2,"expected quoted display alias");
+        auto q=peek();++pos;
+        bool math=false;
+        for(size_t i=1;i+1<q.size();++i)if(q[i]=='$'){
+            require(math||q[i+1]!='$',"empty math segment");
+            math=!math;
         }
+        require(!math,"unclosed math segment");
+    }
+    string expressionName(){
+        if(!quoted())return metaName();
+        require(peek().size()>2,"empty expression name");
+        return "$"+tokens[pos++].first;
     }
     string metaName(){
         expect("$");
@@ -307,8 +313,8 @@ struct Parser{
         }
         if(take("(")){auto t=expr();expect(")");return t;}
         if(take("@"))return Tree("@"+termName());
-        if(peek()=="$"){
-            auto n=metaName();
+        if(peek()=="$"||quoted()){
+            auto n=expressionName();
             if(sourceOps&&peek()=="("){
                 auto xs=list([&]{return expr();});
                 require(!xs.empty(),"empty template arguments");
@@ -383,6 +389,18 @@ struct Parser{
     Tree expr(int minimum=0){
         Frame guard(depth);
         auto t=primary();int lastNon=-1,chain=0;
+        // A single bracket followed by a name and := denotes substitution.
+        // Leave ordinary mixfix brackets and source quotations untouched.
+        while(peek()=="["&&pos+2<tokens.size()){
+            auto k=pos+1;
+            if(tokens[k].first=="$"||tokens[k].first=="@")++k;
+            if(k+2>=tokens.size()||tokens[k+1].first!=":"||tokens[k+2].first!="=")break;
+            ++pos;
+            auto x=primary();expect(":");expect("=");
+            auto value=expr();expect("]");
+            if(++chain>240)throw Limit{};
+            t=Tree("#substitute",{move(t),move(x),move(value)});
+        }
         while(ops.count(peek())){
             auto op=ops.at(peek());
             if(op.kind=="mixfix"||op.kind=="binder"||op.kind=="prefix"||op.power<minimum)break;

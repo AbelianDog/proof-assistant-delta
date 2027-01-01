@@ -144,11 +144,38 @@ void goalLeaves(const Tree& t,const Types& vars,map<string,string>& leaves){
     if(t.args.empty())leaves[t.tag]=sortOf(t,vars);
     for(auto& child:t.args)goalLeaves(child,vars,leaves);
 }
+// Suggest a witness only. Syntax.instance still checks every occurrence,
+// including capture and shadowing, when the completed step is verified.
+const Tree* replacementAt(const Tree& before,const Tree& after,const Tree& x,const Env& env){
+    Frame guard(depth);tick();
+    auto& a=deref(before,env);
+    auto& b=deref(after,env);
+    if(hole(a)||hole(b))return nullptr;
+    if(a==x)return &b;
+    if(a.tag!=b.tag||a.args.size()!=b.args.size())return nullptr;
+    if(binders.count(a.tag)){
+        auto& bound=deref(a.args[0],env);
+        if(hole(bound)||bound==x)return nullptr;
+        return replacementAt(a.args[1],b.args[1],x,env);
+    }
+    for(size_t i=0;i<a.args.size();++i)
+        if(auto value=replacementAt(a.args[i],b.args[i],x,env))return value;
+    return nullptr;
+}
 void finishTerm(Parser& p,Script& script,const Types& vars,const Tree& goal,
                 size_t start,TermState& state){
     map<string,set<string>> constraints;
     for(size_t i=start;i<script.lines.size();++i){
         auto& line=script.lines[i];
+        if(!line.citation)for(auto& call:ruleOf(script.system,line.reason).args[3].args){
+            if(call.tag!="Syntax.instance"||call.args[3].tag.rfind("$#result",0)!=0)continue;
+            auto inst=replace_vars(call,line.given);
+            auto& arg=deref(inst.args[2],state.solution);
+            auto& name=deref(inst.args[1],state.solution);
+            if(!hole(arg)||name.tag.empty()||name.tag[0]!='@')continue;
+            if(auto candidate=replacementAt(inst.args[0],inst.args[3],name,state.solution))
+                unify(arg,*candidate,state.solution,line.reason);
+        }
         auto& params=line.citation?scripts.at(line.reason).params:ruleOf(script.system,line.reason).args[1];
         for(auto& param:params.args){
             auto& value=deref(line.given.at(param.tag),state.solution);

@@ -11,6 +11,11 @@ string langOf(const string& s)const{
 }
 Tree syntax(Tree t,const string& l,const Types& vars){
     Frame frame(depth);tick();
+    if(t.tag=="#substitute"){
+        vector<Tree> args;
+        for(auto& a:t.args.edit())args.push_back(syntax(move(a),l,vars));
+        return syntaxOperation("Syntax.subst",args);
+    }
     if(t.tag.compare(0,8,"#quoted:")==0){
         auto s=t.tag.substr(8);
         auto source=syntax(t.args[0],langOf(s),vars);
@@ -102,9 +107,26 @@ void expandNumbers(Tree& t,const string& system,const string& expected=""){
         expandNumbers(t.args.edit()[i],system,type);
     }
 }
-Tree object(Parser& p,const string& l,const Types& vars,const string& system,const string& expected=""){
+// Lower a substitution in a conclusion to an ordinary matched output and
+// the same instance check used by handwritten rules. No new proof step.
+void lowerInstances(Tree& t,const string& lang,Types& vars,Tree& pars,Tree& cond){
+    Frame frame(depth);
+    for(auto& child:t.args.edit())lowerInstances(child,lang,vars,pars,cond);
+    if(t.tag!="#substitute")return;
+    for(auto& a:t.args.edit())a=syntax(move(a),lang,vars);
+    auto ty=sortOf(t.args[0],vars,lang,lang);
+    auto id="$#result"+to_string(pars.args.size());
+    vars[id]=ty;
+    pars.args.emplace_back(id,vector<Tree>{Tree(ty)});
+    Tree call("Syntax.instance",{t.args[0],t.args[1],t.args[2],Tree(id)});
+    validateCall(call,vars);
+    cond.args.push_back(move(call));
+    t=Tree(id);
+}
+Tree object(Parser& p,const string& l,Types& vars,const string& system,const string& expected="",Tree* pars=nullptr,Tree* cond=nullptr){
     auto raw=p.expr();
     expandNumbers(raw,system,expected);
+    if(pars)lowerInstances(raw,l,vars,*pars,*cond);
     if(numerals.count(system))p.checkHeight(raw);
     auto t=syntax(move(raw),l,vars);
     auto ty=sortOf(t,vars,l,l);
@@ -113,14 +135,15 @@ Tree object(Parser& p,const string& l,const Types& vars,const string& system,con
 }
 #include "inline.inc"
 void expressionDef(Parser& p){
-    auto name=p.metaName();
+    bool quoted=p.quoted();
+    auto name=p.expressionName();
     Tree params;
     if(p.peek()=="("){
         params=p.params();
         require(!params.args.empty(),"empty template parameters");
     }
-    p.expect(":");auto ty=p.reference();p.expect("=");
-    require(name.find('.')==string::npos&&!expressions.count(name)&&!exprTemplates.count(name),"invalid or duplicate expr "+name);
+    p.expect(":");auto ty=p.reference();p.take(":");p.expect("=");
+    require((quoted||name.find('.')==string::npos)&&!expressions.count(name)&&!exprTemplates.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
     if(localOps.count(l))p.ops=localOps.at(l);

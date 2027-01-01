@@ -2,7 +2,7 @@
   "name": "delta-proofs",
   "displayName": "Delta Proofs",
   "publisher": "delta-local",
-  "version": "0.58.0",
+  "version": "0.59.0",
   "description": "Interactive proof states for Delta",
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",
