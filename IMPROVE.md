@@ -16,7 +16,16 @@ Constructor(Var, Term*)
 
 第一例与逐个写出六个参数等价。第二例允许仅有一个 Var。变长构造子每次使用可有不同元数，开放族中已声明的具体符号仍须遵守其元数。多个变长段如何消歧、如何在 match 和翻译中绑定参数序列待定。
 
-- [ ] 分离记号解析和作用域声明。保留 All 的二元结构，允许独立指定哪个参数绑定哪些子树中的名字。保留现有 binder 写法的兼容性。具体接口待定。
+- [ ] 分离记号解析和作用域声明。参与绑定声明的参数写成带括号的 `($名字: 范畴)`，在记号、优先级和可选的 display 之后写 binds。保留现有 binder 写法的兼容性。以下为目标语法，尚未实现。
+
+```delta
+Formula $phi, $psi ::= Bot display "$\bot$"
+    | Term "=" Term as Eq non 50
+    | Formula "->" Formula as Imp right 20 display "$\to$"
+    | "forall" ($x: Var) ($phi: Formula) as All prefix 10 display "$\forall$" binds $x in $phi;
+```
+
+All 仍是二元构造子。prefix 10 只管解析，display 只管排版。binds 指定第一个参数是名字声明位置，第二个参数是作用域。参数名只在本条产生式内解析，即使与左边的显示代表元同名也互不引用。自由出现、代入、遮蔽检查和 Delta.Syntax 编码应共享这份信息。多重绑定及变长参数的作用域写法待定。
 - [ ] 允许侧条件受检的代入表达式。保留 Syntax.instance 接口，不能因省去结果参数而绕过可代入性检查。
 
 ```delta
