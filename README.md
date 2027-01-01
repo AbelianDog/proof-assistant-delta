@@ -1,4 +1,6 @@
-# Delta 0.57.7
+# Delta 0.58.0
+
+[带下标的一阶逻辑](examples/proofs/subscripts.delta)使用 `#lower_#num`、`Function(Term*)` 和显式 `binds`。运行 `./delta --brief examples/proofs/subscripts.delta`，应看到 `PASS Logic.Example`。专项测试为 `python -B -X utf8 tests/subscripts.py ./delta`。
 
 [一阶逻辑示例](use-experience/trans.delta)展示了如何用 `Formula $phi, $psi ::= Bot;` 指定 BNF 代表元。显式代表元是元变量，必须带 $，显示为 φ、ψ，不引入任何对象符号。其余位置从范畴名首字母的小写形式起按字母顺序补齐，跳过占用的名字，z 后回到 a。
 

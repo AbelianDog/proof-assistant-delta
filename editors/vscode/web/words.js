@@ -1,5 +1,13 @@
 'use strict'
 
+const lexKinds={lower:'SmallLetter',upper:'BigLetter',lowerword:'SmallWord',upperword:'BigWord',
+  capital:'Capitalized',greek:'Greek',any:'Any'}
+function lexClass(raw){
+  const m=raw.match(/^#([a-z]+)(?:_#([a-z]+))?$/)
+  if(!m||!Object.hasOwn(lexKinds,m[1])||(m[2]&&m[2]!=='num'&&!Object.hasOwn(lexKinds,m[2])))return
+  return {raw,kind:lexKinds[m[1]],sub:m[2]}
+}
+
 function punctuation(t){
   if(/^[=<>+\-*/!|:]+$/.test(t)&&t.length>1)return '\\texttt{'+t+'}'
   if(t==='~')return '\\text{\\textasciitilde}'
@@ -104,6 +112,16 @@ function inference(entry) {
   const tokensTex=(s,marks)=>s.replace(/\$?[A-Za-z_][A-Za-z_0-9.]*|->|=>|[^\s]/gu,t=>{
     const alias=marks?.get(t)
     if(alias) return displayTex(alias)
+    const indexed=t.match(/^\$?([a-zA-Z]+)_([a-zA-Z]+|\d+)$/)
+    const greek=marks?.get('@greek')
+    if(greek&&!t.startsWith('$')&&greekTex(indexed?indexed[1]:t)&&
+       (!indexed||greek.sub==='num'&&/^\d+$/.test(indexed[2])||greek.sub==='any'&&/^[A-Za-z]+$/.test(indexed[2])))
+      return indexed?greekTex(indexed[1])+'_{'+indexed[2]+'}':greekTex(t)
+    if(indexed){
+      const base=indexed[1],sub=indexed[2]
+      const head=(t.startsWith('$')&&greekTex(base))||base
+      return head+'_{'+sub+'}'
+    }
     if(t==='[')return '\\;['
     if(t===']')return ']\\;'
     const mark=punctuation(t)
@@ -156,6 +174,7 @@ function inference(entry) {
       let result
       if(op.fix==='prefix'&&args.length===1)result=op.mark+' '+(/^\$?\w+$/.test(a)?a:'('+a+')')
       if(args.length===2&&['left','right','non'].includes(op.fix))result='(('+a+') '+op.mark+' ('+b+'))'
+      if(op.fix==='postfix'&&args.length===1)result='('+a+') '+op.mark
       if(args.length===2&&op.fix==='binder')result='('+op.mark+' '+a+', '+b+')'
       if(result){out+=s.slice(start,m.index)+result;start=calls.lastIndex=i+1}
     }
@@ -217,7 +236,7 @@ function deltaWords(source, imports=[], collect) {
   const names = {Greek:{test:n=>/^[A-Za-z]+$/.test(n)&&!!greekTex(n)},SmallLetter:/^[a-z]$/,BigLetter:/^[A-Z]$/,SmallWord:/^[a-z]+$/,
     BigWord:/^[A-Z]+$/,Capitalized:/^[A-Z][a-z]+$/,Any:/^[a-zA-Z]/}
   let row = 1
-  for (const m of source.matchAll(/\/\/[^\r\n]*|"[^"\r\n]*"?|\n|\$?[a-zA-Z_][\w.]*|\d+|::=|:=|->|=>|[^\s]/gu)) {
+  for (const m of source.matchAll(/\/\/[^\r\n]*|"[^"\r\n]*"?|\n|#[a-z]+(?:_#[a-z]+)?|\$?[a-zA-Z_][\w.]*|\d+|::=|:=|->|=>|[^\s]/gu)) {
     const text = m[0]
     if (text==='\n') { row++; continue }
     if (text.startsWith('//')) continue
@@ -279,13 +298,13 @@ function deltaWords(source, imports=[], collect) {
   }
   for (let i=0;i<tokens.length;i++) {
     const t = tokens[i], k = t.text
-    if(k==='abbr' && at(i+1)==='nat'){
+    if(k==='abbr' && ['nat','#nat'].includes(at(i+1))){
       if(system && at(i+2)==='=' && at(i+4)==='|')
         numerals.set(system,{zero:at(i+3),succ:at(i+5)})
       tokens[i+1].hint='当前系统的数字缩写。只在对象表达式中展开，不改变优先级或步骤引用。'
       continue
     }
-    if(language && /^\d+$/.test(k) && ['right','left','non','prefix'].includes(at(i-1)))
+    if(language && /^\d+$/.test(k) && ['right','left','non','prefix','postfix','infix','infixl','infixr'].includes(at(i-1)))
       t.hint='Delta 记号优先级，不属于对象表达式。'
     if (!t.scope && k==='system') system = at(i+1)
     if (!t.scope && k==='language') language=at(i+1)
@@ -320,6 +339,12 @@ function deltaWords(source, imports=[], collect) {
       for(let j=i;j<end;j++)tokens[j].grammarRow=row
       for (let j=op+1;j<end;j++) {
         const name = at(j)
+        const lexical=lexClass(name)
+        if(lexical){
+          families.push({...lexical,sort:k,language,row:tokens[j].row})
+          tokens[j].family={...tokens[j],kind:'标识符类别',owner:language,
+            detail:descriptions[lexical.kind]+(lexical.sub?'，可带下标 #'+lexical.sub:'')}
+        }
         if (name==='ident' && at(j+1)===':' && at(j+2)===':' && Object.hasOwn(names,at(j+3))) {
           const indexed=at(j+4)==='[' && at(j+5)==='nat' && at(j+6)===']'
           const family={sort:k,language,kind:at(j+3),row:tokens[j].row,indexed}
@@ -379,6 +404,8 @@ function deltaWords(source, imports=[], collect) {
       if(k==='language'){
         entry.marks=new Map()
         for(let pos=j+1;pos<last;pos++){
+          const lexical=lexClass(at(pos))
+          if(lexical?.kind==='Greek')entry.marks.set('@greek',lexical)
           // An unaliased production masks same-spelled aliases from other languages.
           if(at(pos).startsWith('"')&&at(pos-1)!=='display')
             entry.marks.set(at(pos).slice(1,-1),null)
@@ -556,9 +583,13 @@ function deltaWords(source, imports=[], collect) {
     else if (/^\d+$/.test(name)) detail='数字'
     else if (name.startsWith('$')) detail='元变量或表达式引用'
     else {
-      const options = families.filter(f=>names[f.kind].test(f.indexed?name.replace(/\d+$/,''):name)).slice(0,4)
+      const options = families.filter(f=>{
+        if(!f.raw)return names[f.kind].test(f.indexed?name.replace(/\d+$/,''):name)
+        const m=name.match(/^([A-Za-z]+)(?:_([A-Za-z]+|\d+))?$/)
+        return m&&names[f.kind].test(m[1])&&(!m[2]||f.sub&&(f.sub==='num'?/^\d+$/.test(m[2]):names[lexKinds[f.sub]].test(m[2])))
+      }).slice(0,4)
       detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
-        f.language+'.'+f.sort+' · ident::'+f.kind+(f.indexed?'[nat]':'')+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
+        f.language+'.'+f.sort+' · '+(f.raw||'ident::'+f.kind+(f.indexed?'[nat]':''))+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
     let rule=matches.length===1?inference(scopedEntry(matches[0])):undefined
     if(rule?.conditions&&matches[0].system?.endLine){
@@ -648,9 +679,9 @@ function definition(w,text,imports=[],onlySort=null){
           rest=rest.slice(end).trim()
           continue
         }
-        const m=rest.match(/^(?:(?:derive|abbr\s+nat)\s+[^;]+;|(axiom|rule)\s+(\w+)\s*(?:\([^()]*\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
+        const m=rest.match(/^(?:(?:derive|abbr\s+#?nat)\s+[^;]+;|(axiom|rule)\s+(\w+)\s*(?:\([^()]*\))?\s*(?::[^;]+;|\{[^{}]*\}))/)
         if(!m)return
-        const digits=m[0].match(/^abbr\s+nat\s*=\s*(\w+)\s*\|\s*(\w+)/)
+        const digits=m[0].match(/^abbr\s+#?nat\s*=\s*(\w+)\s*\|\s*(\w+)/)
         if(digits)nat={zero:digits[1],succ:digits[2]}
         if(m[1]){
           const rule=inference({kind:m[1]==='rule'?'规则':'公理',snippet:m[0],aliases:w.aliases,sourceAliases:w.sourceAliases,nat,descriptions})
@@ -678,7 +709,7 @@ function definition(w,text,imports=[],onlySort=null){
     for(const chunk of m[4].match(/(?:"[^"]*"|[^"|])+/g)||[]){
       const raw=chunk.trim()
       if(!raw)continue
-      if(!/^ident::/.test(raw)&&!/^["\w]/.test(raw))return
+      if(!lexClass(raw)&&!/^ident::/.test(raw)&&!/^["\w]/.test(raw))return
       arms.push(raw)
     }
     rules.set(m[1],arms)
@@ -708,7 +739,8 @@ function definition(w,text,imports=[],onlySort=null){
   for(const [sort,arms] of rules){
     const choices=[]
     for(const arm of arms){
-      const id=arm.match(/^ident::(\w+)(\s*\[nat\])?$/)
+      const lexical=lexClass(arm)
+      const id=lexical?[arm,lexical.kind,lexical.sub]:arm.match(/^ident::(\w+)(\s*\[nat\])?$/)
       if(id){
         const examples={
           SmallLetter:['a','b','c'],BigLetter:['A','B','C'],
@@ -720,9 +752,10 @@ function definition(w,text,imports=[],onlySort=null){
         const parts=[]
         examples[id[1]].forEach((name,i)=>{
           if(i)parts.push({tex:',\\,'})
-          const key=name+(id[2]?'0':'')
+          const sub=lexical?.sub&&lexical.sub!=='num'?examples[lexKinds[lexical.sub]][0]:'0'
+          const key=name+(id[2]?(lexical?'_':'')+sub:'')
           const glyph=id[1]==='Greek'?'\\'+name:name.length>1?'\\mathrm{'+name+'}':name
-          parts.push({key,sort,tex:glyph+(id[2]?'_{0}':'')})
+          parts.push({key,sort,tex:glyph+(id[2]?'_{'+(lexical?.sub==='greek'?greekTex(sub):sub)+'}':'')})
         })
         parts.push({tex:',\\,\\ldots'})
         choices.push(parts)
@@ -730,7 +763,9 @@ function definition(w,text,imports=[],onlySort=null){
       }
       const [raw,decl]=arm.split(/\s+as\s+(?=\w+[^"]*(?:"[^"]*")?\s*$)/)
       const pattern=raw.replace(/\s+display\s+"[^"]*"\s*$/,'')
-      const marked=raw!==pattern?raw.match(/^\w+/)?.[0]:null
+        .replace(/\(\s*\$\w+\s*:\s*(\w+)\s*\)/g,' $1 ')
+        .replace(/\b(\w+)\s*\*\s*(?=\))/g,'$1,...,$1')
+      const marked=/\s+display\s+/.test(raw)?raw.match(/^\w+/)?.[0]:null
       const label=(decl||raw).match(/display\s+"([^"]+)"/)?.[1]
       const alias=label&&displayTex(label.split('$').map((text,i)=>({text,math:i%2===1})))
       const counts=new Map(),parts=[]

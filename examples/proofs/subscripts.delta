@@ -1,0 +1,31 @@
+language FirstOrder {
+    Var $x, $y ::= #lower_#num;
+    Constant $c ::= #lower_#num;
+    Function $f ::= #any_#num;
+    Relation $R ::= #any_#num;
+
+    Term $t, $u ::= Var | Constant | Function(Term*);
+    Formula $phi, $psi ::= Bot()
+        | Relation(Term*)
+        | Term "=" Term as Eq infix 50
+        | Formula "->" Formula as Imp infixr 20
+        | "forall" ($x:Var) ($phi:Formula)
+            as All prefix 10 binds $x in $phi;
+}
+
+symbol x, x_0, x_1 : Var;
+symbol c : Constant;
+symbol f_0 : Function(1);
+symbol R : Relation(2);
+
+system Logic using FirstOrder {
+    derive Formula;
+    rule Inst($x:Var,$t:Term,$p:Formula,$q:Formula) {
+        where Syntax.instance($p,$x,$t,$q);
+        conclude (forall $x, $p) -> $q;
+    }
+}
+
+theorem Example in Logic :
+    (forall x_0, R(x_0,x_1)) -> R(f_0(c),x_1) :=
+    Inst with $t := f_0(c)

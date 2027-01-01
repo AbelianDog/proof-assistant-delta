@@ -73,9 +73,9 @@ struct Runtime : WitnessIO {
     void checkFunctionConflict(const string& name, bool conflict) const {
         require(!conflict,"function conflicts with constructor "+name);
     }
-    void add(string h,string type,vector<string> args,string scope){
+    void add(string h,string type,vector<string> args,string scope,bool familyName=false){
         checkFunctionConflict(h,functions.count(h));
-        require(category(h).empty()&&!macros.count(h)&&!signature.count(h)&&isupper((unsigned char)h[0]),"duplicate or invalid constructor "+h);
+        require(category(h).empty()&&!macros.count(h)&&!signature.count(h)&&(familyName||isupper((unsigned char)h[0])),"duplicate or invalid constructor "+h);
         signature[h]={type,args};owner[h]=scope;
     }
     bool numeral(const Tree& t)const{
@@ -166,9 +166,27 @@ struct Runtime : WitnessIO {
         {"Capitalized",[](const string& n){return n.size()>1&&big(n[0])&&all_of(n.begin()+1,n.end(),small);}},
         {"Any",[](const string& n){return small(n[0])||big(n[0]);}}
     };
+    const map<string,string> lexicalClasses={
+        {"lower","SmallLetter"},{"upper","BigLetter"},{"lowerword","SmallWord"},
+        {"upperword","BigWord"},{"capital","Capitalized"},{"greek","Greek"},{"any","Any"}
+    };
+    bool lexicalMatch(const string& key,const string& id)const{
+        auto split=key.find("_#"),sep=id.find('_');
+        auto letters=[&](const string& kind,const string& text){
+            return !text.empty()&&all_of(text.begin(),text.end(),[](char c){return small(c)||big(c);})
+                &&nameTests.at(lexicalClasses.at(kind))(text);
+        };
+        if(!letters(key.substr(1,split==string::npos?split:split-1),id.substr(0,sep)))return false;
+        if(sep==string::npos)return true;
+        if(split==string::npos||sep+1==id.size())return false;
+        auto sub=key.substr(split+2),value=id.substr(sep+1);
+        if(sub=="num")return value.find_first_not_of("0123456789")==string::npos;
+        return letters(sub,value);
+    }
     bool allowsName(const string& sort,const string& id,bool implicit=false)const{
         for(auto& key:openNames.at(sort)){
             if(key.empty()){if(!implicit&&small(id[0]))return true;continue;}
+            if(key[0]=='#'){if(lexicalMatch(key,id))return true;continue;}
             auto base=id;
             auto suffix=key.find('[');
             if(suffix!=string::npos){
@@ -265,6 +283,21 @@ struct Runtime : WitnessIO {
                     p.expect(":");p.expect(":");p.expect("=");declare(s);
                 }
                 do{
+                    if(p.take("#")){
+                        auto base=p.name();
+                        bool indexed=base.back()=='_';
+                        if(indexed)base.pop_back();
+                        require(lexicalClasses.count(base),"unknown identifier class #"+base);
+                        string key="#"+base;
+                        if(indexed){
+                            p.expect("#");auto sub=p.name();
+                            require(sub=="num"||lexicalClasses.count(sub),"invalid subscript class #"+sub);
+                            key+="_#"+sub;
+                        }
+                        require(openNames[s].insert(key).second,"duplicate identifier class "+key);
+                        def.args.emplace_back("IdentifierClass",vector<Tree>{Tree(s),Tree(key)});
+                        continue;
+                    }
                     string h=p.quoted()?"":p.name();
                     if(p.quoted()){
                         vector<string> a;
@@ -332,7 +365,29 @@ struct Runtime : WitnessIO {
                         def.args.push_back(Tree("Includes",{Tree(s),Tree(h)}));
                     }else{
                         vector<string> a;
-                        if(p.peek()=="(")a=p.list(argumentSort);
+                        if(p.peek()=="("&&openNames.count(qualify(h))){
+                            auto family=qualify(h);
+                            p.expect("(");auto input=argumentSort();p.expect("*");p.expect(")");
+                            require(inLanguage(input,l),"unknown symbol input "+input);
+                            require(families.emplace(family,Family{input,s}).second,"duplicate symbol family "+family);
+                            def.args.emplace_back("Family",vector<Tree>{Tree(family),Tree(s),Tree(input)});
+                            continue;
+                        }
+                        if(p.take("(")&&!p.take(")")){
+                            do{
+                                auto ty=argumentSort();
+                                size_t count=1;
+                                if(p.take("*")){
+                                    require(isdigit((unsigned char)p.peek()[0]),"expected fixed repetition count");
+                                    try{count=stoull(p.peek());}catch(const out_of_range&){throw Limit{};}
+                                    ++p.pos;
+                                    if(count>fuel)throw Limit{};
+                                    fuel-=count;
+                                }
+                                a.insert(a.end(),count,ty);
+                            }while(p.take(","));
+                            p.expect(")");
+                        }
                         ctor(qualify(h),s,a);
                         p.displayAlias();
                     }
@@ -381,7 +436,7 @@ struct Runtime : WitnessIO {
         if(signature.count(name)||macros.count(name)||notation.count(id))return false;
         string kind;
         for(auto& entry:openNames){
-            if(sorts.at(entry.first)!=lang||!allowsName(entry.first,id,true))continue;
+            if(families.count(entry.first)||sorts.at(entry.first)!=lang||!allowsName(entry.first,id,true))continue;
             require(kind.empty(),"ambiguous identifier "+id+"; declare symbol with a sort");
             kind=entry.first;
         }
@@ -394,7 +449,7 @@ struct Runtime : WitnessIO {
         vector<string> ids;
         do{ids.push_back(p.name());}while(p.take(","));
         p.expect(":");auto kind=p.reference();
-        bool variable=openNames.count(kind);
+        bool variable=openNames.count(kind)&&!families.count(kind);
         require(variable||families.count(kind),"unknown or closed symbol class "+kind);
         auto family=variable?Family{"",kind}:families.at(kind);
         auto lang=sorts.at(family.result);
@@ -415,11 +470,13 @@ struct Runtime : WitnessIO {
             if(variable){
                 registerName(lang,kind,id);
             }else{
-                require(isupper((unsigned char)id[0]),"expected uppercase constructor "+id);
+                bool lexical=openNames.count(kind);
+                if(lexical)require(allowsName(kind,id),"identifier "+id+" does not match "+kind);
+                else require(isupper((unsigned char)id[0]),"expected uppercase constructor "+id);
                 if(arity>fuel)throw Limit{};
                 fuel-=arity;
                 vector<string> args(arity,family.input);
-                add(name,family.result,args,lang);
+                add(name,family.result,args,lang,lexical);
                 Tree ctor("Ctor",{Tree(name),Tree(family.result)});
                 for(auto& type:args)ctor.args.emplace_back(type);
                 langs.at(lang).args.push_back(move(ctor));

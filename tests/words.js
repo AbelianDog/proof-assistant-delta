@@ -350,5 +350,17 @@ const catalog=studio.slice(studio.indexOf('const samples=[]'),studio.indexOf('//
 const entries=Function('deltaWords',catalog+'\nreturn samples.map(s=>[s.name,parse(s,{})])')(index)
 for(const [name,preview] of entries)assert.ok(!preview.error,name)
 assert.ok(entries.find(([name])=>name==='翻译源式 · 系统下标')[1].data.mathText.includes('mathsf{IR}'))
+const subCode=fs.readFileSync(path.join(__dirname,'../examples/proofs/subscripts.delta'),'utf8')
+const subWords=index(subCode)
+const subBNF=subWords(subCode.indexOf('FirstOrder')).production
+assert.equal(subBNF.rows.length,6)
+assert.doesNotMatch(subBNF.tex,/binds|\$|#num/)
+assert.match(subBNF.tex,/a_\{0\}/)
+assert.ok(render.cards(subBNF,true).every(c=>c.image))
+assert.match(subWords(subCode.indexOf('Example in')).rule.tex,/x_\{0\}/)
+const greekIndex='language H { V ::= #greek_#num; } system A using H { axiom Test: phi_1; }'
+assert.equal(index(greekIndex)(greekIndex.indexOf('Test')).rule.tex,'φ_{1}')
+const latinIndex=greekIndex.replace('#greek','#any')
+assert.equal(index(latinIndex)(latinIndex.indexOf('Test')).rule.tex,'phi_{1}')
 console.log('Hover samples:',entries.length)
 console.log('Word information passed')

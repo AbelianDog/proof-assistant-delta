@@ -203,6 +203,9 @@ struct Parser{
         auto c=(unsigned char)token[0];
         return c>=192&&token.size()==(c<224?2u:c<240?3u:4u);
     }
+    static string fixity(string k){
+        return k=="infix"?"non":k=="infixl"?"left":k=="infixr"?"right":k;
+    }
     Op production(const string& left,vector<string>& args,string& symbol){
         require(quoted(),"expected quoted operator");
         string q=peek();++pos;
@@ -237,10 +240,27 @@ struct Parser{
         }
         require(mark||(symbol.size()==1&&string("=+-*/^!~&<>%").find(symbol)!=string::npos)
                 ||symbol=="->","unsupported operator "+symbol);
+        if(left.empty()&&peek()=="("){
+            auto param=[&]{
+                expect("(");auto id=metaName();expect(":");args.push_back(name());expect(")");
+                return id;
+            };
+            auto x=param(),body=param();
+            require(x!=body,"duplicate binding parameter");
+            expect("as");auto ctor=name();expect("prefix");
+            auto op=notation(ctor,symbol,"prefix");
+            expect("binds");require(metaName()==x,"expected binding name "+x);
+            expect("in");require(metaName()==body,"expected scope "+body);
+            op.kind="binder";
+            return ops[symbol]=op;
+        }
         if(!left.empty())args.push_back(left);
+        if(!left.empty()&&take("as")){
+            auto ctor=name();expect("postfix");return notation(ctor,symbol,"postfix");
+        }
         args.push_back(name());
         if(left.empty()&&peek()!="as")args.push_back(name());
-        expect("as");string ctor=name(),kind=name();
+        expect("as");string ctor=name(),kind=fixity(name());
         bool binder=left.empty()&&args.size()==2;
         require(binder?kind=="binder":left.empty()?kind=="prefix":
             (kind=="left"||kind=="right"||kind=="non"),"invalid operator form");
@@ -254,7 +274,7 @@ struct Parser{
             require(power>0&&power<=999,"precedence outside 1..999");
             for(auto& it:ops){
                 auto& o=it.second;
-                if(o.power==power&&kind!="prefix"&&o.kind!="prefix")
+                if(o.power==power&&kind!="prefix"&&o.kind!="prefix"&&kind!="postfix"&&o.kind!="postfix")
                     require(o.kind==kind,"mixed associativity");
             }
         }
@@ -338,7 +358,7 @@ struct Parser{
                 bool explicitName=take("@");
                 ids.emplace_back((explicitName?"@":"")+termName());
             }while(!take(","));
-            auto body=expr();
+            auto body=expr(op.power);
             for(auto i=ids.rbegin();i!=ids.rend();++i){
                 vector<Tree> children{*i};children.push_back(move(body));
                 body=Tree(op.ctor,move(children));
@@ -372,6 +392,7 @@ struct Parser{
             ++pos;
             vector<Tree> children;
             children.push_back(move(t));
+            if(op.kind=="postfix"){t=Tree(op.ctor,move(children));continue;}
             children.push_back(expr(op.power+(op.kind=="right"?0:1)));
             t=Tree(op.ctor,move(children));
         }

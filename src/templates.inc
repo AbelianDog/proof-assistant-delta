@@ -70,7 +70,7 @@ void abbreviation(Parser& p){
     if(p.take("as")){
         require(!p.restricted&&p.quoted(),"expected public quoted abbreviation operator");
         auto q=p.peek();++p.pos;
-        auto symbol=q.substr(1,q.size()-2),kind=p.name();
+        auto symbol=q.substr(1,q.size()-2),kind=Parser::fixity(p.name());
         bool scoped=localOps.count(lang);
         if(scoped)p.ops=localOps.at(lang);
         require(!symbol.empty()&&!p.ops.count(symbol),"duplicate or empty operator "+symbol);
@@ -79,8 +79,8 @@ void abbreviation(Parser& p){
         require(category(scoped?lang+"."+symbol:symbol).empty(),"operator shadows identifier");
         for(auto& item:p.ops)for(auto& sep:item.second.after)
             require(symbol!=sep,"operator conflicts with separator "+symbol);
-        require(kind=="prefix"||kind=="binder"||kind=="left"||kind=="right"||kind=="non","invalid operator form");
-        require(params.args.size()==(kind=="prefix"?1u:2u),"abbreviation operator arity");
+        require(kind=="prefix"||kind=="postfix"||kind=="binder"||kind=="left"||kind=="right"||kind=="non","invalid operator form");
+        require(params.args.size()==(kind=="prefix"||kind=="postfix"?1u:2u),"abbreviation operator arity");
         if(kind=="binder"){
             param=params.args[0].tag;
             require(params.args[1].args[0].tag==result,"binder must bind its result category");

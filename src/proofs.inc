@@ -42,7 +42,7 @@ Tree syntax(Tree t,const string& l,const Types& vars){
 struct Numerals { string zero,succ,type; };
 map<string,Numerals> numerals;
 void numeralDef(Parser& p,const string& system,const string& lang){
-    p.expect("nat");p.expect("=");
+    p.take("#");p.expect("nat");p.expect("=");
     auto ctor=[&]{
         auto h=p.reference();
         if(localOps.count(lang)&&h.find('.')==string::npos)h=lang+"."+h;
