@@ -2,11 +2,11 @@
 language Arithmetic {
     Var ::= identifier;
     Term ::= Var | Zero | S(Term)
-           | Term "+" Term as Add left 60
-           | Term "×" Term as Mul left 70;
-    Formula ::= Absurd | Term "=" Term as Equal non 50
-              | Formula "⇒" Formula as Implies right 20
-              | "∀" Var Formula as All binder;
+           | Term "+" Term as Add infixl 60
+           | Term "×" Term as Mul infixl 70;
+    Formula ::= Absurd | Term "=" Term as Equal infix 50
+              | Formula "⇒" Formula as Implies infixr 20
+              | "∀" ($x:Var) ($p:Formula) as All prefix 1 binds $x in $p;
 }
 abbr Not($p:Formula):Formula = $p ⇒ Absurd;
 

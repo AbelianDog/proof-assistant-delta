@@ -2,7 +2,7 @@ language Modal {
     Prop ::= ident::BigLetter [nat]
            | "¬" Prop as Neg prefix 50
            | "□" Prop as Box prefix 50
-           | Prop "→" Prop as Imp right 20;
+           | Prop "→" Prop as Imp infixr 20;
 }
 
 system K using Modal {

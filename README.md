@@ -1,4 +1,6 @@
-# Delta 0.59.7
+# Delta 0.59.8
+
+0.59.8 移除了独立的 `sort` 和 `ctor` 声明。请用 `Term ::= Zero() | Next(Term);` 定义范畴和构造子。已有范畴可在语言定义内部用 `+=` 追加产生式。参见 [BNF 示例](examples/grammar.delta)。
 
 VS Code 和网页面板在手动核验语言定义后使用内核返回的完整文法绘制 BNF。打开 [混合记号示例](examples/proofs/mix-display.delta)，逐步推进到语言和 display 声明结束，再悬停查看 Triples。未核验部分仍提供源码预览。内核与编辑器请一起更新。
 

@@ -1,7 +1,7 @@
 // Classical calculus in the functionally complete basis false, implication.
 language Propositions {
     Index ::= Z | Succ(Index);
-    Prop ::= F | Atom(Index) | Prop "→" Prop as If right 20;
+    Prop ::= F | Atom(Index) | Prop "→" Prop as If infixr 20;
 }
 system CPL using Propositions {
     derive Prop;

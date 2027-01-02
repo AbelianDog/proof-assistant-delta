@@ -1,16 +1,16 @@
 // Partial correctness over natural-valued variables.
 // Pred(Zero) = Zero. The assertion calculus below uses no arithmetic oracle.
 language Imperative {
-    Var ::= ident::SmallLetter;
-    Term ::= Var | Zero | S(Term) | Pred(Term) | Term "+" Term as Add left 60;
-    Assertion ::= Term "=" Term as Equal non 50
+    Var ::= #lower;
+    Term ::= Var | Zero | S(Term) | Pred(Term) | Term "+" Term as Add infixl 60;
+    Assertion ::= Term "=" Term as Equal infix 50
                 | "¬" Assertion as Not prefix 40
-                | Assertion "∧" Assertion as And left 30;
-    Command ::= Skip | Var "←" Term as Assign non 20
+                | Assertion "∧" Assertion as And infixl 30;
+    Command ::= Skip | Var "←" Term as Assign infix 20
               | Seq(Command,Command)
               | If(Assertion,Command,Command)
               | While(Assertion,Command);
-    Claim ::= Assertion "⇒" Assertion as Entails non 10
+    Claim ::= Assertion "⇒" Assertion as Entails infix 10
             | "[" Assertion "]" Command "[" Assertion "]" as Triple;
 }
 

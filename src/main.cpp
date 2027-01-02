@@ -388,11 +388,7 @@ struct Runtime : WitnessIO {
                 if(!input.empty())declaration.args.emplace_back(input);
                 def.args.push_back(move(declaration));
             }
-            else if(p.take("sort"))declare(localName());
-            else if(p.take("ctor")){
-                string h=localName();auto a=p.list(argumentSort);
-                p.expect(":");ctor(h,localName(),a);
-            }else{
+            else{
                 string s=localName();
                 if(p.take("+")){
                     p.expect("=");require(sorts.count(s)&&sorts.at(s)==l,"unknown sort "+s);

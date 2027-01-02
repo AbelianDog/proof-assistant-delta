@@ -1,7 +1,7 @@
 language Modal {
-    Prop ::= ident::SmallLetter | ident::Greek;
+    Prop ::= #lower | #greek;
     Formula ::= Prop | Bot
-              | Formula "->" Formula as Imp right 20 display "$\to$"
+              | Formula "->" Formula as Imp infixr 20 display "$\to$"
               | "box" Formula as Box prefix 40 display "$\Box$";
 }
 

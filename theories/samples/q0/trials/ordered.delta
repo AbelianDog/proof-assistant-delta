@@ -3,8 +3,8 @@ import "../theory.delta";
 // A definitional expansion of the ordered field signature. Next is
 // constrained below, not postulated to be injective or to miss zero.
 language Ordered extends Succ {
-    Term += One | Term "+" Term as Add left 70 | Term "×" Term as Mul left 80;
-    Fm += Term "<" Term as Less non 60;
+    Term += One | Term "+" Term as Add infixl 70 | Term "×" Term as Mul infixl 80;
+    Fm += Term "<" Term as Less infix 60;
 }
 system OrderedField using Ordered {
     derive Ordered.Fm;

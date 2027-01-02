@@ -1,9 +1,9 @@
 // A bounded lattice equipped with an order-reversing unary operation.
 language Propositions {
     Fm ::= P(nat) | Top | Bot | Neg(Fm)
-         | Fm "∧" Fm as And left 40
-         | Fm "∨" Fm as Or left 30;
-    Order ::= Fm "⊢" Fm as Le non 10;
+         | Fm "∧" Fm as And infixl 40
+         | Fm "∨" Fm as Or infixl 30;
+    Order ::= Fm "⊢" Fm as Le infix 10;
 }
 system L using Propositions {
     derive Order;

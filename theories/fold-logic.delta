@@ -17,18 +17,18 @@ language FoldLanguage {
            | Prev | IndexArg | Lhs | Rhs | OnIndex(Data) | OnFormula(Data)
            | ZeroTag | SuccTag(Data) | AddTag(Data,Data) | MulTag(Data,Data);
     // Disjoint variable sorts keep input substitution out of output binders.
-    IVar ::= identifier(i);
-    PVar ::= identifier(a,b);
-    OVar ::= identifier(u,v,w);
+    IVar ::= i;
+    PVar ::= a | b;
+    OVar ::= u | v | w;
     InVar ::= IVar | PVar;
     Ix ::= IVar | Start | Advance(Ix);
     Wff ::= PVar | Bottom | Letter(Ix) | Arrow(Wff,Wff);
     Source ::= Ix | Wff;
     Output ::= OVar | O | Up(Output) | Plus(Output,Output) | Times(Output,Output);
     Claim ::= Eval(Data,FunctionName,Source,Output)
-            | Claim "implies" Claim as Then right 10
-            | "forall" InVar Claim as Always binder
-            | "exists" OVar Claim as Some binder;
+            | Claim "implies" Claim as Then infixr 10
+            | "forall" ($x:InVar) ($p:Claim) as Always prefix 1 binds $x in $p
+            | "exists" ($x:OVar) ($p:Claim) as Some prefix 1 binds $x in $p;
     Branch ::= Initial | Later | FalseCase | Variable | Conditional;
     Comparison ::= Compare(Data,Output) | CompareClaims(Claim,Claim);
 }

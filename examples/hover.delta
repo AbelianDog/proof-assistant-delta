@@ -89,21 +89,21 @@ theorem FromDark in Audit : Returns($table,Dark,Light,$b) := ReadSecond
 // 2. reverse-mathematics: Fm, Bot, Zero, Iff, ExSet, Replace, RCA0, ACA0, IR.
 // Bot and Zero keep their names. Only declared notation gets a display alias here.
 language SecondOrder {
-    Num ::= ident::SmallLetter [nat];
-    SetVar ::= ident::BigLetter [nat];
+    Num ::= #lower_#num;
+    SetVar ::= #upper_#num;
     Term ::= Num | Zero | S(Term)
-           | Term "+" Term as Add left 60
-           | Term "*" Term as Mul left 70;
-    Fm ::= Bot | Term "=" Term as Equal non 50
-         | Term "<" Term as Less non 50
-         | Term "in" SetVar as Member non 50 display "$\in$"
-         | Fm "->" Fm as Imp right 20 display "$\to$"
-         | "forall" Num Fm as All binder display "$\forall$"
-         | "forallSet" SetVar Fm as Every binder display "$\forall$";
+           | Term "+" Term as Add infixl 60
+           | Term "*" Term as Mul infixl 70;
+    Fm ::= Bot | Term "=" Term as Equal infix 50
+         | Term "<" Term as Less infix 50
+         | Term "in" SetVar as Member infix 50 display "$\in$"
+         | Fm "->" Fm as Imp infixr 20 display "$\to$"
+         | "forall" ($x:Num) ($p:Fm) as All prefix 1 display "$\forall$" binds $x in $p
+         | "forallSet" ($x:SetVar) ($p:Fm) as Every prefix 1 display "$\forall$" binds $x in $p;
 }
 abbr Not($p:Fm):Fm = $p -> Bot as "~" prefix 40 display "$\neg$";
 abbr And($p:Fm,$q:Fm):Fm = ~($p -> ~$q);
-abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p) as "iff" non 10 display "$\leftrightarrow$";
+abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p) as "iff" infix 10 display "$\leftrightarrow$";
 abbr Ex($x:Num,$p:Fm):Fm = ~(forall $x, ~$p) as "exists" binder display "$\exists$";
 abbr ExSet($X:SetVar,$p:Fm):Fm = ~(forallSet $X, ~$p) as "existsSet" binder display "$\exists$";
 abbr Pair($x:Term,$y:Term):Term = ($x + $y) * ($x + $y) + $x;
@@ -111,7 +111,7 @@ abbr Pair($x:Term,$y:Term):Term = ($x + $y) * ($x + $y) + $x;
 
 system Logic using SecondOrder {
     derive Fm;
-    abbr nat = Zero | S;
+    abbr #nat = Zero | S;
     axiom K($p:Fm,$q:Fm): $p -> ($q -> $p);
     axiom Compose($p:Fm,$q:Fm,$r:Fm):
         ($p -> ($q -> $r)) -> (($p -> $q) -> ($p -> $r));
@@ -259,11 +259,11 @@ lemma schema Apply($p:Fm,$q:Fm,$r:Fm) in Logic : $p -> $r :=
 
 // 4. Mixed delimiters adapted from theories/hoare.delta.
 language Commands {
-    Register ::= ident::SmallLetter;
+    Register ::= #lower;
     Value ::= Register | ZeroValue;
-    Assertion ::= Value "eqv" Value as Same non 50 display "$=$";
+    Assertion ::= Value "eqv" Value as Same infix 50 display "$=$";
     Command ::= Skip | Seq(Command,Command)
-              | Register "gets" Value as Assign non 25 display "$\leftarrow$";
+              | Register "gets" Value as Assign infix 25 display "$\leftarrow$";
     Triple ::= "[" Assertion "]" Command "[" Assertion "]" as SpecTriple;
 }
 system Triples using Commands {
@@ -276,9 +276,9 @@ system Triples using Commands {
 }
 
 // 5. 无 display 的 ASCII 记号和继承后的文法。
-language PropLang scoped {
-    Fm ::= ident::BigLetter
-         | Fm "->" Fm as Imp right 20
+language PropLang {
+    Fm ::= #upper
+         | Fm "->" Fm as Imp infixr 20
          | "~" Fm as Not prefix 30;
 }
 language ModalLang extends PropLang {
@@ -286,20 +286,20 @@ language ModalLang extends PropLang {
 }
 
 // 6. 标识符类别与重名消解。比较三个 W 开头的范畴。
-language AlphabetReview scoped {
-    Word ::= ident::SmallWord;
-    WordUpper ::= ident::BigWord;
-    WordTitle ::= ident::Capitalized;
-    Identifier ::= ident::Any;
-    GreekName ::= ident::Greek[nat];
-    Letter ::= ident::SmallLetter | ident::BigLetter;
+language AlphabetReview {
+    Word ::= #lowerword;
+    WordUpper ::= #upperword;
+    WordTitle ::= #capital;
+    Identifier ::= #any;
+    GreekName ::= #greek_#num;
+    Letter ::= #lower | #upper;
 }
 
 // 7. 构造子、混合文本、侧条件描述与有序前提。
 language Signals {
     Signal ::= Low display "$\bot$" | High display "$\top$"
              | Later(Signal) display "$L$"
-             | Signal "thenSignal" Signal as Chain right 35 display "then $\to$";
+             | Signal "thenSignal" Signal as Chain infixr 35 display "then $\to$";
 }
 system Circuit using Signals {
     axiom Start: High;

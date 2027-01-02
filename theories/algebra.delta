@@ -1,13 +1,13 @@
 language FirstOrder {
     Name ::= ident::SmallLetter [nat];
-    Constant ::= identifier(e);
-    Term ::= Name | Constant | Inv(Term) | Term "·" Term as Mul left 70;
-    Fm ::= Term "=" Term as Eq non 60
+    Constant ::= e;
+    Term ::= Name | Constant | Inv(Term) | Term "·" Term as Mul infixl 70;
+    Fm ::= Term "=" Term as Eq infix 60
          | "¬" Fm as Not prefix 50
-         | Fm "∧" Fm as And left 40
-         | Fm "∨" Fm as Or left 30
-         | Fm "→" Fm as Imp right 20
-         | Fm "↔" Fm as Iff non 10
-         | "∀" Name Fm as Forall binder
-         | "∃" Name Fm as Exists binder;
+         | Fm "∧" Fm as And infixl 40
+         | Fm "∨" Fm as Or infixl 30
+         | Fm "→" Fm as Imp infixr 20
+         | Fm "↔" Fm as Iff infix 10
+         | "∀" ($x:Name) ($p:Fm) as Forall prefix 1 binds $x in $p
+         | "∃" ($x:Name) ($p:Fm) as Exists prefix 1 binds $x in $p;
 }

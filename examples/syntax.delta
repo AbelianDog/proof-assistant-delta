@@ -1,8 +1,8 @@
 language Logic {
     Name ::= x | y | z;
     Term ::= Name | Next(Term);
-    Fm ::= Term "=" Term as Equal non 60
-         | "∀" Name Fm as All binder;
+    Fm ::= Term "=" Term as Equal infix 60
+         | "∀" ($x:Name) ($p:Fm) as All prefix 1 binds $x in $p;
 }
 system S using Logic {
     derive Fm;

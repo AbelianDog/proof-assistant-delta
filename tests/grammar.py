@@ -16,6 +16,14 @@ def check(text, status=0):
     return worker.grammars
 
 try:
+    check("language Old { sort F; ctor A(): F; }", 1)
+    check("language Old { F ::= X; ctor Op(F): F; }", 1)
+    inherited = ("language L { V ::= x; T ::= V | F(T); } "
+                 "system S using L { axiom A: F(x); } "
+                 "language M extends L { T += Z; } "
+                 "system U using M { import S A as Original; } ")
+    check(inherited + "theorem Test in U : F(x) := Original")
+    check(inherited + "theorem Bad in U : F(Z) := Original", 1)
     base = 'language Base { V $x ::= #lower; T $t, $u ::= V | Zero() | T "+" T as Add infixl 30; }'
     child = 'language More extends Base { T += Seq(T*) | Let(($x:V),($a:T),($b:T)) binds $x in $b; }'
     source = base + '\n' + child

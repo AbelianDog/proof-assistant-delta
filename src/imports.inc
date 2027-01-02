@@ -3,8 +3,16 @@
 Tree changeLanguage(Tree t,const string& from,const string& to){
     Frame frame(depth);tick();
     size_t offset=t.tag[0]=='@'?1:0;
-    if(t.tag.compare(offset,from.size()+1,from+".")==0)
-        t.tag.replace(offset,from.size(),to);
+    // Compact legacy tags have no prefix. Only rebase syntax owned by the source.
+    if(localOps.count(from)){
+        if(t.tag.compare(offset,from.size()+1,from+".")==0)
+            t.tag.replace(offset,from.size()+1,localOps.count(to)?to+".":"");
+    }else if(localOps.count(to)){
+        auto head=t.tag.substr(offset);
+        bool owned=offset?inLanguage(category(head),from):
+            (owner.count(head)&&owner.at(head)==from)||(sorts.count(head)&&sorts.at(head)==from);
+        if(owned)t.tag.insert(offset,to+".");
+    }
     for(auto& child:t.args.edit())child=changeLanguage(move(child),from,to);
     return t;
 }

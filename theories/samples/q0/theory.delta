@@ -2,10 +2,10 @@
 language Succ scoped {
     Name ::= identifier;
     Term ::= Name | Zero | Next(Term);
-    Fm ::= Term "=" Term as Equal non 60
+    Fm ::= Term "=" Term as Equal infix 60
          | "¬" Fm as Neg prefix 50
-         | Fm "→" Fm as Implies right 20
-         | "∀" Name Fm as All binder;
+         | Fm "→" Fm as Implies infixr 20
+         | "∀" ($x:Name) ($p:Fm) as All prefix 1 binds $x in $p;
 }
 symbol x, y, v : Succ.Name;
 

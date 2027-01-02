@@ -1,12 +1,12 @@
 language Pred {
     Var ::= identifier;
-    F ::= False | Var "=" Var as Eq non 50
-        | F "⇒" F as Imp right 20 display "$\Rightarrow$"
-        | "∀" Var F as All binder;
+    F ::= False | Var "=" Var as Eq infix 50
+        | F "⇒" F as Imp infixr 20 display "$\Rightarrow$"
+        | "∀" ($x:Var) ($p:F) as All prefix 1 binds $x in $p;
 }
 abbr Neg($p:F):F = $p ⇒ False as "¬" prefix 40;
 // Or 是名字，∨ 是写公式用的符号，display 只影响悬停排版。
-abbr Or($a:F,$b:F):F = ¬$a ⇒ $b as "∨" right 30 display "$\lor$";
+abbr Or($a:F,$b:F):F = ¬$a ⇒ $b as "∨" infixr 30 display "$\lor$";
 abbr Exists($x:Var,$p:F):F = ¬(∀$x, ¬$p) as "∃" binder display "$\exists$";
 symbol x : Var;
 system Example using Pred {

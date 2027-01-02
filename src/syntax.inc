@@ -7,24 +7,16 @@ void installSyntax(){
     p.accessible=[](const string&){return true;};
     istringstream words(R"(
         language Tree {
-            sort Node ; sort Forest ;
-            ctor Empty ( ) : Forest ;
-            ctor Single ( Node ) : Forest ;
-            ctor Join ( Forest , Forest ) : Forest ;
-            ctor Name ( nat , nat ) : Node ;
-            ctor Literal ( nat ) : Node ;
-            ctor Apply ( nat , Forest ) : Node ;
-            ctor Bind ( nat , Node , Node ) : Node ;
-            ctor Raw ( nat , Forest ) : Node ;
-            ctor Theory ( Node , Node ) : Node ;
-            ctor Object ( nat , Node ) : Node ;
-            ctor Evidence ( nat , Node ) : Node ;
-            ctor CodeTree ( Node ) : Node ;
+            Node ::= Literal(nat);
+            Forest ::= Empty() | Single(Node) | Join(Forest, Forest);
+            Node += Name(nat, nat) | Apply(nat, Forest)
+                  | Bind(nat, Node, Node) | Raw(nat, Forest)
+                  | Theory(Node, Node) | Object(nat, Node)
+                  | Evidence(nat, Node) | CodeTree(Node);
         }
-        system Syntax using Tree { derive Tree.Node ; }
-        <end>
+        system Syntax using Tree { derive Tree.Node; }
     )");
-    for(string token;words>>token;)p.tokens.emplace_back(token,1);
+    p.tokenize(words);
     load(p);
 }
 

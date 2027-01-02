@@ -1,4 +1,4 @@
-language Letters scoped { T ::= identifier(x,y); }
+language Letters { T ::= x | y; }
 system S using Letters {
     condition allowed($v:Letters.T) { eq($v,x) }
     rule Pick($v:Letters.T) {

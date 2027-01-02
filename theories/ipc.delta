@@ -1,9 +1,9 @@
 // IPC. Only MP has premises. Negation can be written as an implication to Bot.
 language Intuitionistic {
     Prop ::= P(nat) | Bot
-           | Prop "∧" Prop as And left 40
-           | Prop "∨" Prop as Or left 30
-           | Prop "→" Prop as Imp right 20;
+           | Prop "∧" Prop as And infixl 40
+           | Prop "∨" Prop as Or infixl 30
+           | Prop "→" Prop as Imp infixr 20;
 }
 system IPC using Intuitionistic {
     derive Prop;

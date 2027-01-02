@@ -4,7 +4,7 @@ system Lambda using LambdaTerms {}
 
 language Combinators {
     Term ::= V(nat) | I | K | S | Ap(Term,Term);
-    Goal ::= Term "↠" Term as Red non 10;
+    Goal ::= Term "↠" Term as Red infix 10;
     Flag ::= Yes | No;
     Task ::= Visit(nat,Term,Term);
 }

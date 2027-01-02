@@ -1,7 +1,7 @@
 // No arithmetic or semantics here. Letters have finite indices.
 language Propositions {
     Index ::= Z | Next(Index);
-    Prop ::= F | Atom(Index) | Prop "→" Prop as Imp right 20;
+    Prop ::= F | Atom(Index) | Prop "→" Prop as Imp infixr 20;
 }
 abbr Neg($p:Prop):Prop = $p → F;
 

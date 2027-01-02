@@ -1,6 +1,6 @@
 language SecondOrder {
-    Num ::= ident::SmallLetter [nat];
-    SetVar ::= ident::BigLetter [nat];
+    Num ::= #lower_#num;
+    SetVar ::= #upper_#num;
     Term ::= Num | Zero | S(Term)
            | Term "+" Term as Add infixl 60
            | Term "*" Term as Mul infixl 70;

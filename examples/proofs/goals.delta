@@ -1,6 +1,6 @@
 // Replace Given by ? to see the missing premise of MP.
 language Prop {
-    Fm ::= P | Q | Fm "→" Fm as Imp right 20;
+    Fm ::= P | Q | Fm "→" Fm as Imp infixr 20;
 }
 system Logic using Prop {
     derive Fm;

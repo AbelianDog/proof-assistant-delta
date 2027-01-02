@@ -2,7 +2,7 @@ import "formulas.delta";
 
 system Logic using SecondOrder {
     derive Fm;
-    abbr nat = Zero | S;
+    abbr #nat = Zero | S;
     axiom K($p:Fm,$q:Fm): $p -> ($q -> $p);
     axiom Compose($p:Fm,$q:Fm,$r:Fm):
         ($p -> ($q -> $r)) -> (($p -> $q) -> ($p -> $r));

@@ -1,9 +1,9 @@
 // A1. 只取证明所需的序与加法规则。|t| 是 t 和 -t 的最小上界。
 language Bounds {
-    Term ::= ident::SmallLetter | "|" Term "|" as Abs display "$\vert$"
+    Term ::= #lower | "|" Term "|" as Abs display "$\vert$"
            | "-" Term as Neg prefix 70
-           | Term "+" Term as Add left 60;
-    Formula ::= Term "≤" Term as Le non 40;
+           | Term "+" Term as Add infixl 60;
+    Formula ::= Term "≤" Term as Le infix 40;
 }
 system OrderedSums using Bounds {
     derive Formula;

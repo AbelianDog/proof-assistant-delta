@@ -1,16 +1,16 @@
 // Pure classical first-order logic without equality. All symbols below
 // (including M and E) have arbitrary interpretations in the logical rules.
 language Meta {
-    Name ::= identifier(x,y,z,i,j,a,b,c,s,v,w,u);
+    Name ::= x | y | z | i | j | a | b | c | s | v | w | u;
     Term ::= Name | Zero | Next(Term) | FalseCode | Letter(Term)
-           | Term "↝" Term as Arr right 70 | Hi(Term,Term) | Lo(Term,Term)
+           | Term "↝" Term as Arr infixr 70 | Hi(Term,Term) | Lo(Term,Term)
            | On(Term,Term) | Off(Term,Term)
            | TruthSet(Term) | Theorems | Ground | Decided | Sufficient;
-    Formula ::= Absurd | Term "∋" Term as M non 60 | Term "⊨" Term as E non 60
-              | Formula "∧" Formula as Both right 40
-              | Formula "∨" Formula as Either right 30
-              | Formula "⇒" Formula as Implies right 20
-              | "∀" Name Formula as All binder;
+    Formula ::= Absurd | Term "∋" Term as M infix 60 | Term "⊨" Term as E infix 60
+              | Formula "∧" Formula as Both infixr 40
+              | Formula "∨" Formula as Either infixr 30
+              | Formula "⇒" Formula as Implies infixr 20
+              | "∀" ($x:Name) ($p:Formula) as All prefix 1 binds $x in $p;
 }
 abbr Not($p:Formula):Formula = $p ⇒ Absurd;
 abbr Iff($p:Formula,$q:Formula):Formula = ($p ⇒ $q) ∧ ($q ⇒ $p);

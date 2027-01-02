@@ -265,7 +265,7 @@ assert.deepEqual(guardAt('::= Bot').production,guardAt('Formula ::=').production
 assert.deepEqual(guardAt('| "forall"').production,guardAt('Formula ::=').production)
 assert.deepEqual(guardAt('"$\\forall$"').production,guardAt('Formula ::=').production)
 assert.deepEqual(guardAt('Term "="').production,guardAt('Term ::=').production)
-assert.deepEqual(reviewAt('ident::BigLetter').production,reviewAt('SetVar ::=').production)
+assert.deepEqual(reviewAt('#upper_#num').production,reviewAt('SetVar ::=').production)
 assert.deepEqual(forms(modal.indexOf('+=')).production.rows,[rows[1]])
 const separator='language SeqLang { Cmd ::= Skip | Cmd ";" Cmd as Seq right 10; }'
 assert.equal(index(separator)(separator.indexOf('";"')).production.rows[0].choices.length,2)
@@ -293,7 +293,7 @@ const sourceFiles=['formulas','logic','comprehension'].map(file=>({file,text:fs.
 const preview=index(conflicting,sourceFiles)(conflicting.indexOf('p ->'))
 assert.match(preview.rule.tex,/\\to/)
 assert.doesNotMatch(preview.rule.tex,/\\lor/)
-const bareProp=reviewAt('PropLang scoped').production
+const bareProp=reviewAt('PropLang {').production
 assert.match(bareProp.tex,/\\texttt\{->\}/)
 assert.doesNotMatch(bareProp.tex,/\\to\b|\\sim\b|\\phi|\\psi/)
 const separateNotation='language L scoped { F ::= A | F "->" F as Arr right 20; } system PC using L { axiom Self: A -> A; } language Other scoped { F ::= A | F "->" F as Arr right 20 display "$\\to$"; } PC[[A -> A]]'
