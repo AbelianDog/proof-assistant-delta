@@ -18,20 +18,19 @@ const SourceView* sourceView(const Tree& t)const{
     return view.image==t?&view:nullptr;
 }
 
-void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& param=""){
+void inspectTemplate(const Tree& t,set<string> bound,bool& binds){
     Frame frame(depth);tick();
     if(binders.count(t.tag)){
         auto& slots=binding.at(t.tag);
         for(auto i:slots.names){
             auto& n=t.args[i];
-            if(!param.empty()&&n.tag==param)continue;
             binds=true;
             require(n.tag[0]=='@',"template binder needs a literal object name");
         }
         for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i)){
             auto inner=bound;
             for(auto j:slots.active(i))inner.insert(t.args[j].tag);
-            inspectTemplate(t.args[i],move(inner),binds,param);
+            inspectTemplate(t.args[i],move(inner),binds);
         }
         return;
     }
@@ -40,7 +39,7 @@ void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& p
         for(auto& b:binders)for(auto i:binding.at(b).names)
             require(!accepts(type,signature.at(b).second[i]),"free template name "+t.tag);
     }
-    for(auto& a:t.args)inspectTemplate(a,bound,binds,param);
+    for(auto& a:t.args)inspectTemplate(a,bound,binds);
 }
 
 void abbreviation(Parser& p){
@@ -82,7 +81,6 @@ void abbreviation(Parser& p){
     }
     require(accepts(sortOf(body,vars,lang,lang),result),"abbreviation result mismatch");
     bool binds=false;
-    string param;
     if(p.take("as")){
         require(!p.restricted&&p.quoted(),"expected public quoted abbreviation operator");
         auto q=p.peek();++p.pos;
@@ -95,24 +93,14 @@ void abbreviation(Parser& p){
         require(category(scoped?lang+"."+symbol:symbol).empty(),"operator shadows identifier");
         for(auto& item:p.ops)for(auto& sep:item.second.after)
             require(symbol!=sep,"operator conflicts with separator "+symbol);
-        require(kind=="prefix"||kind=="postfix"||kind=="binder"||kind=="left"||kind=="right"||kind=="non","invalid operator form");
+        require(kind=="prefix"||kind=="postfix"||kind=="left"||kind=="right"||kind=="non","invalid operator form");
         require(params.args.size()==(kind=="prefix"||kind=="postfix"?1u:2u),"abbreviation operator arity");
-        if(kind=="binder"){
-            param=params.args[0].tag;
-            require(params.args[1].args[0].tag==result,"binder must bind its result category");
-            std::function<bool(const Tree&)> uses=[&](const Tree& t){
-                if(binders.count(t.tag))for(auto i:binding.at(t.tag).names)if(t.args[i].tag==param)return true;
-                for(auto& a:t.args)if(uses(a))return true;
-                return false;
-            };
-            require(uses(body),"missing parameter binder");
-        }
         p.notation(n,symbol,kind);
         if(scoped){localOps[lang]=move(p.ops);p.ops=ops;}
         else ops=p.ops;
     }
     p.expect(";");
-    inspectTemplate(body,{},binds,param);
+    inspectTemplate(body,{},binds);
     displayNames.push_back(n);
     macros.emplace(n,Macro{move(params),move(body),binds,result,displayNames.size()});
 }
@@ -126,13 +114,6 @@ void collect(const Tree& t,set<string>& out,const map<string,string>& vars,bool&
 
 string unused(const string& old,const set<string>& used){
     auto ty=category(old.substr(1));
-    for(auto& entry:series)if(entry.second==ty){
-        for(size_t i=0;;++i){
-            tick();
-            auto id="@"+entry.first+to_string(i);
-            if(!used.count(id))return id;
-        }
-    }
     for(auto& entry:names)if(entry.second==ty&&!used.count("@"+entry.first))return "@"+entry.first;
     throw runtime_error("no fresh identifier in "+ty);
 }

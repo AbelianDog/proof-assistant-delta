@@ -279,7 +279,6 @@ void foldMap(Parser& p,const string& group,const string& source,const string& ta
     require(templated||!folds.count({group,input}),"ambiguous fold for "+input);
     require(!openNames.count(input),"open fold sort "+input);
     for(auto& n:names)require(n.second!=input,"identifier fold sort "+input);
-    for(auto& n:series)require(n.second!=input,"indexed fold sort "+input);
     for(auto& f:families)require(f.second.result!=input,"open fold sort "+input);
     for(auto& a:supers)require(!a.second.count(input),"included fold sort "+input);
     set<string> missing;

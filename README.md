@@ -1,4 +1,6 @@
-# Delta 0.59.8
+# Delta 0.60.0
+
+0.60.0 有不兼容改动。裸名 Bot 和 bot 都是固定标识符，零元构造子写 Bot()。旧项目按需迁移，尚未全部适配。新语法见 [UI.md](UI.md)，独立检查使用 python -B tests/grammar_cutover.py ./delta。
 
 0.59.8 移除了独立的 `sort` 和 `ctor` 声明。请用 `Term ::= Zero() | Next(Term);` 定义范畴和构造子。已有范畴可在语言定义内部用 `+=` 追加产生式。参见 [BNF 示例](examples/grammar.delta)。
 

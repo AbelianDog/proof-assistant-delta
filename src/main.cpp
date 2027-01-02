@@ -59,12 +59,11 @@ struct Runtime : WitnessIO {
         return fields.at(index);
     }
     map<string,string> owner;
-    map<string,string> names, series;
+    map<string,string> names;
     map<string,set<string>> supers;
-    string category(string n) const {
-        if(names.count(n))return names.at(n);
-        while(!n.empty()&&isdigit((unsigned char)n.back()))n.pop_back();
-        return series.count(n)?series.at(n):"";
+    string category(const string& n) const {
+        auto it=names.find(n);
+        return it==names.end()?"":it->second;
     }
     bool accepts(const string& actual,const string& wanted)const{
         if(actual==wanted)return true;
@@ -233,17 +232,8 @@ struct Runtime : WitnessIO {
         if(sub=="num")return value.find_first_not_of("0123456789")==string::npos;
         return letters(sub,value);
     }
-    bool allowsName(const string& sort,const string& id,bool implicit=false)const{
-        for(auto& key:openNames.at(sort)){
-            if(key.empty()){if(!implicit&&small(id[0]))return true;continue;}
-            if(key[0]=='#'){if(lexicalMatch(key,id))return true;continue;}
-            auto base=id;
-            auto suffix=key.find('[');
-            if(suffix!=string::npos){
-                while(!base.empty()&&isdigit((unsigned char)base.back()))base.pop_back();
-            }
-            if(!base.empty()&&nameTests.at(key.substr(0,suffix))(base))return true;
-        }
+    bool allowsName(const string& sort,const string& id)const{
+        for(auto& key:openNames.at(sort))if(lexicalMatch(key,id))return true;
         return false;
     }
     struct Family {string input,result;};
@@ -289,7 +279,7 @@ struct Runtime : WitnessIO {
     void language(Parser&p){
         string l=p.declaration();require(!systems.count(l)&&!langs.count(l),"duplicate language");
         bool extending=p.take("extends");
-        bool scoped=extending||p.take("scoped")||!p.module.empty()||!p.scope.prefix.empty();
+        bool scoped=extending||!p.module.empty()||!p.scope.prefix.empty();
         if(!scoped)implicitLanguages.insert(l);
         // Keep old compact tags when free. A second grammar may reuse any of them.
         for(size_t i=p.pos;!scoped&&i<p.tokens.size()&&p.tokens[i].first!="}";++i){
@@ -301,7 +291,7 @@ struct Runtime : WitnessIO {
         }
         if(extending){
             auto base=p.reference();
-            require(grammar.count(base),"expected scoped base language "+base);
+            require(grammar.count(base),"expected base language "+base);
             languageParent[l]=base;
         }
         if(scoped){
@@ -373,168 +363,117 @@ struct Runtime : WitnessIO {
         };
         set<string> representatives;
         while(!p.take("}")){
-            if(p.take("symbol")){
-                auto family=localName();
-                string input;
-                if(p.take("(")){
-                    input=argumentSort();p.expect("*");p.expect(")");
-                    require(inLanguage(input,l),"unknown symbol input "+input);
+            string s=localName();
+            if(p.take("+")){
+                p.expect("=");require(sorts.count(s)&&sorts.at(s)==l,"unknown sort "+s);
+            }else{
+                // Display names are not constructors or object identifiers.
+                if(p.peek()!=":"){
+                    do{
+                        auto name=p.metaName();
+                        preferredNames[s].push_back(name.substr(1));
+                        require(representatives.insert(name).second,
+                                "invalid or duplicate representative "+name);
+                    }while(p.take(","));
                 }
-                p.expect(":");auto result=localName();
-                require(sorts.count(result)&&sorts.at(result)==l,"unknown symbol result "+result);
-                require(!sorts.count(family)&&families.emplace(family,Family{input,result}).second,
-                        "duplicate symbol family "+family);
-                Tree declaration("Family",{Tree(family),Tree(result)});
-                if(!input.empty())declaration.args.emplace_back(input);
-                def.args.push_back(move(declaration));
+                p.expect(":");p.expect(":");p.expect("=");declare(s);
             }
-            else{
-                string s=localName();
-                if(p.take("+")){
-                    p.expect("=");require(sorts.count(s)&&sorts.at(s)==l,"unknown sort "+s);
-                }else{
-                    // Display names are not constructors or object identifiers.
-                    if(p.peek()!=":"){
-                        do{
-                            auto name=p.metaName();
-                            preferredNames[s].push_back(name.substr(1));
-                            require(representatives.insert(name).second,
-                                    "invalid or duplicate representative "+name);
-                        }while(p.take(","));
+            do{
+                if(p.take("#")){
+                    auto base=p.name();
+                    bool indexed=base.back()=='_';
+                    if(indexed)base.pop_back();
+                    require(lexicalClasses.count(base),"unknown identifier class #"+base);
+                    string key="#"+base;
+                    if(indexed){
+                        p.expect("#");auto sub=p.name();
+                        require(sub=="num"||lexicalClasses.count(sub),"invalid subscript class #"+sub);
+                        key+="_#"+sub;
                     }
-                    p.expect(":");p.expect(":");p.expect("=");declare(s);
+                    require(openNames[s].insert(key).second,"duplicate identifier class "+key);
+                    def.args.emplace_back("IdentifierClass",vector<Tree>{Tree(s),Tree(key)});
+                    continue;
                 }
-                do{
-                    if(p.take("#")){
-                        auto base=p.name();
-                        bool indexed=base.back()=='_';
-                        if(indexed)base.pop_back();
-                        require(lexicalClasses.count(base),"unknown identifier class #"+base);
-                        string key="#"+base;
-                        if(indexed){
-                            p.expect("#");auto sub=p.name();
-                            require(sub=="num"||lexicalClasses.count(sub),"invalid subscript class #"+sub);
-                            key+="_#"+sub;
-                        }
-                        require(openNames[s].insert(key).second,"duplicate identifier class "+key);
-                        def.args.emplace_back("IdentifierClass",vector<Tree>{Tree(s),Tree(key)});
+                string h=p.quoted()?"":p.name();
+                if(p.quoted()){
+                    vector<string> a;
+                    string symbol;
+                    map<string,size_t> slots;
+                    p.lastDisplay.clear();
+                    auto op=p.production(h,a,symbol,slots);
+                    for(auto& v:a)if(v!="nat")v=qualify(v);
+                    op.ctor=qualify(op.ctor);
+                    p.ops[symbol]=op;
+                    if(!p.lastDisplay.empty())inlineDisplays[op.ctor]=p.lastDisplay;
+                    require(category(scoped?l+"."+symbol:symbol).empty(),"operator shadows identifier");
+                    if(op.kind=="binder"){
+                        require(a[1]==s,"binder must bind its result category");
+                        binders.insert(op.ctor);
+                        binding[op.ctor]={{0},{{1,{0}}}};
+                    }
+                    ctor(op.ctor,s,a);
+                    declareBinding(op.ctor,slots);
+                    if(!scoped)ops=p.ops;
+                }else if(p.peek()!="("&&!sorts.count(qualify(h))){
+                    require(h!="nat"&&h!="identifier"&&h!="true"&&h!="false"&&
+                            (lexicalMatch("#any",h)||(openNames.count(s)&&allowsName(s,h))),
+                            "invalid fixed identifier "+h);
+                    auto n=qualify(h);
+                    require(category(n).empty()&&!signature.count(n)&&!macros.count(n),"overlapping identifier "+n);
+                    require(!p.ops.count(h),"identifier shadows operator");
+                    require(!functions.count(n)||!functions.at(n).args[1].args.empty(),"ambiguous nullary function "+n);
+                    names[n]=s;
+                    def.args.emplace_back("Identifier",vector<Tree>{Tree(s),Tree(n)});
+                }else if(sorts.count(qualify(h))&&p.peek()!="("){
+                    h=qualify(h);
+                    require(sorts.at(h)==l&&!accepts(s,h)&&!accepts(h,s),"invalid inclusion "+h);
+                    supers[h].insert(s);
+                    def.args.push_back(Tree("Includes",{Tree(s),Tree(h)}));
+                }else{
+                    vector<string> a;
+                    if(p.peek()=="("&&openNames.count(qualify(h))){
+                        auto family=qualify(h);
+                        p.expect("(");auto input=argumentSort();p.expect("*");p.expect(")");
+                        require(inLanguage(input,l),"unknown symbol input "+input);
+                        require(families.emplace(family,Family{input,s}).second,"duplicate symbol family "+family);
+                        def.args.emplace_back("Family",vector<Tree>{Tree(family),Tree(s),Tree(input)});
                         continue;
                     }
-                    string h=p.quoted()?"":p.name();
-                    if(p.quoted()){
-                        vector<string> a;
-                        string symbol;
-                        map<string,size_t> slots;
-                        p.lastDisplay.clear();
-                        auto op=p.production(h,a,symbol,slots);
-                        for(auto& v:a)if(v!="nat")v=qualify(v);
-                        op.ctor=qualify(op.ctor);
-                        p.ops[symbol]=op;
-                        if(!p.lastDisplay.empty())inlineDisplays[op.ctor]=p.lastDisplay;
-                        require(category(scoped?l+"."+symbol:symbol).empty(),"operator shadows identifier");
-                        if(op.kind=="binder"){
-                            require(a[1]==s,"binder must bind its result category");
-                            binders.insert(op.ctor);
-                            binding[op.ctor]={{0},{{1,{0}}}};
-                        }
-                        ctor(op.ctor,s,a);
-                        declareBinding(op.ctor,slots);
-                        if(!scoped)ops=p.ops;
-                    }else if(h=="nat"){
-                        require(!accepts("nat",s),"duplicate nat inclusion");
-                        supers["nat"].insert(s);
-                        def.args.emplace_back("Includes",vector<Tree>{Tree(s),Tree("nat")});
-                    }else if(h=="identifier"&&p.peek()!="("){
-                        require(openNames[s].insert("").second,"duplicate open identifier "+s);
-                        def.args.emplace_back("OpenIdentifier",vector<Tree>{Tree(s)});
-                    }else if(h=="ident"&&p.take(":")){
-                        p.expect(":");auto key=p.name();
-                        require(nameTests.count(key),"unknown identifier class ident::"+key);
-                        if(p.take("[")){p.expect("nat");p.expect("]");key+="[nat]";}
-                        require(openNames[s].insert(key).second,"duplicate identifier class "+key);
-                        def.args.emplace_back("IdentifierClass",vector<Tree>{Tree(s),Tree(key)});
-                    }else if(h=="identifier"||h=="indexed"||
-                             (small(h[0])&&p.peek()!="("&&!sorts.count(qualify(h)))){
-                        auto entries=(h=="identifier"||h=="indexed")?
-                            p.list([&]{return p.name();}):vector<string>{h};
-                        require(!entries.empty(),"empty identifier class");
-                        for(auto& n:entries){
-                            bool seq=h=="indexed";
-                            require((small(n[0])||(!seq&&big(n[0])))&&n.find('.')==string::npos&&
-                                n!="true"&&n!="false"&&(!seq||!isdigit((unsigned char)n.back())),
-                                "invalid identifier "+n);
-                            n=qualify(n);
-                            require(category(n).empty()&&!signature.count(n)&&!macros.count(n),"overlapping identifier "+n);
-                            for(auto& item:p.ops){
-                                string r=scoped?l+"."+item.first:item.first;
-                                if(seq)while(!r.empty()&&isdigit((unsigned char)r.back()))r.pop_back();
-                                require(r!=n,"identifier shadows operator");
+                    map<string,size_t> slots;
+                    p.expect("(");
+                    if(!p.take(")")){
+                        do{
+                            if(p.take("(")){
+                                auto id=p.metaName();
+                                require(slots.emplace(id,a.size()).second,"duplicate binding parameter "+id);
+                                p.expect(":");a.push_back(argumentSort());p.expect(")");
+                                continue;
                             }
-                            for(auto& f:functions){
-                                string r=f.first;
-                                if(seq)while(!r.empty()&&isdigit((unsigned char)r.back()))r.pop_back();
-                                require(r!=n||!f.second.args[1].args.empty(),"ambiguous nullary function "+f.first);
-                            }
-                            if(seq){
-                                for(auto& e:names){
-                                    string r=e.first;
-                                    while(isdigit((unsigned char)r.back()))r.pop_back();
-                                    require(r!=n,"overlapping identifier "+n);
-                                }
-                            }
-                            (seq?series:names)[n]=s;
-                            def.args.push_back(Tree(seq?"Indexed":"Identifier",{Tree(s),Tree(n)}));
-                        }
-                    }else if(sorts.count(qualify(h))&&p.peek()!="("){
-                        h=qualify(h);
-                        require(sorts.at(h)==l&&!accepts(s,h)&&!accepts(h,s),"invalid inclusion "+h);
-                        supers[h].insert(s);
-                        def.args.push_back(Tree("Includes",{Tree(s),Tree(h)}));
-                    }else{
-                        vector<string> a;
-                        if(p.peek()=="("&&openNames.count(qualify(h))){
-                            auto family=qualify(h);
-                            p.expect("(");auto input=argumentSort();p.expect("*");p.expect(")");
-                            require(inLanguage(input,l),"unknown symbol input "+input);
-                            require(families.emplace(family,Family{input,s}).second,"duplicate symbol family "+family);
-                            def.args.emplace_back("Family",vector<Tree>{Tree(family),Tree(s),Tree(input)});
-                            continue;
-                        }
-                        map<string,size_t> slots;
-                        if(p.take("(")&&!p.take(")")){
-                            do{
-                                if(p.take("(")){
-                                    auto id=p.metaName();
-                                    require(slots.emplace(id,a.size()).second,"duplicate binding parameter "+id);
-                                    p.expect(":");a.push_back(argumentSort());p.expect(")");
+                            auto ty=argumentSort();
+                            size_t count=1;
+                            if(p.take("*")){
+                                if(p.peek()==","||p.peek()==")"){
+                                    repeated[qualify(h)].insert(a.size());
+                                    a.push_back(ty);
                                     continue;
                                 }
-                                auto ty=argumentSort();
-                                size_t count=1;
-                                if(p.take("*")){
-                                    if(p.peek()==","||p.peek()==")"){
-                                        repeated[qualify(h)].insert(a.size());
-                                        a.push_back(ty);
-                                        continue;
-                                    }
-                                    require(isdigit((unsigned char)p.peek()[0]),"expected fixed repetition count");
-                                    try{count=stoull(p.peek());}catch(const out_of_range&){throw Limit{};}
-                                    ++p.pos;
-                                    if(count>fuel)throw Limit{};
-                                    fuel-=count;
-                                }
-                                a.insert(a.end(),count,ty);
-                            }while(p.take(","));
-                            p.expect(")");
-                        }
-                        require(slots.empty()||!repeated.count(qualify(h)),"binding requires fixed positions");
-                        ctor(qualify(h),s,a);
-                        p.displayAlias();
-                        if(!p.lastDisplay.empty())inlineDisplays[qualify(h)]=p.lastDisplay;
-                        declareBinding(qualify(h),slots);
+                                require(isdigit((unsigned char)p.peek()[0]),"expected fixed repetition count");
+                                try{count=stoull(p.peek());}catch(const out_of_range&){throw Limit{};}
+                                ++p.pos;
+                                if(count>fuel)throw Limit{};
+                                fuel-=count;
+                            }
+                            a.insert(a.end(),count,ty);
+                        }while(p.take(","));
+                        p.expect(")");
                     }
-                }while(p.take("|"));
-            }
+                    require(slots.empty()||!repeated.count(qualify(h)),"binding requires fixed positions");
+                    ctor(qualify(h),s,a);
+                    p.displayAlias();
+                    if(!p.lastDisplay.empty())inlineDisplays[qualify(h)]=p.lastDisplay;
+                    declareBinding(qualify(h),slots);
+                }
+            }while(p.take("|"));
             p.expect(";");
         }
         // A binder introduces one identifier, never a compound term.
@@ -542,7 +481,6 @@ struct Runtime : WitnessIO {
             const auto& ty=signature.at(b).second[i];
             bool inhabited=false;
             for(auto& v:names)inhabited|=accepts(v.second,ty);
-            for(auto& v:series)inhabited|=accepts(v.second,ty);
             for(auto& v:openNames)inhabited|=accepts(v.first,ty);
             require(inhabited&&(!accepts("nat",ty)),"binder needs an identifier category");
             for(auto& c:signature)require(!accepts(c.second.first,ty),"compound binder category");
@@ -564,7 +502,7 @@ struct Runtime : WitnessIO {
                 "invalid or overlapping identifier "+name);
         // Extensions replay declarations, including names declared before extends.
         {
-            for(auto& token:vector<string>{scoped?kind.substr(lang.size()+1):kind,"+","=","identifier","(",id,")",";"})
+            for(auto& token:vector<string>{scoped?kind.substr(lang.size()+1):kind,"+","=",id,";"})
                 grammar.at(lang).emplace_back(token,0);
         }
         names[name]=kind;
@@ -579,7 +517,7 @@ struct Runtime : WitnessIO {
         if(signature.count(name)||macros.count(name)||notation.count(id))return false;
         string kind;
         for(auto& entry:openNames){
-            if(families.count(entry.first)||sorts.at(entry.first)!=lang||!allowsName(entry.first,id,true))continue;
+            if(families.count(entry.first)||sorts.at(entry.first)!=lang||!allowsName(entry.first,id))continue;
             require(kind.empty(),"ambiguous identifier "+id+"; declare symbol with a sort");
             kind=entry.first;
         }
@@ -613,13 +551,11 @@ struct Runtime : WitnessIO {
             if(variable){
                 registerName(lang,kind,id);
             }else{
-                bool lexical=openNames.count(kind);
-                if(lexical)require(allowsName(kind,id),"identifier "+id+" does not match "+kind);
-                else require(isupper((unsigned char)id[0]),"expected uppercase constructor "+id);
+                require(allowsName(kind,id),"identifier "+id+" does not match "+kind);
                 if(arity>fuel)throw Limit{};
                 fuel-=arity;
                 vector<string> args(arity,family.input);
-                add(name,family.result,args,lang,lexical);
+                add(name,family.result,args,lang,true);
                 Tree ctor("Ctor",{Tree(name),Tree(family.result)});
                 for(auto& type:args)ctor.args.emplace_back(type);
                 langs.at(lang).args.push_back(move(ctor));

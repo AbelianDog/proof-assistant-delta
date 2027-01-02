@@ -219,6 +219,7 @@ struct Parser{
         return c>=192&&token.size()==(c<224?2u:c<240?3u:4u);
     }
     static string fixity(string k){
+        require(k=="prefix"||k=="postfix"||k=="infix"||k=="infixl"||k=="infixr","invalid fixity "+k);
         return k=="infix"?"non":k=="infixl"?"left":k=="infixr"?"right":k;
     }
     Op production(const string& left,vector<string>& args,string& symbol,map<string,size_t>& slots){
@@ -285,24 +286,20 @@ struct Parser{
             auto ctor=name();expect("postfix");return notation(ctor,symbol,"postfix");
         }
         args.push_back(name());
-        if(left.empty()&&peek()!="as")args.push_back(name());
         expect("as");string ctor=name(),kind=fixity(name());
-        bool binder=left.empty()&&args.size()==2;
-        require(binder?kind=="binder":left.empty()?kind=="prefix":
+        require(left.empty()?kind=="prefix":
             (kind=="left"||kind=="right"||kind=="non"),"invalid operator form");
         return notation(ctor,symbol,kind);
     }
     Op notation(const string& ctor,const string& symbol,const string& kind){
         int power=0;
-        if(kind!="binder"){
-            require(isdigit((unsigned char)peek()[0]),"expected precedence");
-            power=stoi(peek());++pos;
-            require(power>0&&power<=999,"precedence outside 1..999");
-            for(auto& it:ops){
-                auto& o=it.second;
-                if(o.power==power&&kind!="prefix"&&o.kind!="prefix"&&kind!="postfix"&&o.kind!="postfix")
-                    require(o.kind==kind,"mixed associativity");
-            }
+        require(isdigit((unsigned char)peek()[0]),"expected precedence");
+        power=stoi(peek());++pos;
+        require(power>0&&power<=999,"precedence outside 1..999");
+        for(auto& it:ops){
+            auto& o=it.second;
+            if(o.power==power&&kind!="prefix"&&o.kind!="prefix"&&kind!="postfix"&&o.kind!="postfix")
+                require(o.kind==kind,"mixed associativity");
         }
         displayAlias();
         return ops[symbol]={ctor,kind,power};
