@@ -181,8 +181,86 @@ function inference(entry) {
     }
     return out+tokensTex(s.slice(start),marks)
   }
+  // Apply a layout only if the complete input can be grouped unambiguously.
+  // Incomplete source and unsupported notation keep their literal spelling.
+  function notationTex(s,marks){
+    if(!marks?.has('@notation'))return
+    const ts=s.match(/"[^"]*"|\$?[\w.]+|:=|->|=>|[^\s]/gu)||[]
+    if(!ts.length||ts.length>1024)return
+    let pos=0
+    const incomplete={}
+    function take(expected){
+      if(ts[pos]!==expected)throw incomplete
+      pos++
+    }
+    function render(spec,args){
+      if(!spec||spec.params.length!==args.length)throw incomplete
+      let length=0
+      const parts=spec.parts.map(p=>{
+        const text=p.slot<0?p.text:args[p.slot]
+        if((length+=text.length)>16000)throw incomplete
+        return {math:p.math,text}
+      })
+      return displayTex(parts)
+    }
+    function parse(power,depth){
+      if(depth>64||pos>=ts.length)throw incomplete
+      const head=ts[pos++],op=marks.get('@op:'+head)
+      let left
+      if(head==='('){
+        left='('+parse(0,depth+1)+')'
+        take(')')
+      }else if(op?.fix==='binder'){
+        const ids=[]
+        while(/^\$?[\w.]+$/.test(ts[pos]||''))ids.push(tokensTex(ts[pos++],marks))
+        if(!ids.length)throw incomplete
+        take(',')
+        left=parse(op.power,depth+1)
+        for(const id of ids.reverse())left=render(op.spec,[id,left])
+      }else if(op?.fix==='prefix'){
+        left=render(op.spec,[parse(op.power,depth+1)])
+      }else if(op)throw incomplete
+      else if(ts[pos]==='('){
+        pos++
+        const args=[]
+        if(ts[pos]!==')')for(;;){
+          args.push(parse(0,depth+1))
+          if(ts[pos]!==',')break
+          pos++
+        }
+        take(')')
+        const spec=marks.get('@display:'+head)
+        left=spec?render(spec,args):tokensTex(head,marks)+'('+args.join(',')+')'
+      }else left=tokensTex(head,marks)
+      while(ts[pos]==='['){
+        pos++
+        const name=ts[pos++]
+        take(':=')
+        left+='['+tokensTex(name,marks)+':='+parse(0,depth+1)+']'
+        take(']')
+      }
+      while(pos<ts.length){
+        const next=marks.get('@op:'+ts[pos])
+        if(!next||next.power<power)break
+        pos++
+        if(next.fix==='postfix')left=render(next.spec,[left])
+        else if(['infix','infixl','infixr','non','left','right'].includes(next.fix)){
+          const right=parse(next.power+(['right','infixr'].includes(next.fix)?0:1),depth+1)
+          left=render(next.spec,[left,right])
+        }else throw incomplete
+      }
+      return left
+    }
+    try{
+      const result=parse(0,0)
+      if(pos===ts.length)return result
+    }catch(e){if(e!==incomplete)throw e}
+  }
   function formula(s,marks,depth=0){
-    if(depth>=64||!s.includes('[['))return callsTex(namedCalls(s,marks),marks)
+    if(depth>=64||!s.includes('[[')){
+      const call=namedCalls(s,marks)
+      return notationTex(call,marks)??callsTex(call,marks)
+    }
     const openings=/\b([A-Za-z_][\w.]*)\s*\[\[/g
     let start=0,out='',m
     while((m=openings.exec(s))){
@@ -564,8 +642,14 @@ function deltaWords(source, imports=[], collect) {
         if(mark)lang.marks.set(mark,spec.symbol)
       }
       if(!spec.params.length)lang.marks.set(ctor,spec.symbol)
-      for(const m of lang.snippet.matchAll(/"([^"]+)"[^";|]*?\bas\s+(\w+)/g))
-        if(m[2]===ctor)lang.marks.set(m[1],spec.symbol)
+      for(const m of lang.snippet.matchAll(/"([^"]+)"[^";|]*?\bas\s+(\w+)\s+(\w+)(?:\s+(\d+))?[^";|]*/g)){
+        if(m[2]!==ctor)continue
+        lang.marks.set(m[1],spec.symbol)
+        if(!spec.params.length||m[3]==='mixfix')continue
+        const fix=m[3]==='prefix'&&spec.params.length===2?'binder':m[3]
+        lang.marks.set('@notation',true)
+        lang.marks.set('@op:'+m[1],{fix,power:Number(m[4]||0),spec})
+      }
     }
   }
   function sourceAliases(system){
@@ -859,7 +943,11 @@ function definition(w,text,imports=[],onlySort=null){
           parts.push({tex:value})
         }
       }
-      choices.push(spec&&!decl&&!spec.params.length?[{tex:alias}]:parts)
+      const operands=parts.filter(p=>p.sort)
+      if(spec?.params.length&&operands.length===spec.params.length){
+        choices.push(spec.parts.filter(p=>p.text.trim()).map(p=>
+          p.slot<0?{tex:displayTex([p])}:operands[p.slot]))
+      }else choices.push(spec&&!decl&&!spec.params.length?[{tex:alias}]:parts)
     }
     if(!onlySort||onlySort===sort)rows.push({sort,names:slots.get(sort),choices})
   }

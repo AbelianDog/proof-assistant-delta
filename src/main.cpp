@@ -52,14 +52,28 @@ struct Runtime : WitnessIO {
     }
     map<string,Parser::Op> ops;
     set<string> binders;
-    struct Binding { set<size_t> names, scopes; };
+    struct Binding {
+        set<size_t> names;
+        map<size_t,set<size_t>> atScope;
+        const set<size_t>& active(size_t i)const{
+            static const set<size_t> none;
+            auto it=atScope.find(i);
+            return it==atScope.end()?none:it->second;
+        }
+    };
     map<string,Binding> binding;
     Tree binderMetadata(const string& ctor)const{
         auto& b=binding.at(ctor);
         Tree meta("Binder",{Tree(ctor)});
-        if(signature.at(ctor).second.size()==2&&b.names.count(0)&&b.scopes.count(1))return meta;
+        if(signature.at(ctor).second.size()==2&&b.names.count(0)&&b.active(1).count(0))return meta;
         for(auto i:b.names)meta.args.emplace_back("NameSlot",vector<Tree>{Tree(to_string(i))});
-        for(auto i:b.scopes)meta.args.emplace_back("ScopeSlot",vector<Tree>{Tree(to_string(i))});
+        for(const auto& [i,active]:b.atScope){
+            Tree slot("ScopeSlot",{Tree(to_string(i))});
+            // Preserve the previous encoding when every name binds this slot.
+            if(active!=b.names)for(auto n:active)
+                slot.args.emplace_back("NameSlot",vector<Tree>{Tree(to_string(n))});
+            meta.args.push_back(move(slot));
+        }
         return meta;
     }
     #include "templates.inc"
@@ -288,10 +302,18 @@ struct Runtime : WitnessIO {
                     }while(p.take(","));
                     return result;
                 };
-                auto names=positions();p.expect("in");auto scopes=positions();
-                for(auto i:names)require(!scopes.count(i),"binding name cannot be its own scope");
+                Binding spec;
+                do{
+                    auto names=positions();p.expect("in");auto scopes=positions();
+                    spec.names.insert(names.begin(),names.end());
+                    for(auto scope:scopes)for(auto name:names){
+                        tick();
+                        require(spec.atScope[scope].insert(name).second,"duplicate binding edge");
+                    }
+                }while(p.take("binds"));
+                for(auto i:spec.names)require(!spec.atScope.count(i),"binding name cannot be its own scope");
                 binders.insert(head);
-                binding[head]={move(names),move(scopes)};
+                binding[head]=move(spec);
             }
         };
         set<string> representatives;
@@ -359,7 +381,7 @@ struct Runtime : WitnessIO {
                         if(op.kind=="binder"){
                             require(a[1]==s,"binder must bind its result category");
                             binders.insert(op.ctor);
-                            binding[op.ctor]={{0},{1}};
+                            binding[op.ctor]={{0},{{1,{0}}}};
                         }
                         ctor(op.ctor,s,a);
                         declareBinding(op.ctor,slots);

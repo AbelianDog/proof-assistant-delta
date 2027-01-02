@@ -5,7 +5,10 @@ language Terms {
             as Lambda mixfix 10 binds $x in $b
         | Let(($x:Var), ($a:Term), ($b:Term)) binds $x in $b
         | LetRec(($x:Var), ($a:Term), ($b:Term)) binds $x in $a, $b
-        | Split(($x:Var), ($y:Var), ($a:Term), ($b:Term)) binds $x, $y in $b;
+        | Split(($x:Var), ($y:Var), ($a:Term), ($b:Term)) binds $x, $y in $b
+        | Branch(($x:Var), ($a:Term), ($y:Var), ($b:Term))
+            binds $x in $a
+            binds $y in $b;
 }
 
 symbol x, y, z, w : Var;
@@ -32,3 +35,7 @@ theorem Destructure in ScopeChecks :
 // x is free in the annotation, bound in the body.
 theorem Annotation in ScopeChecks :
     Pair(lambda x : x . x, lambda x : z . x) := Substitute with $v := x
+
+// The same x is bound on the left and free on the right.
+theorem Independent in ScopeChecks :
+    Pair(Branch(x,x,y,x),Branch(x,x,y,z)) := Substitute with $v := x

@@ -109,10 +109,12 @@ bool containsName(const Tree& t,const Tree& x,bool freeOnly){
     Frame guard(depth);tick();
     if(freeOnly&&nodeKind(t)==NodeKind::Bind){
         auto& b=binding.at(t.tag);
-        bool shadow=false;
-        for(auto i:b.names)if(t.args[i]==x)shadow=true;
-        for(size_t i=0;i<t.args.size();++i)
-            if(!b.names.count(i)&&!(shadow&&b.scopes.count(i))&&containsName(t.args[i],x,true))return true;
+        for(size_t i=0;i<t.args.size();++i){
+            if(b.names.count(i))continue;
+            bool shadow=false;
+            for(auto j:b.active(i))if(t.args[j]==x){shadow=true;break;}
+            if(!shadow&&containsName(t.args[i],x,true))return true;
+        }
         return false;
     }
     if(t==x)return true;
@@ -134,18 +136,17 @@ bool alphaEqual(const Tree& a,const Tree& b,Scope& scope){
     if(a.tag!=b.tag||a.args.size()!=b.args.size())return false;
     if(nodeKind(a)==NodeKind::Bind){
         auto& slots=binding.at(a.tag);
-        for(size_t i=0;i<a.args.size();++i)
-            if(!slots.names.count(i)&&!slots.scopes.count(i)&&!alphaEqual(a.args[i],b.args[i],scope))return false;
+        for(auto j:slots.names)
+            if(category(a.args[j].tag.substr(1))!=category(b.args[j].tag.substr(1)))return false;
         auto depthBefore=scope.size();
-        for(auto i:slots.names){
-            auto& x=a.args[i].tag;auto& y=b.args[i].tag;
-            if(category(x.substr(1))!=category(y.substr(1)))return false;
-            scope.emplace_back(x,y);
+        for(size_t i=0;i<a.args.size();++i){
+            if(slots.names.count(i))continue;
+            for(auto j:slots.active(i))scope.emplace_back(a.args[j].tag,b.args[j].tag);
+            bool same=alphaEqual(a.args[i],b.args[i],scope);
+            scope.resize(depthBefore);
+            if(!same)return false;
         }
-        bool same=true;
-        for(auto i:slots.scopes)if(!alphaEqual(a.args[i],b.args[i],scope)){same=false;break;}
-        scope.resize(depthBefore);
-        return same;
+        return true;
     }
     for(size_t i=0;i<a.args.size();++i)
         if(!alphaEqual(a.args[i],b.args[i],scope))return false;
@@ -166,15 +167,14 @@ bool substituteName(Tree& p,const Tree& x,const Tree& t,const string& type,
     auto& params=signature.at(p.tag).second;
     if(nodeKind(p)==NodeKind::Bind){
         auto& b=binding.at(p.tag);
-        bool shadow=false,inner=conflict;
-        for(auto i:b.names){
-            if(p.args[i]==x)shadow=true;
-            inner=inner||containsName(t,p.args[i],true);
-        }
         for(size_t i=0;i<p.args.size();++i){
-            bool scoped=b.scopes.count(i);
-            if(b.names.count(i)||(scoped&&shadow))continue;
-            if(!substituteName(p.args.edit()[i],x,t,type,params[i],scoped?inner:conflict))return false;
+            if(b.names.count(i))continue;
+            bool shadow=false,inner=conflict;
+            for(auto j:b.active(i)){
+                if(p.args[j]==x){shadow=true;break;}
+                inner=inner||containsName(t,p.args[j],true);
+            }
+            if(!shadow&&!substituteName(p.args.edit()[i],x,t,type,params[i],inner))return false;
         }
         return true;
     }

@@ -375,6 +375,11 @@ assert.match(acrossFiles(withoutDisplay.indexOf('Example in')).rule.tex,/\\foral
 const namedDisplay=withoutDisplay.replace('R(f_0(c),x_1)','Eq(c,x_1)')
 const custom=index(namedDisplay,[{file:'layout.delta',text:splitDisplay.replace('$s$ = $t$','$t$ $\\sim$ $s$')}])
 assert.match(custom(namedDisplay.indexOf('Example in')).rule.tex,/x_\{1\}.*\\sim.*c/)
+const infixDisplay=namedDisplay.replace('Eq(c,x_1)','c = x_1')
+const reversed=index(infixDisplay,[{file:'layout.delta',text:splitDisplay.replace('$s$ = $t$','$t$ $\\sim$ $s$')}])
+assert.match(reversed(infixDisplay.indexOf('Example in')).rule.tex,/x_\{1\}.*\\sim.*c/)
+const eqChoice=reversed(infixDisplay.indexOf('FirstOrder')).production.rows.find(r=>r.sort==='Formula').choices[2]
+assert.deepEqual(eqChoice.filter(p=>p.sort).map(p=>p.key),['u','t'])
 const greekIndex='language H { V ::= #greek_#num; } system A using H { axiom Test: phi_1; }'
 assert.equal(index(greekIndex)(greekIndex.indexOf('Test')).rule.tex,'φ_{1}')
 const latinIndex=greekIndex.replace('#greek','#any')

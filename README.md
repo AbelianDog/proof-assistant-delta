@@ -1,6 +1,8 @@
-# Delta 0.59.1
+# Delta 0.59.2
 
-[作用域示例](examples/proofs/scopes.delta)对比 Let、LetRec、Split 和带类型标注的 lambda。运行 `./delta --brief examples/proofs/scopes.delta` 核验四个代入实例，运行 `python -B -X utf8 tests/scopes.py ./delta` 检查遮蔽、捕获、改名、名字耗尽和编码差异。
+同一构造子可以声明多组绑定。例如 Branch 的 `binds $x in $a binds $y in $b` 让两个分支各自绑定自己的名字。编辑器中，独立 display 模板可以调整中缀表达式及对应 BNF 的参数显示顺序。
+
+[作用域示例](examples/proofs/scopes.delta)对比 Let、LetRec、Split、Branch 和带类型标注的 lambda。运行 `./delta --brief examples/proofs/scopes.delta` 核验五个代入实例，运行 `python -B -X utf8 tests/scopes.py ./delta` 检查遮蔽、捕获、改名、名字耗尽和编码差异。
 
 [全称实例化](examples/proofs/subscripts.delta)演示独立的 display 声明和规则结论中的 `$p[$x := $t]`。证明末尾只写 `Inst` 即可。表达式也可用双引号命名和引用，例如 `expr "R(x,c)" : Formula := R(x,c);` 和 `expr $q : Formula = "R(x,c)"[x := x_1];`。
 

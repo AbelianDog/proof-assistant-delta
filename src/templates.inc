@@ -22,16 +22,17 @@ void inspectTemplate(const Tree& t,set<string> bound,bool& binds,const string& p
     Frame frame(depth);tick();
     if(binders.count(t.tag)){
         auto& slots=binding.at(t.tag);
-        auto inner=bound;
         for(auto i:slots.names){
             auto& n=t.args[i];
             if(!param.empty()&&n.tag==param)continue;
             binds=true;
             require(n.tag[0]=='@',"template binder needs a literal object name");
-            inner.insert(n.tag);
         }
-        for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i))
-            inspectTemplate(t.args[i],slots.scopes.count(i)?inner:bound,binds,param);
+        for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i)){
+            auto inner=bound;
+            for(auto j:slots.active(i))inner.insert(t.args[j].tag);
+            inspectTemplate(t.args[i],move(inner),binds,param);
+        }
         return;
     }
     if(t.tag[0]=='@'&&!bound.count(t.tag)){
@@ -136,7 +137,6 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
     result.abbreviation=t.abbreviation;
     if(binders.count(t.tag)){
         auto& slots=binding.at(t.tag);
-        auto inner=renaming;
         result.args.edit().resize(t.args.size());
         for(auto i:slots.names){
             auto original=t.args[i].tag;
@@ -146,11 +146,14 @@ Tree instantiate(const Tree& t,const Env& args,map<string,string> renaming,
             }
             auto chosen=avoid.count(original)?unused(original,used):original;
             used.insert(chosen);
-            inner[original]=chosen;
             result.args.edit()[i]=Tree(chosen);
         }
-        for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i))
-            result.args.edit()[i]=instantiate(t.args[i],args,slots.scopes.count(i)?inner:renaming,avoid,used);
+        for(size_t i=0;i<t.args.size();++i)if(!slots.names.count(i)){
+            auto inner=renaming;
+            for(auto j:slots.active(i))if(t.args[j].tag.front()!='$')
+                inner[t.args[j].tag]=result.args[j].tag;
+            result.args.edit()[i]=instantiate(t.args[i],args,move(inner),avoid,used);
+        }
     }else for(auto& child:t.args)
         result.args.push_back(instantiate(child,args,renaming,avoid,used));
     return result;
