@@ -482,6 +482,33 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     if (k==='{' && !t.scope) t.owner = system || proof
     if (!t.scope && (k===';' || k==='}')) system = proof = undefined
     if (k==='}' && !t.scope?.scope) system = proof = language = undefined
+    // Index the entire declaration before resolving uses, even in unchecked buffers.
+    if(!t.scope && k==='symbol'){
+      const ids=[]
+      let j=i+1
+      while(/^[A-Za-z_]\w*$/.test(at(j)||'')){
+        ids.push(tokens[j++])
+        if(at(j)!==',')break
+        j++
+      }
+      if(!ids.length||tokens[j-1]!==ids.at(-1)||at(j)!==':')continue
+      const sort=at(++j)
+      if(!/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(sort||''))continue
+      let type=sort
+      if(at(j+1)==='('){
+        if(!/^\d+$/.test(at(j+2)||'')||at(j+3)!==')')continue
+        type+='('+at(j+2)+')'
+        j+=3
+      }
+      if(at(j+1)!==';' && tokens[j+1]?.row===tokens[j].row)continue
+      for(const id of ids){
+        const entry=add(id.text,'符号',i,j,t.prefix||undefined)
+        entry.snippet=id.text+' : '+type
+        entry.row=id.row
+        id.declaration=entry
+      }
+      continue
+    }
     if (k.startsWith('$') && at(i+1)===':' && at(i+2)) {
       // Parameter scopes also cover a rule's header before its opening brace.
       let j=t.boundary

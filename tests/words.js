@@ -425,3 +425,16 @@ const latinIndex=greekIndex.replace('#greek','#any')
 assert.equal(index(latinIndex)(latinIndex.indexOf('Test')).rule.tex,'phi_{1}')
 console.log('Hover samples:',entries.length)
 console.log('Word information passed')
+{
+  const text = 'language L { Var ::= #lower_#num; Constant ::= #lower_#num; }\n' +
+    'symbol x, x_0, x_1 : Var;\nsymbol f_0 : L.Function(1);\naxiom A: f_0(x_0);'
+  const hover=index(text)
+  for(const id of ['x','x_0','x_1']){
+    const word=hover(text.indexOf(id,text.indexOf('symbol')))
+    assert.equal(word.snippet,id+' : Var')
+    assert.doesNotMatch(word.detail,/Constant/)
+  }
+  assert.equal(hover(text.lastIndexOf('x_0')).snippet,'x_0 : Var')
+  assert.equal(hover(text.lastIndexOf('f_0')).snippet,'f_0 : L.Function(1)')
+  assert.match(index(text+'\nx_2')(text.length+1).detail,/Constant/)
+}
