@@ -527,8 +527,11 @@ struct Runtime : WitnessIO {
         return true;
     }
     void symbolDef(Parser& p){
-        vector<string> ids;
-        do{ids.push_back(p.name());}while(p.take(","));
+        vector<pair<size_t,string>> ids;
+        do{
+            auto pos=p.pos;
+            ids.emplace_back(pos,p.name());
+        }while(p.take(","));
         p.expect(":");auto kind=p.reference(true);
         bool variable=openNames.count(kind)&&!families.count(kind);
         require(variable||families.count(kind),"unknown or closed symbol class "+kind);
@@ -544,7 +547,11 @@ struct Runtime : WitnessIO {
             ++p.pos;p.expect(")");
         }
         p.expect(";");
-        for(auto& id:ids){
+        // Registration happens after parsing the type. Keep diagnostics on
+        // the individual name, not on the next declaration.
+        const auto resume=p.pos;
+        for(auto& [pos,id]:ids){
+            p.pos=pos;
             require(id.find('.')==string::npos&&!notation.count(id)&&id!="true"&&id!="false",
                     "invalid symbol "+id);
             auto name=scoped?lang+"."+id:id;
@@ -561,6 +568,7 @@ struct Runtime : WitnessIO {
                 langs.at(lang).args.push_back(move(ctor));
             }
         }
+        p.pos=resume;
         refreshLanguage(lang);
     }
     void refreshLanguage(const string& lang){

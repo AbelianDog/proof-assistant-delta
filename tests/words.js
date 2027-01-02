@@ -480,3 +480,16 @@ console.log('Word information passed')
   for(const [key,sig] of [['Base:','Base : Bot'],['R(','R($p:F) : $p'],['Start','Start : Bot'],['Id(','Id($p:F) : $p -> $p']])
     assert.equal(card(proofs.indexOf(key)).code,sig)
 }
+
+{
+  const src='language L { Var ::= #lower_#num; }\nsymbol x, x_0, xyz_1 : Var;\nsymbol y : Var;\nxyz_1'
+  const issue={severity:1,data:{rejectPreview:true},range:{start:{line:1,character:15},end:{line:1,character:20}}}
+  const hover=index(src).hover
+  for(const pos of [src.indexOf('xyz_1'),src.lastIndexOf('xyz_1')]){
+    assert.equal(hover(pos,[issue]),undefined)
+    assert.equal(hover(pos,[]).title.kind,'Symbol')
+    assert.equal(hover(pos,[{...issue,severity:2}]).title.kind,'Symbol')
+  }
+  for(const pos of [src.indexOf('x_0'),src.indexOf('y :')])
+    assert.equal(hover(pos,[issue]).title.kind,'Symbol')
+}

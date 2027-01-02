@@ -258,7 +258,7 @@ function cursor() {
     inspect = deltaWords(input.value,sources,null,models)
   }
   const offset = input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd
-  caret = inspect.hover(offset)
+  caret = inspect.hover(offset,current.state?.diagnostics)
   window.designer?.preview()
   mark(caret)
   render({...current,line:input.value.slice(0,offset).split('\n').length-1})
@@ -399,7 +399,7 @@ if (host) {
     mirror.classList.remove('probe')
     const offset = (p?.offsetNode || r?.startContainer)===mirror.firstChild ?
       (p?.offset ?? r?.startOffset) : -1
-    return inspect.hover(offset)
+    return inspect.hover(offset,current.state?.diagnostics)
   }
   input.onmouseleave = ()=>mark(caret)
   input.onscroll = ()=>{

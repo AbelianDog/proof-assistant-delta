@@ -128,10 +128,26 @@ def diagnostic(path, text, message, severity):
     matches = re.findall(re.escape(str(path)) + r":(\d+)(?= |:)", message)
     lines = text.split("\n")
     line = min(len(lines)-1, max(0, int(matches[-1])-1)) if matches else 0
-    width = len(lines[line].rstrip("\r").encode("utf-16-le")) // 2
+    content = lines[line].rstrip("\r")
+    start, end = 0, len(content)
+    # Only local checker failures invalidate a source preview. A missing
+    # location (e.g. a worker error) must not invalidate the first line.
+    local = bool(matches and severity == 1 and message.startswith("Failed: "))
+    if local:
+        near = re.search(re.escape(str(path)) + rf":{line+1} near ([A-Za-z_]\w*): ", message)
+        if near:
+            code = re.sub(r'"[^"]*"|//.*', lambda m: " " * len(m[0]), content)
+            hits = list(re.finditer(r"\b" + re.escape(near[1]) + r"\b", code))
+            if len(hits) == 1:
+                start, end = hits[0].span()
+
+    def position(index):
+        return dict(line=line, character=len(content[:index].encode("utf-16-le")) // 2)
+
     return dict(source="Delta", severity=severity, message=message,
-                range=dict(start=dict(line=line, character=0),
-                           end=dict(line=line, character=width)))
+                data=dict(rejectPreview=local),
+                range=dict(start=position(start), end=position(end)))
+
 
 
 class Worker:

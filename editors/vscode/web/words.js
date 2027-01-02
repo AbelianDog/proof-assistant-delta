@@ -512,6 +512,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
         entry.type=type
         entry.snippet=id.text+' : '+type
         entry.row=id.row
+        entry.nameOffset=id.start
         id.declaration=entry
       }
       continue
@@ -976,10 +977,20 @@ function deltaWords(source, imports=[], collect, grammars={}) {
   }
   // Both editors consume the same hover model. Keep raw lookup available
   // for the design gallery and for diagnostics that need spelling candidates.
-  inspect.hover=offset=>{
+  const lineStarts=[0]
+  for(let i=0;i<source.length;i++)if(source[i]==='\n')lineStarts.push(i+1)
+  inspect.hover=(offset,diagnostics=[])=>{
     const w=inspect(offset)
     if(!w)return
     const {start,end,text,entry:d}=w
+    for(const issue of diagnostics){
+      if(issue.severity!==1||!issue.data?.rejectPreview)continue
+      const {start:a,end:b}=issue.range
+      const from=lineStarts[a.line]+a.character,to=lineStarts[b.line]+b.character
+      if(start<to&&end>from)return
+      // A later use may resolve to a symbol rejected on an earlier line.
+      if(d&&!d.file&&d.nameOffset>=from&&d.nameOffset<to)return
+    }
     const card=(kind,name,math,code,description,grammar)=>({
       start,end,text,title:kind&&{kind,name},math,code,description,grammar
     })

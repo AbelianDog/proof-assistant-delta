@@ -44,7 +44,7 @@ exports.activate = function(context) {
       index = {version:doc.version,inspect:deltaWords(doc.getText(),imports.get(key(doc)),null,states.get(key(doc))?.grammars)}
       indexes.set(doc,index)
     }
-    const word = index.inspect.hover(doc.offsetAt(pos))
+    const word = index.inspect.hover(doc.offsetAt(pos),states.get(key(doc))?.diagnostics)
     if (!word) return {}
     return {word,range:new v.Range(doc.positionAt(word.start),doc.positionAt(word.end))}
   }
