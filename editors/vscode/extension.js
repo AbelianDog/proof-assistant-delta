@@ -38,19 +38,23 @@ exports.activate = function(context) {
     backgroundColor:new v.ThemeColor('editor.wordHighlightStrongBackground'),
     borderRadius:'3px'
   })
-  function lookup(doc,pos,caret=false) {
+  function sourceIndex(doc) {
     let index = indexes.get(doc)
     if (index?.version!==doc.version) {
       index = {version:doc.version,inspect:deltaWords(doc.getText(),imports.get(key(doc)),null,states.get(key(doc))?.grammars)}
       indexes.set(doc,index)
     }
+    return index
+  }
+  function lookup(doc,pos) {
+    const index=sourceIndex(doc)
     const word = index.inspect.hover(doc.offsetAt(pos),states.get(key(doc))?.diagnostics)
     if (!word) return {}
     return {word,range:new v.Range(doc.positionAt(word.start),doc.positionAt(word.end))}
   }
   function refresh() {
     const doc = editor?.document
-    const {range} = doc ? lookup(doc,editor.selection.active,true) : {}
+    const {range} = doc ? lookup(doc,editor.selection.active) : {}
     if (editor) editor.setDecorations(mark,range?[range]:[])
     const state = doc && states.get(key(doc))
     const position=doc && sessions.get(key(doc))?.view(state)
@@ -66,9 +70,23 @@ exports.activate = function(context) {
       ? indexes.get(doc)?.inspect.atLine(position.limit) : undefined
     panel.webview.postMessage({grammar,source:doc?.getText(),name:doc && path.basename(doc.fileName),line,state,failure,position})
   }
+  function publishDiagnostics(doc,issues=[]) {
+    const list=issues.map(d=>{
+      const {start:a,end:b}=d.range
+      return new v.Diagnostic(new v.Range(a.line,a.character,b.line,b.character),d.message,
+        d.severity===1?v.DiagnosticSeverity.Error:v.DiagnosticSeverity.Warning)
+    })
+    for(const issue of sourceIndex(doc).inspect.spelling){
+      const range=new v.Range(doc.positionAt(issue.start),doc.positionAt(issue.end))
+      if(!list.some(d=>d.range.contains(range.start)))
+        list.push(new v.Diagnostic(range,issue.message,v.DiagnosticSeverity.Error))
+    }
+    diagnostics.set(doc.uri,list)
+  }
   function invalidate() {
     states.clear()
     diagnostics.clear()
+    for(const doc of docs.values())publishDiagnostics(doc)
     refresh()
   }
   const client = require('./client').start(config.get('python'),server,binary,root.toString(),state=>{
@@ -80,11 +98,7 @@ exports.activate = function(context) {
     }
     if(state.grammars||states.get(state.uri)?.grammars)indexes.delete(doc)
     states.set(state.uri,state)
-    diagnostics.set(doc.uri,state.diagnostics.map(d=>{
-      const {start:a,end:b} = d.range
-      return new v.Diagnostic(new v.Range(a.line,a.character,b.line,b.character),d.message,
-        d.severity===1?v.DiagnosticSeverity.Error:v.DiagnosticSeverity.Warning)
-    }))
+    publishDiagnostics(doc,state.diagnostics)
     refresh()
   }, msg=>{
     failure = msg

@@ -872,6 +872,30 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     rule.plain='('+rule.plain+') ['+system+']'
     return q.word={start,end,text,kind:'翻译源式',system,rule,detail:rule.plain}
   }
+  function matchesFamily(name,f){
+    if(!f.raw)return names[f.kind].test(f.indexed?name.replace(/\d+$/,''):name)
+    const m=name.match(/^([A-Za-z]+)(?:_([A-Za-z]+|\d+))?$/)
+    return m&&names[f.kind].test(m[1])&&(!m[2]||f.sub&&(f.sub==='num'?/^\d+$/.test(m[2]):names[lexKinds[f.sub]].test(m[2])))
+  }
+  // Editing rolls the manual checker back. Only reject spellings when a
+  // complete, unambiguous local grammar supplies all possible classes.
+  inspect.spelling=[]
+  for(const t of tokens){
+    const d=t.declaration
+    if(d?.kind!=='符号')continue
+    const type=d.type.replace(/\(\d+\)$/,'')
+    const local=type.split('.').pop()
+    const choices=(defs.get(local)||[]).filter(x=>x.kind==='句法范畴'&&
+      (type===local||type===x.owner+'.'+local))
+    if(choices.length!==1||external.has(type))continue
+    const sort=choices[0]
+    if(!sort.language?.endLine||sort.language.base||sort.row>d.row)continue
+    const allowed=families.filter(f=>f.raw&&f.language===sort.owner&&f.sort===local)
+    if(!allowed.length||allowed.some(f=>matchesFamily(d.name,f)))continue
+    d.spellingError=true
+    inspect.spelling.push({start:t.start,end:t.end,
+      message:d.name+' 不符合 '+type+' 的标识符格式 '+allowed.map(f=>f.raw).join(' | ')})
+  }
   function inspect(offset, trailing=false) {
     let lo=0, hi=tokens.length
     while (lo<hi) {
@@ -931,11 +955,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     else if (/^\d+$/.test(name)) detail='数字'
     else if (name.startsWith('$')) detail='元变量或表达式引用'
     else {
-      const options = families.filter(f=>{
-        if(!f.raw)return names[f.kind].test(f.indexed?name.replace(/\d+$/,''):name)
-        const m=name.match(/^([A-Za-z]+)(?:_([A-Za-z]+|\d+))?$/)
-        return m&&names[f.kind].test(m[1])&&(!m[2]||f.sub&&(f.sub==='num'?/^\d+$/.test(m[2]):names[lexKinds[f.sub]].test(m[2])))
-      }).slice(0,4)
+      const options = families.filter(f=>matchesFamily(name,f)).slice(0,4)
       detail=options.length?'按拼写匹配的候选范畴\n'+options.map(f=>
         f.language+'.'+f.sort+' · '+(f.raw||'ident::'+f.kind+(f.indexed?'[nat]':''))+' · 第 '+f.row+' 行').join('\n'):'本文件未找到对应声明'
     }
@@ -983,6 +1003,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     const w=inspect(offset)
     if(!w)return
     const {start,end,text,entry:d}=w
+    if(d?.spellingError)return
     for(const issue of diagnostics){
       if(issue.severity!==1||!issue.data?.rejectPreview)continue
       const {start:a,end:b}=issue.range

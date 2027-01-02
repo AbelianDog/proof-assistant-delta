@@ -482,7 +482,7 @@ console.log('Word information passed')
 }
 
 {
-  const src='language L { Var ::= #lower_#num; }\nsymbol x, x_0, xyz_1 : Var;\nsymbol y : Var;\nxyz_1'
+  const src='language L { Var ::= #any_#num; }\nsymbol x, x_0, xyz_1 : Var;\nsymbol y : Var;\nxyz_1'
   const issue={severity:1,data:{rejectPreview:true},range:{start:{line:1,character:15},end:{line:1,character:20}}}
   const hover=index(src).hover
   for(const pos of [src.indexOf('xyz_1'),src.lastIndexOf('xyz_1')]){
@@ -492,4 +492,15 @@ console.log('Word information passed')
   }
   for(const pos of [src.indexOf('x_0'),src.indexOf('y :')])
     assert.equal(hover(pos,[issue]).title.kind,'Symbol')
+}
+
+{
+  const src='language L { Var ::= #lower_#num; }\nsymbol x, x_0, xyz_12r : Var;\nxyz_12r'
+  const inspect=index(src)
+  assert.deepEqual(inspect.spelling.map(e=>src.slice(e.start,e.end)),['xyz_12r'])
+  assert.equal(inspect.hover(src.indexOf('xyz')),undefined)
+  assert.equal(inspect.hover(src.lastIndexOf('xyz')),undefined)
+  assert.equal(inspect.hover(src.indexOf('x_0')).title.kind,'Symbol')
+  assert.equal(index(src.replace('xyz_12r','z_12')).spelling.length,0)
+  assert.equal(index(src.replace('#lower_#num','#lower_#num | #any_#any').replace('xyz_12r','xyz_r')).spelling.length,0)
 }

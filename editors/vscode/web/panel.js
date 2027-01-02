@@ -399,6 +399,8 @@ if (host) {
     mirror.classList.remove('probe')
     const offset = (p?.offsetNode || r?.startContainer)===mirror.firstChild ?
       (p?.offset ?? r?.startOffset) : -1
+    const error=inspect.spelling.find(e=>offset>=e.start&&offset<e.end)
+    if(error)return {...error,description:error.message}
     return inspect.hover(offset,current.state?.diagnostics)
   }
   input.onmouseleave = ()=>mark(caret)
