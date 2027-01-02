@@ -385,6 +385,10 @@ const mixedWords=index(mixedSource)
 const mixedLaw=mixedWords(mixedSource.indexOf('SkipLaw'))
 assert.match(mixedLaw.rule.tex,/skip.*p.*\\leadsto.*p/)
 math(mixedLaw)
+for(const light of [true,false]){
+  assert.ok(render(mixedLaw.rule.tex,light))
+  assert.ok(render.cards(mixedWords(mixedSource.indexOf('Triples')).production,light).every(card=>card.image))
+}
 assert.deepEqual(mixedWords(mixedSource.indexOf('Triples')).production.rows.at(-1).choices[0]
   .filter(p=>p.sort).map(p=>p.sort),['Cmd','Prop','Prop'])
 const namespaces=fs.readFileSync(path.join(__dirname,'../examples/proofs/namespaces.delta'),'utf8')

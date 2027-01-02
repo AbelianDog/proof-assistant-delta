@@ -12,6 +12,8 @@ const doc=mathjax.document('',{
 })
 module.exports=function formula(tex,light) {
   if(tex.length>4096) return
+  // The bundled base TeX package lacks these AMS arrow commands.
+  tex=tex.replace(/\\(?:leadsto|rightsquigarrow)\b/g,'\\mathrel{⇝}')
   const svg=adaptor.outerHTML(adaptor.firstChild(doc.convert(tex.replaceAll('\\text{\\textasciitilde}','\\text{~}').replace(/\\Box\b/g,'□').replaceAll('\\dfrac','\\frac'),{display:true})))
   if(svg.includes('merror') || svg.length>300000) return
   const data=Buffer.from(svg.replaceAll('currentColor',light?'#222222':'#eeeeee')).toString('base64')
