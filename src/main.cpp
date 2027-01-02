@@ -36,6 +36,22 @@ struct Runtime : WitnessIO {
         return {"Code",{root,links}};
     }
     map<string,pair<string,vector<string>>> signature;
+    // One repeated slot. Its width is determined by the concrete arity.
+    map<string,size_t> repeated;
+    bool validArity(const string& head,size_t count)const{
+        auto width=signature.at(head).second.size();
+        return repeated.count(head)?count>=width-1:count==width;
+    }
+    const string& fieldType(const string& head,size_t count,size_t index)const{
+        const auto& fields=signature.at(head).second;
+        auto star=repeated.find(head);
+        if(star!=repeated.end()&&index>=star->second){
+            require(validArity(head,count),"arity "+head);
+            auto end=count-(fields.size()-star->second-1);
+            index=index<end?star->second:star->second+1+(index-end);
+        }
+        return fields.at(index);
+    }
     map<string,string> owner;
     map<string,string> names, series;
     map<string,set<string>> supers;
@@ -147,12 +163,13 @@ struct Runtime : WitnessIO {
         require(signature.count(t.tag),"unknown constructor or parameter "+t.tag);
         if(!scope.empty())require(owner.at(t.tag)==scope||owner.at(t.tag)==lang,"foreign constructor "+t.tag);
         auto& [type,params]=signature.at(t.tag);
-        require(params.size()==t.args.size(),"arity "+t.tag);
-        for(size_t i=0;i<params.size();++i){
+        require(validArity(t.tag,t.args.size()),"arity "+t.tag);
+        for(size_t i=0;i<t.args.size();++i){
             auto actual=sortOf(t.args[i],vars,scope,lang);
-            if(!accepts(actual,params[i]))
+            const auto& expected=fieldType(t.tag,t.args.size(),i);
+            if(!accepts(actual,expected))
                 throw runtime_error("sort mismatch in "+t.tag+" argument "+
-                    to_string(i+1)+": expected "+params[i]+", got "+actual);
+                    to_string(i+1)+": expected "+expected+", got "+actual);
         }
         return type;
     }
@@ -240,6 +257,7 @@ struct Runtime : WitnessIO {
             require(abbreviation||(signature.count(name)&&owner.at(name)==lang),"unknown display target "+name);
             require(seen.insert(name).second,"duplicate display target "+name);
             if(p.peek()=="("){
+                require(!repeated.count(name),"display parameters require fixed arity");
                 set<string> args;
                 auto list=p.list([&]{auto id=p.metaName();require(args.insert(id).second,"duplicate display parameter");return id;});
                 auto arity=abbreviation?macro->second.params.args.size():signature.at(name).second.size();
@@ -302,6 +320,10 @@ struct Runtime : WitnessIO {
             require(sorts.count(s)&&sorts.at(s)==l,"unknown result sort "+s);
             Tree c("Ctor",{Tree(h),Tree(s)});
             for(auto&v:a){require(inLanguage(v,l),"unknown sort "+v);c.args.emplace_back(v);}
+            if(repeated.count(h)){
+                auto& field=c.args.edit()[2+repeated.at(h)];
+                field=Tree("Repeat",{field});
+            }
             add(h,s,a,l);def.args.push_back(c);
         };
         auto declareBinding=[&](const string& head,const map<string,size_t>& slots){
@@ -471,6 +493,12 @@ struct Runtime : WitnessIO {
                                 auto ty=argumentSort();
                                 size_t count=1;
                                 if(p.take("*")){
+                                    if(p.peek()==","||p.peek()==")"){
+                                        require(repeated.emplace(qualify(h),a.size()).second,
+                                                "multiple variable parameter groups require a split policy");
+                                        a.push_back(ty);
+                                        continue;
+                                    }
                                     require(isdigit((unsigned char)p.peek()[0]),"expected fixed repetition count");
                                     try{count=stoull(p.peek());}catch(const out_of_range&){throw Limit{};}
                                     ++p.pos;
@@ -481,6 +509,7 @@ struct Runtime : WitnessIO {
                             }while(p.take(","));
                             p.expect(")");
                         }
+                        require(slots.empty()||!repeated.count(qualify(h)),"binding requires fixed positions");
                         ctor(qualify(h),s,a);
                         p.displayAlias();
                         declareBinding(qualify(h),slots);

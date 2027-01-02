@@ -2,18 +2,18 @@ language SecondOrder {
     Num ::= ident::SmallLetter [nat];
     SetVar ::= ident::BigLetter [nat];
     Term ::= Num | Zero | S(Term)
-           | Term "+" Term as Add left 60
-           | Term "*" Term as Mul left 70;
-    Fm ::= Bot | Term "=" Term as Equal non 50
-         | Term "<" Term as Less non 50
-         | Term "in" SetVar as Member non 50 display "$\in$"
-         | Fm "->" Fm as Imp right 20 display "$\to$"
-         | "forall" Num Fm as All binder display "$\forall$"
-         | "forallSet" SetVar Fm as Every binder display "$\forall$";
+           | Term "+" Term as Add infixl 60
+           | Term "*" Term as Mul infixl 70;
+    Fm ::= Bot | Term "=" Term as Equal infix 50
+         | Term "<" Term as Less infix 50
+         | Term "in" SetVar as Member infix 50 display "$\in$"
+         | Fm "->" Fm as Imp infixr 20 display "$\to$"
+         | "forall" ($x:Num) ($p:Fm) as All prefix 1 display "$\forall$" binds $x in $p
+         | "forallSet" ($x:SetVar) ($p:Fm) as Every prefix 1 display "$\forall$" binds $x in $p;
 }
 abbr Not($p:Fm):Fm = $p -> Bot as "~" prefix 40 display "$\neg$";
 abbr And($p:Fm,$q:Fm):Fm = ~($p -> ~$q);
-abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p) as "iff" non 10 display "$\leftrightarrow$";
+abbr Iff($p:Fm,$q:Fm):Fm = And($p -> $q,$q -> $p) as "iff" infix 10 display "$\leftrightarrow$";
 abbr Ex($x:Num,$p:Fm):Fm = ~(forall $x, ~$p) as "exists" binder display "$\exists$";
 abbr ExSet($X:SetVar,$p:Fm):Fm = ~(forallSet $X, ~$p) as "existsSet" binder display "$\exists$";
 abbr Pair($x:Term,$y:Term):Term = ($x + $y) * ($x + $y) + $x;

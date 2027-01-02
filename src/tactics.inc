@@ -27,7 +27,7 @@ void patternCtor(Tree& t,const string& lang){
     if(localOps.count(lang)&&t.tag.find('.')==string::npos)t.tag=lang+"."+t.tag;
     if(t.args.empty()&&!category(t.tag).empty()){t.tag="@"+t.tag;return;}
     require(signature.count(t.tag)&&owner.at(t.tag)==lang,"unknown tactic constructor "+t.tag);
-    require(signature.at(t.tag).second.size()==t.args.size(),"tactic pattern arity "+t.tag);
+    require(validArity(t.tag,t.args.size()),"tactic pattern arity "+t.tag);
     for(auto& child:t.args.edit())patternCtor(child,lang);
 }
 bool properPart(const Tree& whole,const Tree& part){

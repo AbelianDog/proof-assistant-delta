@@ -292,6 +292,7 @@ void foldMap(Parser& p,const string& group,const string& source,const string& ta
         auto pat=p.expr();
         if(localOps.count(src)&&pat.tag.find('.')==string::npos)pat.tag=src+"."+pat.tag;
         require(missing.erase(pat.tag),"unexpected or duplicate fold case "+pat.tag);
+        require(!repeated.count(pat.tag),"fold requires fixed constructor arity");
         auto& fields=signature.at(pat.tag).second;
         require(fields.size()==pat.args.size(),"fold pattern arity "+pat.tag);
         Env calls;Types vars=external;

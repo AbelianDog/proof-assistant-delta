@@ -164,7 +164,7 @@ bool substituteName(Tree& p,const Tree& x,const Tree& t,const string& type,
         return true;
     }
     if(p.args.empty())return true;
-    auto& params=signature.at(p.tag).second;
+    auto param=[&](size_t i)->const string&{return fieldType(p.tag,p.args.size(),i);};
     if(nodeKind(p)==NodeKind::Bind){
         auto& b=binding.at(p.tag);
         for(size_t i=0;i<p.args.size();++i){
@@ -174,12 +174,12 @@ bool substituteName(Tree& p,const Tree& x,const Tree& t,const string& type,
                 if(p.args[j]==x){shadow=true;break;}
                 inner=inner||containsName(t,p.args[j],true);
             }
-            if(!shadow&&!substituteName(p.args.edit()[i],x,t,type,params[i],inner))return false;
+            if(!shadow&&!substituteName(p.args.edit()[i],x,t,type,param(i),inner))return false;
         }
         return true;
     }
     for(size_t i=0;i<p.args.size();++i)
-        if(!substituteName(p.args.edit()[i],x,t,type,params[i],conflict))return false;
+        if(!substituteName(p.args.edit()[i],x,t,type,param(i),conflict))return false;
     return true;
 }
 

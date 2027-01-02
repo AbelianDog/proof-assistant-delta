@@ -2,9 +2,9 @@ language GuardLanguage {
     Var ::= x | y;
     Term ::= Var | Zero display "$0$" | Next(Term) display "$S$";
     Formula ::= Bot display "$\bot$"
-              | Term "=" Term as Eq non 50
-              | Formula "->" Formula as Imp right 20 display "$\to$"
-              | "forall" Var Formula as All binder display "$\forall$";
+              | Term "=" Term as Eq infix 50
+              | Formula "->" Formula as Imp infixr 20 display "$\to$"
+              | "forall" ($x:Var) ($p:Formula) as All prefix 1 display "$\forall$" binds $x in $p;
 }
 
 system Guards using GuardLanguage {

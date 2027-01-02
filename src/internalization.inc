@@ -279,6 +279,7 @@ void structuralPatterns(Parser& p,Representation& r,const string& lang){
         if(localOps.count(lang)&&ctor.find('.')==string::npos)ctor=lang+"."+ctor;
         require(signature.count(ctor)&&owner.at(ctor)==lang&&!binders.count(ctor),
                 "expected local nonbinding constructor "+ctor);
+        require(!repeated.count(ctor),"structural encoding requires fixed constructor arity");
         auto& sig=signature.at(ctor);
         require(accepts(sig.first,r.type),"wrong structural result sort "+ctor);
         // A direct constructor may require a narrower sort in one field.

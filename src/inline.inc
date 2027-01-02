@@ -139,7 +139,12 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
     }else{
         require(signature.count(ctor)&&owner.at(ctor)==lang,"unknown or foreign constructor "+ctor);
         auto& sig=signature.at(ctor);
-        candidate(name,sig.first,sig.second);
+        if(repeated.count(ctor)){
+            require(validArity(ctor,children.size()),"arity "+ctor);
+            vector<string> fields;
+            for(size_t i=0;i<children.size();++i)fields.push_back(fieldType(ctor,children.size(),i));
+            candidate(name,sig.first,fields);
+        }else candidate(name,sig.first,sig.second);
     }
     require(!out.empty(),"no matching inline translation or argument sorts for "+name);
     return out;

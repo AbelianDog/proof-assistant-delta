@@ -1,4 +1,6 @@
-# Delta 0.59.3
+# Delta 0.59.5
+
+[变长构造子](examples/proofs/variadic.delta)允许 `Tuple(Term*)` 接收零个或多个项。`Frame(Var, Term*, Var)` 保留首尾两个变量，中间可为空。用 `python -B -X utf8 tests/variadic.py ./delta` 检查边界和代入。
 
 [命名空间示例](examples/proofs/namespaces.delta)让两种语言同时使用 `Formula`、`Imp` 和 `A`。用 `open Left;` 引入短名，用 `namespace Left { ... }` 添加缩写。两个已打开的语言同名时写 `Right.Formula`。系统中的规则可写成 `R.Id`，同一系统的定理可直接用短名。
 

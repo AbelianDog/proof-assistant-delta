@@ -1,0 +1,13 @@
+language Tuples {
+    Var $x, $y ::= #lower;
+    Term $t, $u ::= Var | Tuple(Term*) | Frame(Var, Term*, Var);
+}
+
+system Equality using Tuples {
+    axiom Refl($t:Term): Tuple($t,$t);
+}
+
+theorem Empty in Equality : Tuple(Tuple(),Tuple()) := Refl
+theorem Short in Equality : Tuple(Frame(x,y),Frame(x,y)) := Refl
+theorem Nested in Equality :
+    Tuple(Frame(x,Tuple(x,y,z),z,y),Frame(x,Tuple(x,y,z),z,y)) := Refl

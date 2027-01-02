@@ -255,7 +255,7 @@ assert.match(reviewAt('IR extends').production.laws.find(l=>l.name==='Dist').tex
 assert.match(reviewAt('Triples using').production.laws[1].tex,/\\displaystyle/)
 assert.match(guardAt('Formula ::=').production.tex,/\\bot/)
 assert.doesNotMatch(dist.tex,/fresh|display\b/)
-for(const token of ['"forall"', 'forall $v', '"->"', '"="', 'All binder']){
+for(const token of ['"forall"', 'forall $v', '"->"', '"="', 'All prefix 1']){
   assert.deepEqual(guardAt(token).production,guardAt('Formula ::=').production,token)
 }
 assert.deepEqual(reviewAt('"["').production,reviewAt('Triple ::=').production)
@@ -353,6 +353,10 @@ for(const [name,preview] of entries)assert.ok(!preview.error,name)
 assert.ok(entries.find(([name])=>name==='翻译源式 · 系统下标')[1].data.mathText.includes('mathsf{IR}'))
 const quotedExpr='expr "2+2=4" : Formula := P; expr $q : Formula = "2+2=4";'
 assert.equal(index(quotedExpr)(quotedExpr.lastIndexOf('2+2=4')).code,'2+2=4')
+const tupleCode=fs.readFileSync(path.join(__dirname,'../examples/proofs/variadic.delta'),'utf8')
+const tupleBNF=index(tupleCode)(tupleCode.indexOf('Tuples')).production
+assert.doesNotMatch(tupleBNF.tex,/\*/)
+assert.ok(render.cards(tupleBNF,true).every(c=>c.image))
 const scopeCode=fs.readFileSync(path.join(__dirname,'../examples/proofs/scopes.delta'),'utf8')
 const scopeGrammar=index(scopeCode)(scopeCode.indexOf('Terms')).production
 assert.doesNotMatch(scopeGrammar.tex,/binds|mixfix|\$|\* 2/)

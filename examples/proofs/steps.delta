@@ -1,5 +1,5 @@
 language Prop {
-    Fm ::= ident::BigLetter | Fm "->" Fm as Imp right 20;
+    Fm ::= #upper | Fm "->" Fm as Imp infixr 20;
 }
 
 system PC using Prop {

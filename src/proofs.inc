@@ -60,7 +60,7 @@ void numeralDef(Parser& p,const string& system,const string& lang){
     auto zero=ctor();p.expect("|");auto succ=ctor();p.expect(";");
     const auto& z=signature.at(zero);
     const auto& f=signature.at(succ);
-    require(z.second.empty()&&f.first==z.first&&f.second==vector<string>{z.first},
+    require(!repeated.count(succ)&&z.second.empty()&&f.first==z.first&&f.second==vector<string>{z.first},
             "abbr nat requires Zero:T and S:T -> T");
     require(numerals.emplace(system,Numerals{zero,succ,z.first}).second,"duplicate abbr nat");
 }
@@ -105,7 +105,7 @@ void expandNumbers(Tree& t,const string& system,const string& expected=""){
     for(size_t i=0;i<t.args.size();++i){
         string type;
         if(params&&i<params->args.size())type=params->args[i].args[0].tag;
-        else if(sig!=signature.end()&&i<sig->second.second.size())type=sig->second.second[i];
+        else if(sig!=signature.end()&&validArity(head,t.args.size()))type=fieldType(head,t.args.size(),i);
         else if(t.tag!="#actual"&&numeral(t.args[i]))continue;
         expandNumbers(t.args.edit()[i],system,type);
     }
