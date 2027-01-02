@@ -249,6 +249,12 @@ struct Runtime : WitnessIO {
     struct Family {string input,result;};
     map<string,Family> families;
     #include "imports.inc"
+    // Presentation metadata stays outside the quoted language.
+    map<string,vector<string>> preferredNames;
+    map<string,map<string,Tree>> layouts;
+    map<string,string> inlineDisplays;
+    map<string,size_t> grammarEnd;
+    #include "grammar.inc"
     void displayBlock(Parser& p){
         auto lang=p.reference();
         require(langs.count(lang),"unknown display language "+lang);
@@ -265,14 +271,19 @@ struct Runtime : WitnessIO {
             bool abbreviation=macro!=macros.end()&&inLanguage(macro->second.result,lang);
             require(abbreviation||(signature.count(name)&&owner.at(name)==lang),"unknown display target "+name);
             require(seen.insert(name).second,"duplicate display target "+name);
+            Tree layout("Display",{Tree(name)});
             if(p.peek()=="("){
                 require(!repeated.count(name),"display parameters require fixed arity");
                 set<string> args;
                 auto list=p.list([&]{auto id=p.metaName();require(args.insert(id).second,"duplicate display parameter");return id;});
+                for(auto& id:list)layout.args.emplace_back(id);
                 auto arity=abbreviation?macro->second.params.args.size():signature.at(name).second.size();
                 require(list.size()==arity,"display arity mismatch "+name);
             }
-            p.expect(":");p.expect("=");p.displayText();p.expect(";");
+            p.expect(":");p.expect("=");p.displayText();
+            layout.args.emplace_back(p.tokens[p.pos-1].first);
+            layouts[lang][name]=move(layout);
+            p.expect(";");
         }
     }
     void language(Parser&p){
@@ -390,6 +401,7 @@ struct Runtime : WitnessIO {
                     if(p.peek()!=":"){
                         do{
                             auto name=p.metaName();
+                            preferredNames[s].push_back(name.substr(1));
                             require(representatives.insert(name).second,
                                     "invalid or duplicate representative "+name);
                         }while(p.take(","));
@@ -417,10 +429,12 @@ struct Runtime : WitnessIO {
                         vector<string> a;
                         string symbol;
                         map<string,size_t> slots;
+                        p.lastDisplay.clear();
                         auto op=p.production(h,a,symbol,slots);
                         for(auto& v:a)if(v!="nat")v=qualify(v);
                         op.ctor=qualify(op.ctor);
                         p.ops[symbol]=op;
+                        if(!p.lastDisplay.empty())inlineDisplays[op.ctor]=p.lastDisplay;
                         require(category(scoped?l+"."+symbol:symbol).empty(),"operator shadows identifier");
                         if(op.kind=="binder"){
                             require(a[1]==s,"binder must bind its result category");
@@ -520,6 +534,7 @@ struct Runtime : WitnessIO {
                         require(slots.empty()||!repeated.count(qualify(h)),"binding requires fixed positions");
                         ctor(qualify(h),s,a);
                         p.displayAlias();
+                        if(!p.lastDisplay.empty())inlineDisplays[qualify(h)]=p.lastDisplay;
                         declareBinding(qualify(h),slots);
                     }
                 }while(p.take("|"));
@@ -542,6 +557,7 @@ struct Runtime : WitnessIO {
             localOps[l]=move(p.ops);
             p.ops=ops;
         }
+        grammarEnd[l]=def.args.size();
         langs[l]=def;
     }
     void registerName(const string& lang,const string& kind,const string& id){

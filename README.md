@@ -1,4 +1,6 @@
-# Delta 0.59.6
+# Delta 0.59.7
+
+VS Code 和网页面板在手动核验语言定义后使用内核返回的完整文法绘制 BNF。打开 [混合记号示例](examples/proofs/mix-display.delta)，逐步推进到语言和 display 声明结束，再悬停查看 Triples。未核验部分仍提供源码预览。内核与编辑器请一起更新。
 
 [多段变长参数](examples/proofs/segments.delta)中，`Frame(Var*, Term*)` 允许任一段为空。若变量也能作项，`Frame(x: Var, y: Var, t: Term)` 指定前两个参数属于变量段，最后一个属于项段。能唯一切分时可以省略标注。
 

@@ -11,6 +11,44 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 
+def grammar_models(trees):
+    models = {}
+    for name, *items in trees:
+        def local(text):
+            return text.removeprefix(name + ".")
+        rows, constructors, displays = {}, {}, {}
+        model = dict(rows=[], displays=displays)
+        for tag, *args in items:
+            values = [a[0] for a in args]
+            key = local(values[0])
+            if tag == "Extends":
+                model["base"] = values[0]
+            elif tag == "Sort":
+                rows[key] = dict(sort=key, names=[], choices=[])
+            elif tag == "Names":
+                rows[key]["names"] = values[1:]
+            elif tag in ("Ctor", "Family"):
+                fields = [dict(sort=local(a[1][0] if len(a)>1 else a[0]),
+                               repeat=tag=="Family" or len(a)>1) for a in args[2:]]
+                arm = dict(kind=tag, name=key, fields=fields, binds=[])
+                constructors[key] = arm
+                rows[local(values[1])]["choices"].append(arm)
+            elif tag == "Operator":
+                constructors[key]["operator"] = dict(symbol=values[1], fix=values[2],
+                                                      power=int(values[3]), after=values[4:])
+            elif tag == "Binds":
+                constructors[key]["binds"].append([int(values[1]),int(values[2])])
+            elif tag == "Alias":
+                constructors[key]["alias"] = values[1][1:-1]
+            elif tag == "Display":
+                displays[key] = dict(params=values[1:-1], text=values[-1][1:-1])
+            else:
+                rows[key]["choices"].append(dict(kind=tag, value=local(values[1]) if len(values)>1 else ""))
+        model["rows"] = list(rows.values())
+        models[name] = model
+    return models
+
+
 def path_of(uri):
     url = urlsplit(uri)
     if url.scheme != "file" or url.netloc not in ("", "localhost"):
@@ -113,7 +151,7 @@ class Worker:
         if len(packet) > 72 * 1024 * 1024:
             raise ValueError("editor request too large")
         proc = self.process
-        proc.stdin.write(f"{'+' if progress else ''}{len(packet)}\n".encode())
+        proc.stdin.write(f"g{'+' if progress else ''}{len(packet)}\n".encode())
         proc.stdin.write(packet)
         proc.stdin.flush()
 
@@ -148,8 +186,12 @@ class Worker:
         message = read(length)
         lines = {}
         self.proofs = {}
+        self.grammars = {}
         for _ in range(count):
             row, size = map(int, proc.stdout.readline().split())
+            if row == 0:
+                self.grammars = grammar_models(json.loads(read(size)))
+                continue
             line, marker, data = read(size).partition("\n#steps ")
             lines[row-1] = line
             if marker:
@@ -174,6 +216,7 @@ class Server:
         self.workers = {}
         self.hovers = {}
         self.proofs = {}
+        self.grammars = {}
         self.word_imports = []
         self.index_words = False
         self.proof_states = False
@@ -186,7 +229,7 @@ class Server:
         send(method="textDocument/publishDiagnostics", params=params)
         if self.proof_states and version is not None:
             send(method="delta/proofState", params=dict(
-                **params, imports=self.word_imports, lines=self.hovers.get(uri, {}), proofs=self.proofs.get(uri, {})))
+                **params, grammars=self.grammars, imports=self.word_imports, lines=self.hovers.get(uri, {}), proofs=self.proofs.get(uri, {})))
 
     def progress(self, uri, version, state):
         send(method="delta/proofState", params=dict(uri=uri, version=version, **state))
@@ -223,7 +266,7 @@ class Server:
             else:
                 data = b"".join(buffers.values())
             problems, lines = [], {}
-            proofs = {}
+            proofs, grammars = {}, {}
             worker = None
             try:
                 with self.lock:
@@ -249,7 +292,7 @@ class Server:
                                 self.progress(uri, version, state)
                     status, message, lines, _, _ = worker.request(
                         f"{path}\n".encode() + data, report if self.proof_states else None)
-                    proofs = worker.proofs
+                    proofs, grammars = worker.proofs, worker.grammars
                 finally:
                     watchdog.cancel()
                     watchdog.join()
@@ -275,6 +318,7 @@ class Server:
                 last = text.count("\n")
                 if last + 1 in lines:
                     lines[last] = lines.pop(last + 1)
+                self.grammars = grammars
                 self.word_imports = imports
                 self.hovers[uri] = lines
                 self.proofs[uri] = proofs

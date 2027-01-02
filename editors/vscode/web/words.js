@@ -332,7 +332,7 @@ function inference(entry) {
 }
 
 // A source index for display only. Never infer proof validity from a match.
-function deltaWords(source, imports=[], collect) {
+function deltaWords(source, imports=[], collect, grammars={}) {
   const help = {
     theorem:'定理',lemma:'引理',proposition:'命题',scheme:'证明模式',schema:'证明模式',
     language:'声明形式语言及其句法范畴。', system:'声明形式系统及其推导规则。',
@@ -673,6 +673,30 @@ function deltaWords(source, imports=[], collect) {
     quote.last=i-2
   }
   const displays=displayBlocks([...imports.map(i=>i.text),source],source)
+  for(const [name,model] of Object.entries(grammars||{})){
+    const local=name.startsWith(at(1)+'.')&&at(0)==='module'?name.slice(at(1).length+1):name
+    const lang=(defs.get(local)||external.get(name)||[]).find(d=>d.kind==='语言')
+    if(!lang?.marks)continue
+    const table=new Map(),seen=new Set()
+    for(let g=model;g&&!seen.has(g);g=g.base&&Object.hasOwn(grammars,g.base)?grammars[g.base]:null){
+      seen.add(g)
+      for(const [ctor,{params,text}] of Object.entries(g.displays)){
+        if(table.has(ctor))continue
+        const parts=text.split('$').map((text,i)=>({text,math:i%2===1,slot:i%2?params.indexOf('$'+text):-1}))
+        table.set(ctor,{params,parts,symbol:parts.filter(p=>p.slot<0&&p.text.trim())})
+      }
+    }
+    lang.checked={rows:model.rows,table}
+    // Imported members may point at the original entry rather than its file-qualified copy.
+    if(lang.file)for(const row of model.rows){
+      for(const d of external.get(name+'.'+row.sort)||[])if(d.language)d.language.checked=lang.checked
+    }
+    displays.set(local,table)
+    for(const row of model.rows)for(const arm of row.choices){
+      if(arm.alias!==undefined)lang.marks.set(arm.operator?.symbol||arm.name,
+        arm.alias.split('$').map((text,i)=>({text,math:i%2===1})))
+    }
+  }
   for(const [name,table] of displays){
     const lang=(defs.get(name)||external.get(name)||[]).find(d=>d.kind==='语言')
     if(!lang?.marks)continue
@@ -696,6 +720,28 @@ function deltaWords(source, imports=[], collect) {
         lang.marks.set(ctor,spec.symbol)
         lang.marks.set(name+'.'+ctor,spec.symbol)
       }
+    }
+    if(lang.checked){
+      for(const row of lang.checked.rows)for(const arm of row.choices){
+        const op=arm.operator
+        if(!op)continue
+        const spec=table.get(arm.name)
+        if(spec)lang.marks.set(op.symbol,spec.symbol)
+        if(!table.size)continue
+        let params=[],parts=[]
+        for(const item of productionParts(arm)){
+          if(item.sort){
+            parts.push({slot:params.length,math:true})
+            params.push(item.sort)
+          }else{
+            const alias=lang.marks.get(item.text)
+            parts.push({slot:-1,math:true,text:alias?displayTex(alias):punctuation(item.text)||item.text})
+          }
+        }
+        lang.marks.set('@notation',true)
+        lang.marks.set('@op:'+op.symbol,{...op,spec:spec?.params.length?spec:{params,parts}})
+      }
+      continue
     }
     // Read all operators, including unformatted ones embedded in a template.
     // Keep each separator attached to its preceding operand, as in Parser::Op.
@@ -886,13 +932,36 @@ deltaWords.sameSources=(a,b)=>a?.length===b.length && b.every((d,i)=>
 if (typeof module!=='undefined') module.exports=deltaWords
 
 // Display only. Resolve the entire chain before printing any production.
+function productionParts(arm){
+  const lit=text=>({text})
+  if(arm.kind==='Includes')return [{sort:arm.value}]
+  if(!arm.fields)return [lit(arm.value||'identifier')]
+  const op=arm.operator, mark={text:op?.symbol||arm.name,mark:true}
+  const args=arm.fields.map(({sort})=>({sort}))
+  if(!op){
+    const parts=[mark]
+    if(!args.length)return parts
+    parts.push(lit('('))
+    args.forEach((a,i)=>{
+      if(i)parts.push(lit(','))
+      parts.push(a)
+      if(arm.fields[i].repeat)parts.push(lit(','),lit('...'),lit(','),a)
+    })
+    return parts.concat(lit(')'))
+  }
+  if(op.fix==='prefix')return [mark,args[0]]
+  if(op.fix==='postfix')return [args[0],mark]
+  if(op.fix==='binder')return [mark,...args]
+  if(op.fix==='mixfix')return [mark,...args.flatMap((a,i)=>op.after[i]?[a,lit(op.after[i])]:[a])]
+  return [args[0],mark,args[1]]
+}
 function definition(w,text,imports=[],onlySort=null){
   const kind=w.kind==='语言'?'language':'system'
   const clean=s=>s.replace(/"[^"\n]*"|\/\/[^\n]*/g,v=>v.startsWith('/')?'':v)
-  const sources=[clean(text),...imports.map(i=>clean(i.text))]
-  const bodies=[],seen=new Set(),displays=displayBlocks(sources.reverse(),clean(text))
-  const notation=new Map()
-  let src=clean(w.snippet)
+  const sources=w.checked?[]:[clean(text),...imports.map(i=>clean(i.text))]
+  const bodies=[],seen=new Set(),displays=w.checked?null:displayBlocks(sources.reverse(),clean(text))
+  const notation=w.checked?.table||new Map()
+  let src=w.checked?'':clean(w.snippet)
   while(src){
     const m=src.match(/^(language|system)\s+([\w.]+)(?:\s+scoped)?(?:\s+(using|extends)\s+([\w.]+))?\s*\{([\s\S]*)\}$/)
     if(!m||seen.has(m[2]))return
@@ -956,6 +1025,11 @@ function definition(w,text,imports=[],onlySort=null){
     return {laws,tex:lines.length?aligned(lines).slice(2,-2):''}
   }
   const preferred=new Map(),rules=new Map()
+  for(const row of w.checked?.rows||[]){
+    preferred.set(row.sort,row.names)
+    rules.set(row.sort,row.choices.map(a=>a.kind==='IdentifierClass'?
+      (a.value.startsWith('#')?a.value:'ident::'+a.value):a))
+  }
   for(const body of bodies)for(const line of body.match(/(?:"[^"]*"|[^";])+/g)||[]){
     if(!line.trim())continue
     const family=line.trim().match(/^symbol\s+(\w+)(?:\((\w+)\*\))?\s*:\s*(\w+)$/)
@@ -1000,6 +1074,26 @@ function definition(w,text,imports=[],onlySort=null){
   for(const [sort,arms] of rules){
     const choices=[]
     for(const arm of arms){
+      if(typeof arm!=='string'){
+        const counts=new Map(),spec=notation.get(arm.name)
+        const label=spec?displayTex(spec.symbol):arm.alias&&displayTex(
+          arm.alias.split('$').map((text,i)=>({text,math:i%2===1})))
+        const parts=productionParts(arm).map(item=>{
+          if(item.sort&&rules.has(item.sort)){
+            const n=counts.get(item.sort)||0
+            counts.set(item.sort,n+1)
+            return slot(item.sort,n)
+          }
+          const t=item.text??item.sort
+          const raw=punctuation(t)||t.replace(/[\\{}%#&_$]/g,'\\$&')
+          return {tex:item.mark&&label?label:t==='...'?'\\ldots':
+            /^[A-Za-z_]\w+$/.test(t)?'\\mathrm{'+raw+'}':raw}
+        })
+        const args=parts.filter(x=>x.sort)
+        choices.push(spec?.params.length&&spec.params.length===args.length?
+          spec.parts.filter(p=>p.text.trim()).map(p=>p.slot<0?{tex:displayTex([p])}:args[p.slot]):parts)
+        continue
+      }
       const lexical=lexClass(arm)
       const id=lexical?[arm,lexical.kind,lexical.sub]:arm.match(/^ident::(\w+)(\s*\[nat\])?$/)
       if(id){

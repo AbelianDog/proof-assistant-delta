@@ -41,7 +41,7 @@ exports.activate = function(context) {
   function lookup(doc,pos,caret=false) {
     let index = indexes.get(doc)
     if (index?.version!==doc.version) {
-      index = {version:doc.version,inspect:deltaWords(doc.getText(),imports.get(key(doc)))}
+      index = {version:doc.version,inspect:deltaWords(doc.getText(),imports.get(key(doc)),null,states.get(key(doc))?.grammars)}
       indexes.set(doc,index)
     }
     const word = index.inspect(doc.offsetAt(pos),caret)
@@ -78,6 +78,7 @@ exports.activate = function(context) {
       imports.set(state.uri,state.imports)
       indexes.delete(doc)
     }
+    if(state.grammars||states.get(state.uri)?.grammars)indexes.delete(doc)
     states.set(state.uri,state)
     diagnostics.set(doc.uri,state.diagnostics.map(d=>{
       const {start:a,end:b} = d.range

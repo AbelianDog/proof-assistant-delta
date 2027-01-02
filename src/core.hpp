@@ -307,8 +307,13 @@ struct Parser{
         displayAlias();
         return ops[symbol]={ctor,kind,power};
     }
+    string lastDisplay;
     void displayAlias(){
-        if(take("display"))displayText();
+        lastDisplay.clear();
+        if(take("display")){
+            displayText();
+            lastDisplay=tokens[pos-1].first;
+        }
     }
     void displayText(){
         require(quoted()&&peek().size()>2,"expected quoted display alias");

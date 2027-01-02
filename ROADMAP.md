@@ -1,10 +1,12 @@
 # Delta 开发状态与待决问题
 
+0.59.7 已接入结构化文法。内核检查点、语言服务和两种编辑界面共用已核验的语言定义。测试入口为 tests/grammar.py 和 tests/panel-client.js。
+
 0.59.6 支持[多段变长参数与调用处标注](examples/proofs/segments.delta)。变长参数绑定仍待设计。
 
 0.59.5 支持[单段变长构造子](examples/proofs/variadic.delta)。专项测试覆盖空段、固定首尾、嵌套、错误范畴与代入。守卫、证明步骤及反推数学文法已开始迁移。
 
-0.59.3 已支持固定参数构造子及混合记号使用多条 binds 分别指定各名字的作用域，见[作用域示例](examples/proofs/scopes.delta)。已支持[默认命名空间](examples/proofs/namespaces.delta)和[混合记号显示模板](examples/proofs/mix-display.delta)。待完成变长参数绑定、编辑器复用内核结构化文法和旧语法迁移。
+0.59.3 已支持固定参数构造子及混合记号使用多条 binds 分别指定各名字的作用域，见[作用域示例](examples/proofs/scopes.delta)。已支持[默认命名空间](examples/proofs/namespaces.delta)和[混合记号显示模板](examples/proofs/mix-display.delta)。待完成旧语法迁移。变长参数绑定暂缓。
 
 0.59.0 支持具体表达式和规则结论中的代入、实例参数推断、双引号表达式名称及独立 display 块。
 
@@ -12,7 +14,7 @@
 
 0.59.3 本地回归通过 899 项（含工作区现有的两项保守扩张测试），另通过 namespaces、scopes、subscripts 专项检查，141 个悬停样例及面板通信测试。
 
-基线为 0.59.6。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
+基线为 0.59.7。当前优先研究 Translation。以下研究方向不代表已发布的功能或已授权的开发任务。
 
 已实现 BNF 代表元列表、代表元与对象标识符分离、缩写按名称调用时的记号显示及开放符号族的悬停展示。见 [trans.delta](use-experience/trans.delta)。
 

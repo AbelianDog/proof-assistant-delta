@@ -25,6 +25,7 @@ struct EditorSession {
     vector<Point> points;
     size_t reused=0,checked=0;
     map<int,string> lines;
+    bool ready=false;
 
     void save(const Runtime& state,const Parser& p,size_t offset){
         require(state.orderedFiles.empty()&&state.buffers.empty()&&state.depth==0&&p.depth==0,
@@ -35,6 +36,7 @@ struct EditorSession {
     }
 
     void update(istream& input,ostream* progress=nullptr){
+        ready=false;
         reused=checked=0;
         lines.clear();
         auto r=make_unique<Runtime>();
@@ -95,6 +97,7 @@ struct EditorSession {
             p.hidden=last.hidden;
             p.ops=last.ops;
         }
+        ready=true;
         try{
             while(p.peek()!="<end>"){
                 r->endsSteps=false;
@@ -130,6 +133,8 @@ int editorSession(istream& input){
     EditorSession session;
     string size;
     while(getline(input,size)){
+        bool grammar=!size.empty()&&size.front()=='g';
+        if(grammar)size.erase(0,1);
         bool streaming=!size.empty()&&size.front()=='+';
         if(streaming)size.erase(0,1);
         if(size.empty()||size.find_first_not_of("0123456789")!=string::npos)return 1;
@@ -148,6 +153,8 @@ int editorSession(istream& input){
         catch(const Limit&){status=2;error="Incomplete: resource limit";}
         catch(const exception& e){status=1;error="Failed: "+string(e.what());}
         cout.rdbuf(channel);
+        if(grammar&&session.ready&&!session.points.empty())
+            session.lines[0]=session.points.back().environment->grammarJSON();
         cout<<status<<" "<<session.reused<<" "<<session.checked<<" "<<error.size()
             <<" "<<session.lines.size()<<"\n"<<error;
         for(auto& item:session.lines)

@@ -224,7 +224,7 @@ function render({name,line,state,failure,position,grammar}) {
 
 let current = {}, revision = 0, timer
 const mirror = find('#mirror'), highlight = find('#highlight'), tip = find('#tip')
-let sources=[], inspect, caret, hoverTimer
+let sources=[], models, inspect, caret, hoverTimer
 function mark(word,event) {
   clearTimeout(hoverTimer)
   highlight.hidden = tip.hidden = true
@@ -267,9 +267,10 @@ function cursor() {
     sources=current.state.imports
     inspect=undefined
   }
+  if(models!==current.state?.grammars){models=current.state?.grammars;inspect=undefined}
   if (mirror.textContent!==input.value || !inspect) {
     mirror.textContent = input.value
-    inspect = deltaWords(input.value,sources)
+    inspect = deltaWords(input.value,sources,null,models)
   }
   const offset = input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd
   caret = inspect(offset,true)
@@ -362,7 +363,7 @@ if (host) {
     }
     else {
       current = event.data
-      inspect=current.source?deltaWords(current.source,current.state?.imports||[]):undefined
+      inspect=current.source?deltaWords(current.source,current.state?.imports||[],null,current.state?.grammars):undefined
     }
     render(current)
   })

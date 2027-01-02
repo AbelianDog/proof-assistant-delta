@@ -133,6 +133,17 @@ const client = require('../editors/vscode/client').start(process.argv[3]||'pytho
       preview = true
       return
     }
+    if(state.version<=3){
+      const grammar=state.grammars.Prop
+      assert.equal(grammar.rows[0].choices.at(-1).operator.power,20)
+      // Deliberately omit the body: the verified model must supply all productions.
+      const stub='language Prop {}'
+      const checked=lookupLanguage(stub,[],null,state.grammars)
+      const bnf=checked(stub.indexOf('Prop')).production
+      assert.equal(bnf.rows[0].choices.length,3)
+      assert.deepEqual(checked.atLine(1).rows,bnf.rows)
+      assert.ok(require('../editors/vscode/math').cards(bnf,true).every(c=>c.image))
+    }
     if (state.version===1) {
       assert.equal(state.diagnostics[0].severity,2)
       assert.ok(Object.values(state.lines).some(s=>s.includes('Goal 1 |- P')))
@@ -149,11 +160,13 @@ const client = require('../editors/vscode/client').start(process.argv[3]||'pytho
       assert.ok(!Object.values(state.lines).some(s=>s.includes('Logic.Steps')))
       change(4,0)
     } else if (state.version===4) {
+      assert.equal(state.grammars?.Prop,undefined)
       assert.deepEqual(state.lines,{})
       assert.deepEqual(state.diagnostics,[])
       change(5,undefined)
     } else {
       assert.equal(state.version,5)
+      assert.equal(state.grammars?.Prop,undefined)
       assert.equal(state.diagnostics[0].severity,1)
       rangeNav.move('clear')
       rangeNav.move('next') // import

@@ -20,7 +20,7 @@ class Preview(Server):
         self.ready = threading.Event()
 
     def publish(self, uri, version, diagnostics):
-        self.result = dict(imports=self.word_imports, diagnostics=diagnostics, lines=self.hovers[uri], proofs=self.proofs[uri])
+        self.result = dict(grammars=self.grammars, imports=self.word_imports, diagnostics=diagnostics, lines=self.hovers[uri], proofs=self.proofs[uri])
         self.ready.set()
 
     def progress(self, uri, version, state):
