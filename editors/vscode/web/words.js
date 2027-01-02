@@ -105,6 +105,12 @@ function inference(entry) {
     }
   }
   if(!bottom) return
+  // Keep source syntax before numeral compression and mathematical layout.
+  let signature
+  if(entry.name && kind!=='缩写'){
+    const params=source.match(/^\w+\s+(?:(?:schema|scheme)\s+)?[\w.]+\s*(\([^()]*\))/)?.[1]||''
+    signature=entry.name+params+' : '+bottom.trim()
+  }
   if(entry.nat) {
     const {zero,succ}=entry.nat
     const compact=text=>{
@@ -328,7 +334,7 @@ function inference(entry) {
     main+(side?'\\quad '+notes.join(', '):'')
   const note=entry.context && bottom!==entry.statement ?
     bottom.split('[')[0]+' 表示同一个句法模板，方括号表示填入的项。实际应用仍须通过侧条件检查。':''
-  return {tex,plain,bar,note,premises:top,conclusion,conditions:side}
+  return {tex,plain,bar,note,signature,premises:top,conclusion,conditions:side}
 }
 
 // A source index for display only. Never infer proof validity from a match.
@@ -526,6 +532,11 @@ function deltaWords(source, imports=[], collect, grammars={}) {
       const marks=new Set()
       const row={sort:k,language:defs.get(language)?.find(d=>d.kind==='语言')}
       for(let j=i;j<end;j++)tokens[j].grammarRow=row
+      for(let j=i+1;j<op;j++)if(at(j).startsWith('$')){
+        const rep=add(at(j),'参数',j,j,null,[tokens[j].start,tokens[j].end])
+        rep.snippet=at(j)+' : '+language+'.'+k
+        tokens[j].declaration=rep
+      }
       for (let j=op+1;j<end;j++) {
         const name = at(j)
         const lexical=lexClass(name)
@@ -564,12 +575,6 @@ function deltaWords(source, imports=[], collect, grammars={}) {
               const args=at(j-1)==='as'
                 ?source.slice(tokens[a].start,tokens[j-1].start).replace(/"[^"]*"|\$\w+\s*:/g,' ').match(/\w+/g)||[]
                 :raw.match(/^[^(]+\((.*)\)$/)?.[1].split(',').map(x=>x.trim()).filter(Boolean)||[]
-              if(at(j-1)==='as'){
-                member.pattern=source.slice(tokens[a].start,tokens[j-1].start)
-                  .replace(/\(\s*\$\w+\s*:\s*(\w+)\s*\)/g,' $1 ')
-                  .match(/"[^"]*"|\w+/g)
-              }
-              member.fields=args
               member.signature=name+(args.length||at(j+1)==='('? '('+args.join(', ')+')':'')+' : '+language+'.'+k
             }
             member.language=defs.get(language)?.find(d=>d.kind==='语言')
@@ -1009,17 +1014,24 @@ function deltaWords(source, imports=[], collect, grammars={}) {
       const abbr=d.kind==='缩写'
       const sig=abbr?d.snippet.replace(/^abbr\s+/,'').split('=')[0].trim():d.signature
       const name=abbr?sig.split('(')[0].trim():d.name
-      const args=abbr?sig.match(/\$\w+/g)||[]:d.fields.map((_,i)=>'$'+String.fromCharCode(97+i%26)+(i>=26?'_'+Math.floor(i/26):''))
-      let cursor=0
-      const call=d.pattern?d.pattern.map(v=>v.startsWith('"')?v.slice(1,-1):args[cursor++]).join(' '):name+(args.length?'('+args.join(',')+')':'')
-      return card(abbr?'Abbreviation':'Constructor',[d.module,d.owner,name].filter(Boolean).join('.'),
-        formula(call,scopedEntry(d).aliases),sig)
+      const title=[d.module,d.owner,name].filter(Boolean).join('.')
+      if(!abbr){
+        // Select the actual production, including its representative names,
+        // display template, argument order and repeated fields.
+        const model=w.production
+        const parts=model?.rows?.find(r=>r.sort===d.sort)?.choices[model.constructors.get(name)]
+        const math=parts?.length?{tex:parts.map(p=>p.tex).join(' '),plain:sig}:null
+        return card('Constructor',title,math,sig)
+      }
+      const args=sig.match(/\$\w+/g)||[]
+      const call=name+(args.length?'('+args.join(',')+')':'')
+      return card('Abbreviation',title,formula(call,scopedEntry(d).aliases),sig)
     }
     if(w.rule?.label){
       const i=w.rule.label.lastIndexOf(' ')
-      return card(w.rule.label.slice(0,i),w.rule.label.slice(i+1),w.rule)
+      return card(w.rule.label.slice(0,i),w.rule.label.slice(i+1),w.rule,w.rule.signature)
     }
-    const kinds={语言:'Language',系统:'System',句法范畴:'Category',记号:'Notation',参数:'Parameter',
+    const kinds={语言:'Language',系统:'System',句法范畴:'Category',记号:'Notation',参数:'Metavariable',
       表达式:'Expression',翻译:'Translation',策略:'Tactic',规则集:'Ruleset',模块:'Module',
       表示方案:'Representation',表达式映射:'Map',推导映射:'Proofmap',结构翻译:'Fold'}
     if(!kinds[d.kind])return
@@ -1166,11 +1178,12 @@ function definition(w,text,imports=[],onlySort=null){
     return list[i]
   }
   for(const sort of rules.keys())slot(sort,0)
-  const rows=[]
+  const rows=[],constructors=new Map()
   for(const [sort,arms] of rules){
     const choices=[]
     for(const arm of arms){
       if(typeof arm!=='string'){
+        if(arm.name||arm.kind==='Identifier')constructors.set(arm.name||arm.value,choices.length)
         const counts=new Map(),spec=notation.get(arm.name)
         const label=spec?displayTex(spec.symbol):arm.alias&&displayTex(
           arm.alias.split('$').map((text,i)=>({text,math:i%2===1})))
@@ -1221,6 +1234,7 @@ function definition(w,text,imports=[],onlySort=null){
       const marked=/\s+display\s+/.test(raw)?raw.match(/^\w+/)?.[0]:null
       const label=(decl||raw).match(/display\s+"([^"]+)"/)?.[1]
       const target=(decl||raw).match(/^\w+/)?.[0]
+      if(target&&!rules.has(target))constructors.set(target,choices.length)
       const spec=notation.get(target)
       const alias=spec?displayTex(spec.symbol):label&&displayTex(label.split('$').map((text,i)=>({text,math:i%2===1})))
       const counts=new Map(),parts=[]
@@ -1246,7 +1260,7 @@ function definition(w,text,imports=[],onlySort=null){
   const lines=rows.map(row=>'\\mathsf{'+tex(row.sort)+'}\\quad '+row.names.map(n=>n.tex).join(',')+
     ' &\\text{::=}\\quad '+row.choices.map(parts=>parts.map(p=>p.tex).join(' ')).join(' \\mid '))
   if(onlySort&&!rows.length)return
-  return {rows,tex:rows.length?aligned(lines).slice(2,-2):''}
+  return {rows,constructors,tex:rows.length?aligned(lines).slice(2,-2):''}
 }
 const greekLetters='alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(' ')
 function greekTex(name){

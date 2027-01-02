@@ -466,3 +466,17 @@ console.log('Word information passed')
   assert.ok(at('#nat').description && !at('#nat').math)
   for(const name of ['ok','Syntax.free'])assert.equal(at(name).title.kind,'Function')
 }
+
+{
+  const source='language L { V $x ::= #lower; F $phi, $psi ::= Bot | F "->" F as Imp infixr 20 display "$\\to$" | "all" ($x:V) ($p:F) as All prefix 10 binds $x in $p; }'
+  const hover=index(source).hover
+  assert.match(hover(source.indexOf('Imp')).math.tex,/φ.*\\to.*ψ/)
+  assert.match(hover(source.indexOf('All')).math.tex,/x.*φ/)
+  assert.equal(hover(source.indexOf('$phi')).title.kind,'Metavariable')
+  assert.equal(hover(source.indexOf('$p:')).title.kind,'Metavariable')
+  const proofs='system S using L { axiom Base: Bot; rule R($p:F) { premise $p; conclude $p; } }\n'+
+    'theorem Start in S : Bot := Base;\nlemma schema Id($p:F) in S : $p -> $p := R;'
+  const card=index(proofs).hover
+  for(const [key,sig] of [['Base:','Base : Bot'],['R(','R($p:F) : $p'],['Start','Start : Bot'],['Id(','Id($p:F) : $p -> $p']])
+    assert.equal(card(proofs.indexOf(key)).code,sig)
+}
