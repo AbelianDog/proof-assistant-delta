@@ -380,6 +380,37 @@ const reversed=index(infixDisplay,[{file:'layout.delta',text:splitDisplay.replac
 assert.match(reversed(infixDisplay.indexOf('Example in')).rule.tex,/x_\{1\}.*\\sim.*c/)
 const eqChoice=reversed(infixDisplay.indexOf('FirstOrder')).production.rows.find(r=>r.sort==='Formula').choices[2]
 assert.deepEqual(eqChoice.filter(p=>p.sort).map(p=>p.key),['u','t'])
+const mixedSource=fs.readFileSync(path.join(__dirname,'../examples/proofs/mix-display.delta'),'utf8')
+const mixedWords=index(mixedSource)
+const mixedLaw=mixedWords(mixedSource.indexOf('SkipLaw'))
+assert.match(mixedLaw.rule.tex,/skip.*p.*\\leadsto.*p/)
+math(mixedLaw)
+assert.deepEqual(mixedWords(mixedSource.indexOf('Triples')).production.rows.at(-1).choices[0]
+  .filter(p=>p.sort).map(p=>p.sort),['Cmd','Prop','Prop'])
+const namespaces=fs.readFileSync(path.join(__dirname,'../examples/proofs/namespaces.delta'),'utf8')
+const names=index(namespaces)
+assert.match(names(namespaces.indexOf('First in')).rule.tex,/\\to/)
+assert.doesNotMatch(names(namespaces.indexOf('Second in')).rule.tex,/\\to/)
+assert.match(names(namespaces.indexOf('Twice(')).rule.tex,/mathsf.*Twice/)
+assert.match(names(namespaces.indexOf('Again in')).rule.tex,/mathsf.*Twice/)
+assert.match(mixedWords.formula('Commands','[p] Skip [q]'),/skip.*p.*\\leadsto.*q/)
+assert.match(mixedWords.formula('Commands','Triple(p,Skip,q)'),/skip.*p.*\\leadsto.*q/)
+assert.match(names.formula('L','Left.Twice(A)'),/mathsf.*Twice/)
+assert.match(names.formula('L','A -> R[[A]]'),/\\to.*mathsf\{R\}/)
+const derivedDisplay=mixedSource.replace('display Triples','language Derived extends Triples {}\ndisplay Derived')
+  .replace('using Triples','using Derived')
+assert.match(index(derivedDisplay).formula('Commands','[p] Skip [q]'),/skip.*p.*\\leadsto.*q/)
+const moduleMix='theorem FromImport in M.Commands : [p] Skip [q] := SkipLaw'
+const importedLayout=index(moduleMix,[{file:'m.delta',text:'module M;\n'+mixedSource}])
+assert.match(importedLayout(moduleMix.indexOf('FromImport')).rule.tex,/skip.*p.*\\leadsto.*q/)
+const nestedDisplay=namespaces+String.raw`
+namespace Left {
+  system Local using Left { axiom X: A -> A; }
+}
+theorem Next in Left.Local : A -> A := X
+`
+const nestedIndex=index(nestedDisplay)
+assert.match(nestedIndex(nestedDisplay.indexOf('Next in')).rule.tex,/\\to/)
 const greekIndex='language H { V ::= #greek_#num; } system A using H { axiom Test: phi_1; }'
 assert.equal(index(greekIndex)(greekIndex.indexOf('Test')).rule.tex,'φ_{1}')
 const latinIndex=greekIndex.replace('#greek','#any')

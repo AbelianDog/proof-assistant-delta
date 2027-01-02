@@ -81,6 +81,7 @@ void transferProof(Parser& p,Script& dest){
         if(repairs.count(id)){
             Parser term;
             term.file=p.file;term.module=p.module;term.locals=p.locals;
+            term.scope=p.scope;term.resolve=p.resolve;term.resolveTerm=p.resolveTerm;
             term.abbreviations=p.abbreviations;term.accessible=p.accessible;term.ops=p.ops;
             term.tokens=move(repairs.at(id));
             repairs.erase(id);

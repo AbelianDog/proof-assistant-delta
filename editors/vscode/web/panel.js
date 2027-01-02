@@ -13,10 +13,23 @@ function jump(line) {
   cursor()
 }
 
-function card(title,text,kind='') {
+function card(title,text,kind='',system) {
   const heading = document.createElement('h2'), content = document.createElement('pre')
   heading.textContent = title
-  content.textContent = text
+  if(!system||!inspect?.formula||text.length>16000)content.textContent=text
+  else for(const [i,line] of text.split('\n').entries()){
+    if(i)content.append('\n')
+    const prefix=line.match(/^(?:(?:Target|Checked) in [\w.]+:\s*|\d+(?:\.\d+)?\.?\s+)/)?.[0]||''
+    const expr=line.slice(prefix.length)
+    try{
+      const formula=inspect.formula(system,expr)
+      if(!formula){content.append(line);continue}
+      const span=document.createElement('span')
+      katex.render(formula,span,{output:'mathml',trust:false,strict:'ignore',maxExpand:300,maxSize:20})
+      span.title=expr
+      content.append(prefix,span)
+    }catch{content.append(line)}
+  }
   content.className = kind
   info.append(heading,content)
 }
@@ -175,13 +188,17 @@ function render({name,line,state,failure,position,grammar}) {
   }
   const here = state.lines[line]
   const sequence=Object.entries(state.proofs||{}).reverse().find(([start,p])=>start<=line && (line<=p.end || (state.checking && p.end===state.checking-1)))
+  const label=state.lines[open[0]]||state.lines[sequence?.[0]]||here||''
+  const system=label.match(/^(?:Target|Checked) in ([\w.]+)/)?.[1]||
+    label.match(/^([\w.]+)\.\w+(?: |$)/)?.[1]
+  const formulas=(title,text,kind)=>card(title,text,kind,system)
   const beforeOpen = sequence && open.length && line < Number(open[0])
   if (open.length) {
     const row = open.includes(String(line)) ? line : Number(open[0])
     const rest = state.lines[row].split('\n').slice(1).filter(x=>!/^\d+\. /.test(x))
     for (const goal of rest) {
       const split = goal.indexOf(' |- ')
-      card(split<0?'待证项':goal.slice(0,split),split<0?goal:goal.slice(split+4),'goal')
+      formulas(split<0?'待证项':goal.slice(0,split),split<0?goal:goal.slice(split+4),'goal')
     }
   }
   if (sequence) {
@@ -191,16 +208,16 @@ function render({name,line,state,failure,position,grammar}) {
     const steps=proof.rows && Number(start)!==line ?
       proof.steps.filter(s=>parseInt(s,10)<=count) : proof.steps
     if (proof.rows && (state.checking || line<proof.end || (problem && problem.range.start.line<=proof.end)) && (!open.length || beforeOpen))
-      card('证明目标',state.lines[start].split(' : ').slice(1).join(' : '))
-    if (steps.length) card(/^(Checked|Target) in /.test(name)?'已核验的步骤':name+' · 形式证明',steps.join('\n'))
+      formulas('证明目标',state.lines[start].split(' : ').slice(1).join(' : '))
+    if (steps.length) formulas(/^(Checked|Target) in /.test(name)?'已核验的步骤':name+' · 形式证明',steps.join('\n'))
   } else if (here && !open.includes(String(line))) card('第 '+(line+1)+' 行 · 已核验',here)
   if (beforeOpen) return
   if (open.length) {
     const row = open.includes(String(line)) ? line : Number(open[0])
     const [target,...rest] = state.lines[row].split('\n')
-    card('第 '+(row+1)+' 行 · '+(window.designer?.label('goal')??'证明目标'),target)
+    formulas('第 '+(row+1)+' 行 · '+(window.designer?.label('goal')??'证明目标'),target)
     const facts = rest.filter(x=>/^\d+\. /.test(x))
-    if (facts.length) card(window.designer?.label('facts')??'可用前提',facts.join('\n'))
+    if (facts.length) formulas(window.designer?.label('facts')??'可用前提',facts.join('\n'))
   } else if (problem) card('诊断',problem.message,'goal')
   else if (!here && !sequence) card('第 '+(line+1)+' 行',window.designer?.label('help')??'将光标移到具体证明或编号步骤，查看已核验的结论。')
 }
@@ -343,7 +360,10 @@ if (host) {
     if (Number.isInteger(event.data.cursor)) {
       current.line = event.data.cursor
     }
-    else current = event.data
+    else {
+      current = event.data
+      inspect=current.source?deltaWords(current.source,current.state?.imports||[]):undefined
+    }
     render(current)
   })
   host.postMessage({ready:true})

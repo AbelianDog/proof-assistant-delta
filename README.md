@@ -1,4 +1,8 @@
-# Delta 0.59.2
+# Delta 0.59.3
+
+[命名空间示例](examples/proofs/namespaces.delta)让两种语言同时使用 `Formula`、`Imp` 和 `A`。用 `open Left;` 引入短名，用 `namespace Left { ... }` 添加缩写。两个已打开的语言同名时写 `Right.Formula`。系统中的规则可写成 `R.Id`，同一系统的定理可直接用短名。
+
+[混合记号示例](examples/proofs/mix-display.delta)把 `[p] Skip [q]` 显示成 `skip : p ↝ q`。在 VS Code 中悬停于 Triple 或 SkipLaw 即可对照文法和公理。面板中的数学式保留原文作为悬停提示。
 
 同一构造子可以声明多组绑定。例如 Branch 的 `binds $x in $a binds $y in $b` 让两个分支各自绑定自己的名字。编辑器中，独立 display 模板可以调整中缀表达式及对应 BNF 的参数显示顺序。
 

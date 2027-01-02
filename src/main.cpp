@@ -230,7 +230,11 @@ struct Runtime : WitnessIO {
         p.expect("{");
         while(!p.take("}")){
             auto name=p.name();
-            if(localOps.count(lang)&&name.find('.')==string::npos)name=lang+"."+name;
+            if(name.find('.')==string::npos){
+                auto local=member(lang,name,false);
+                if(!local.empty())name=local;
+            }else name=resolveMember(p.scope,p.checked(name),false);
+            p.checked(name);
             auto macro=macros.find(name);
             bool abbreviation=macro!=macros.end()&&inLanguage(macro->second.result,lang);
             require(abbreviation||(signature.count(name)&&owner.at(name)==lang),"unknown display target "+name);
@@ -247,7 +251,16 @@ struct Runtime : WitnessIO {
     void language(Parser&p){
         string l=p.declaration();require(!systems.count(l)&&!langs.count(l),"duplicate language");
         bool extending=p.take("extends");
-        bool scoped=extending||p.take("scoped")||!p.module.empty();
+        bool scoped=extending||p.take("scoped")||!p.module.empty()||!p.scope.prefix.empty();
+        if(!scoped)implicitLanguages.insert(l);
+        // Keep old compact tags when free. A second grammar may reuse any of them.
+        for(size_t i=p.pos;!scoped&&i<p.tokens.size()&&p.tokens[i].first!="}";++i){
+            const auto& t=p.tokens[i].first;
+            if(t=="nat"||t=="<end>")continue;
+            scoped=sorts.count(t)||signature.count(t)||!category(t).empty()||families.count(t)||
+                (t=="#"&&!openNames.empty())||
+                (t.size()>2&&t.front()=='"'&&ops.count(t.substr(1,t.size()-2)));
+        }
         if(extending){
             auto base=p.reference();
             require(grammar.count(base),"expected scoped base language "+base);
@@ -487,8 +500,8 @@ struct Runtime : WitnessIO {
             for(auto& c:signature)require(!accepts(c.second.first,ty),"compound binder category");
             for(auto& f:families)require(!accepts(f.second.result,ty),"compound binder category");
         }
+        grammar[l].assign(p.tokens.begin()+start,p.tokens.begin()+p.pos-1);
         if(scoped){
-            grammar[l].assign(p.tokens.begin()+start,p.tokens.begin()+p.pos-1);
             localOps[l]=move(p.ops);
             p.ops=ops;
         }
@@ -501,8 +514,8 @@ struct Runtime : WitnessIO {
         require(category(name).empty()&&!functions.count(name)&&!signature.count(name)&&!macros.count(name),
                 "invalid or overlapping identifier "+name);
         // Extensions replay declarations, including names declared before extends.
-        if(scoped){
-            for(auto& token:vector<string>{kind.substr(lang.size()+1),"+","=","identifier","(",id,")",";"})
+        {
+            for(auto& token:vector<string>{scoped?kind.substr(lang.size()+1):kind,"+","=","identifier","(",id,")",";"})
                 grammar.at(lang).emplace_back(token,0);
         }
         names[name]=kind;
@@ -529,7 +542,7 @@ struct Runtime : WitnessIO {
     void symbolDef(Parser& p){
         vector<string> ids;
         do{ids.push_back(p.name());}while(p.take(","));
-        p.expect(":");auto kind=p.reference();
+        p.expect(":");auto kind=p.reference(true);
         bool variable=openNames.count(kind)&&!families.count(kind);
         require(variable||families.count(kind),"unknown or closed symbol class "+kind);
         auto family=variable?Family{"",kind}:families.at(kind);
@@ -583,6 +596,7 @@ struct Runtime : WitnessIO {
             p.expect("using");l=p.reference();
         }
         require(langs.count(l)&&!systems.count(s)&&!langs.count(s),"invalid system "+s);
+        p.scope.language=l;
         if(localOps.count(l))p.ops=localOps.at(l);
         Tree def("System",{Tree(s),langs.at(l)});set<string> rules;
         if(!base.empty()){
@@ -601,7 +615,7 @@ struct Runtime : WitnessIO {
         if(p.take("abbr"))numeralDef(p,s,l);
         if(p.take("derive")){
             require(base.empty(),"cannot change inherited derive");
-            auto ty=p.reference();p.expect(";");
+            auto ty=p.reference(true);p.expect(";");
             require(inLanguage(ty,l),"unknown derive sort "+ty);
             domains[s]=ty;
             def.args.push_back(Tree("Derive",{Tree(ty)}));
@@ -754,6 +768,11 @@ struct Runtime : WitnessIO {
     }
     void linkMapExpr(Tree& t,const Types& links){
         Frame guard(depth);
+        if(t.tag.find('.')!=string::npos){
+            auto dot=t.tag.rfind('.');
+            auto tag=member(t.tag.substr(0,dot),t.tag.substr(dot+1),false);
+            if(!tag.empty())t.tag=tag;
+        }
         if(links.count(t.tag)&&(!t.args.empty()||category(t.tag).empty()))t.tag=links.at(t.tag);
         for(auto& child:t.args.edit())linkMapExpr(child,links);
     }
@@ -840,6 +859,11 @@ struct Runtime : WitnessIO {
     void patternNames(Tree& t,const string& lang){
         Frame guard(depth);
         if(numeral(t))return;
+        if(lang.empty()&&t.tag.find('.')!=string::npos){
+            auto dot=t.tag.rfind('.');
+            auto tag=member(t.tag.substr(0,dot),t.tag.substr(dot+1),false);
+            if(!tag.empty())t.tag=tag;
+        }
         if(t.tag=="_"||t.tag=="true"||t.tag=="false"||t.tag[0]=='$'||t.tag[0]=='@')return;
         if(localOps.count(lang)&&t.tag.find('.')==string::npos)t.tag=lang+"."+t.tag;
         if(t.args.empty()&&!category(t.tag).empty())t.tag="@"+t.tag;
@@ -935,6 +959,7 @@ struct Runtime : WitnessIO {
         require(isupper((unsigned char)h[0])||h=="true"||h=="false","unknown function or variable "+h);
         return {h,move(a)};
     }
+    #include "namespaces.inc"
     #include "modules.inc"
     void load(Parser&p,bool single=false){
         if(!single)p.ops=ops;
@@ -947,7 +972,10 @@ struct Runtime : WitnessIO {
                 require(kind=="language"||kind=="system"||Parser::proofKeyword(kind)||kind=="translation"||
                         kind=="abbr"||kind=="tactic"||kind=="ruleset"||kind=="representation","invalid private declaration "+kind);
             }
-            if(p.take("language"))language(p);
+            auto priorLanguage=p.scope.language;
+            if(p.take("namespace"))namespaceBlock(p);
+            else if(p.take("open"))openNamespace(p);
+            else if(p.take("language"))language(p);
             else if(p.take("display"))displayBlock(p);
             else if(p.take("representation"))representationDef(p);
             else if(p.peek()=="internalize"||p.peek()=="verify"){
@@ -988,6 +1016,7 @@ struct Runtime : WitnessIO {
                 auto t=p.expr();p.expect(";");
                 cout<<observe(t)<<"\n";
             }
+            p.scope.language=priorLanguage;
             if(single)return;
         }
     }

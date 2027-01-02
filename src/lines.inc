@@ -24,6 +24,51 @@ const Tree& ruleOf(const string& s,const string& name)const{
         if(r.tag=="Rule"&&r.args.size()>=5&&r.args[0].tag==name)return r;
     throw runtime_error("unknown rule "+name);
 }
+// Explicitly qualified rules still replay as rules of the current system.
+string proofReason(Parser& p,const string& system,bool& citation){
+    bool legacy=p.peek()=="proof";
+    bool explicitProof=p.takeProof(),explicitRule=!explicitProof&&p.take("rule");
+    auto n=p.name();
+    if(n.find('.')!=string::npos){
+        n=p.checked(resolveMember(p.scope,p.checked(p.qualify(n)),false));
+        auto dot=n.rfind('.');
+        auto label=n.substr(dot+1);
+        if(!explicitProof&&n.substr(0,dot)==system&&(explicitRule||!scripts.count(n))){
+            for(auto& r:systems.at(system).args)
+                if(r.tag=="Rule"&&r.args[0].tag==label){
+                    citation=false;
+                    return label;
+                }
+        }
+        require(!explicitRule,"foreign rule "+n);
+        citation=true;
+        return n;
+    }
+    require(!legacy,"unknown qualified proof "+n);
+    auto key=system+"."+n;
+    if(!explicitRule){
+        auto local=p.scope.prefix+"."+key;
+        if(!p.scope.prefix.empty()&&scripts.count(local))key=local;
+        else if(!scripts.count(key)){
+            string candidate;
+            for(auto& space:p.scope.opened){
+                auto other=space+"."+key;
+                if(!scripts.count(other)&&systems.count(space))other=space+"."+n;
+                if(!scripts.count(other)||!visible(other))continue;
+                require(candidate.empty()||candidate==other,"ambiguous proof "+n);
+                candidate=other;
+            }
+            if(!candidate.empty())key=candidate;
+        }
+    }
+    citation=!explicitRule&&(explicitProof||scripts.count(key));
+    if(citation){
+        if(!explicitProof)for(auto& rule:systems.at(system).args)
+            require(rule.tag!="Rule"||rule.args[0].tag!=n,"ambiguous proof or rule "+n);
+        return p.checked(key);
+    }
+    return n;
+}
 size_t number(Parser& p){
     auto n=p.peek();
     require(!n.empty()&&isdigit((unsigned char)n[0]),"expected line number");
@@ -287,12 +332,17 @@ void proofDef(Parser& p){
     bool schema=p.take("schema")||p.take("scheme");
     auto name=p.name();Script script;
     if(schema){
-        script.params=p.params();
+        script.params=p.params(true);
         require(!script.params.args.empty(),"empty proof schema");
     }
     p.expect("in");auto s=p.reference(),l=langOf(s),key=p.proofKey(s,name);
     require(name.find('.')==string::npos&&!scripts.count(key),"duplicate or invalid proof "+key);
     script.system=s;
+    p.scope.language=l;
+    for(auto& param:script.params.args.edit()){
+        auto& ty=param.args.edit()[0].tag;
+        ty=p.checked(resolveMember(p.scope,ty,true));
+    }
     auto vars=parameters(script.params,l);
     if(localOps.count(l))p.ops=localOps.at(l);
     p.expect(":");
@@ -388,9 +438,7 @@ void proofDef(Parser& p){
                     acceptStep();
                     continue;
                 }
-                line.citation=p.citation();
-                if(!line.citation)p.take("rule");
-                line.reason=line.citation?p.reference():p.name();
+                line.reason=proofReason(p,s,line.citation);
                 if(line.citation){
                     require(scripts.count(line.reason),"unknown qualified proof "+line.reason);
                     auto& src=scripts.at(line.reason);
@@ -550,6 +598,7 @@ string surface(const Tree& t,const string& system,bool nested=false)const{
                 string raw;
                 if(op.kind=="binder")raw=symbol+" "+arg(0,false)+", "+arg(1,false);
                 else if(op.kind=="prefix")raw=symbol+" "+arg(0,true);
+                else if(op.kind=="postfix")raw=arg(0,true)+" "+symbol;
                 else raw=arg(0,true)+" "+symbol+" "+arg(1,true);
                 return nested?"("+raw+")":raw;
             }
@@ -586,11 +635,12 @@ string surface(const Tree& t,const string& system,bool nested=false)const{
                 }
                 return nested?"("+out+")":out;
             }
-            if(op.ctor!=t.tag||t.args.size()!=(op.kind=="prefix"?1u:2u))continue;
+            if(op.ctor!=t.tag||t.args.size()!=((op.kind=="prefix"||op.kind=="postfix")?1u:2u))continue;
             string value;
             if(op.kind=="binder")
                 value=entry.first+(isalpha((unsigned char)entry.first[0])?" ":"")+surface(t.args[0],system)+", "+surface(t.args[1],system);
             else if(op.kind=="prefix")value=entry.first+" "+surface(t.args[0],system,true);
+            else if(op.kind=="postfix")value=surface(t.args[0],system,true)+" "+entry.first;
             else value=surface(t.args[0],system,true)+" "+entry.first+" "+surface(t.args[1],system,true);
             return nested?"("+value+")":value;
         }

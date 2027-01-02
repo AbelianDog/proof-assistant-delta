@@ -49,7 +49,7 @@ void abbreviation(Parser& p){
             !signature.count(n),"invalid abbreviation "+n);
     auto params=p.params();
     require(!params.args.empty(),"abbreviation needs a parameter");
-    auto result=p.take(":")?p.reference():string();p.expect("=");
+    auto result=p.take(":")?p.reference(true):string();p.expect("=");
     require(result.empty()||sorts.count(result),"unknown abbreviation sort");
     string lang=result.empty()?string():sorts.at(result);
     map<string,string> vars;
@@ -60,7 +60,20 @@ void abbreviation(Parser& p){
             inLanguage(ty,lang),"bad abbreviation parameter");
         vars[v.tag]=ty;
     }
-    auto body=resolveAbbreviation(p.expr(),vars);
+    if(localOps.count(lang))p.ops=localOps.at(lang);
+    auto raw=p.expr();
+    auto qualifyBody=[&](auto& self,Tree& t)->void{
+        if(t.tag.rfind(lang+".",0)==0&&!localOps.count(lang)&&!macros.count(t.tag))
+            t.tag=t.tag.substr(lang.size()+1);
+        if(t.tag.find('.')==string::npos&&t.tag[0]!='$'){
+            auto id=member(lang,t.tag,false);
+            if(!id.empty())t.tag=id;
+        }
+        for(auto& a:t.args.edit())self(self,a);
+    };
+    qualifyBody(qualifyBody,raw);
+    p.ops=ops;
+    auto body=resolveAbbreviation(move(raw),vars);
     if(result.empty()){
         result=sortOf(body,vars);
         require(sorts.count(result),"unknown abbreviation sort");

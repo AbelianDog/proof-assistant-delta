@@ -112,6 +112,18 @@ void enterModule(Parser& p){
         currentModule=p.module;
         imports=p.direct;
         p.accessible=[this](const string& n){return visible(n);};
+        p.resolve=[this](const Parser::Scope& scope,const string& name,bool type){
+            return resolveMember(scope,name,type);
+        };
+        p.resolveTerm=[this](const Parser::Scope& scope,const string& n){
+            if(!scope.language.empty()&&macros.count(scope.language+"."+n))return scope.language+"."+n;
+            string result;
+            for(auto& space:scope.opened)if(macros.count(space+"."+n)&&visible(space+"."+n)){
+                require(result.empty(),"ambiguous abbreviation "+n);
+                result=space+"."+n;
+            }
+            return result.empty()?n:result;
+        };
         p.namespaceRoot=[this](const string& n){return moduleFiles.count(n)!=0;};
 }
 void loadModules(){

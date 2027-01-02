@@ -13,6 +13,7 @@ struct EditorSession {
     };
     struct Point {
         size_t offset, count;
+        Parser::Scope scope;
         set<string> locals, abbreviations, hidden;
         map<string,Parser::Op> ops;
         unique_ptr<const Runtime> environment;
@@ -29,7 +30,7 @@ struct EditorSession {
         require(state.orderedFiles.empty()&&state.buffers.empty()&&state.depth==0&&p.depth==0,
                 "invalid editor checkpoint");
         if(points.size()>=4)points.erase(points.begin()+1);
-        points.push_back({offset,reused+checked,p.locals,p.abbreviations,p.hidden,p.ops,
+        points.push_back({offset,reused+checked,p.scope,p.locals,p.abbreviations,p.hidden,p.ops,
                           make_unique<const Runtime>(state)});
     }
 
@@ -88,6 +89,7 @@ struct EditorSession {
             r=make_unique<Runtime>(*last.environment);
             r->enterModule(p);
             p.pos=last.offset;
+            p.scope=last.scope;
             p.locals=last.locals;
             p.abbreviations=last.abbreviations;
             p.hidden=last.hidden;

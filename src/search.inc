@@ -49,15 +49,14 @@ Choice readChoice(Parser& p,const string& system,size_t earlier){
         require(n>0&&n<=earlier,"expected earlier line");
         return {to_string(n),to_string(n),0};
     }
-    if(p.citation()){
-        auto name=p.reference();
+    bool citation=false;
+    auto name=proofReason(p,system,citation);
+    if(citation){
         require(scripts.count(name),"unknown qualified proof "+name);
         auto& src=scripts.at(name);
         requireProofSource(system,src.system);
         return {"proof:"+name,name,src.premises,true};
     }
-    p.take("rule");
-    auto name=p.name();
     return {name,name,ruleOf(system,name).args[2].args.size()};
 }
 // A named list is expanded at the use site, never installed in the system.

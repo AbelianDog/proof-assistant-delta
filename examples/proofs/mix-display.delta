@@ -1,0 +1,16 @@
+language Triples {
+    Prop $p, $q ::= #lower;
+    Cmd $c ::= Skip();
+    Claim ::= "[" Prop "]" Cmd "[" Prop "]" as Triple mixfix 10;
+}
+
+display Triples {
+    Triple($p,$c,$q) := "$c$ : $p$ $\leadsto$ $q$";
+    Skip := "$\mathsf{skip}$";
+}
+
+system Commands using Triples {
+    axiom SkipLaw($p:Prop): [ $p ] Skip [ $p ];
+}
+
+theorem Sample in Commands : [p] Skip [p] := SkipLaw

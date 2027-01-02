@@ -46,13 +46,15 @@ function sourceTex(system,body,tex){
 }
 
 // A display block can live in a different file from the grammar it decorates.
-function displayBlocks(files){
+function displayBlocks(files,current){
   const tables=new Map()
   for(const file of files){
     const clean=file.replace(/"[^"\n]*"|\/\/[^\n]*/g,x=>x.startsWith('/')?'':x)
+    const module=file!==current&&clean.match(/^\s*module\s+(\w+)\s*;/)?.[1]
     for(const block of clean.matchAll(/\bdisplay\s+([\w.]+)\s*\{((?:"[^"]*"|[^"}])*)\}/g)){
-      const table=tables.get(block[1])||new Map()
-      tables.set(block[1],table)
+      const key=module&&!block[1].includes('.')?module+'.'+block[1]:block[1]
+      const table=tables.get(key)||new Map()
+      tables.set(key,table)
       for(const m of block[2].matchAll(/([\w.]+)\s*(?:\(([^()]*)\))?\s*:=\s*"([^"]*)"\s*;/g)){
         const params=m[2]?.match(/\$\w+/g)||[]
         const parts=m[3].split('$').map((text,i)=>({text,math:i%2===1,
@@ -132,7 +134,7 @@ function inference(entry) {
     if(t.startsWith('"'))return '\\texttt{'+t.slice(1,-1).replace(/[\\{}%#&_$^~]/g,'\\$&')+'}'
     if(t===':=')return ':='
     const alias=marks?.get(t)
-    if(alias) return displayTex(alias)
+    if(alias) return alias.embedded??displayTex(alias)
     const indexed=t.match(/^\$?([a-zA-Z]+)_([a-zA-Z]+|\d+)$/)
     const greek=marks?.get('@greek')
     if(greek&&!t.startsWith('$')&&greekTex(indexed?indexed[1]:t)&&
@@ -210,6 +212,13 @@ function inference(entry) {
       if(head==='('){
         left='('+parse(0,depth+1)+')'
         take(')')
+      }else if(op?.fix==='mixfix'){
+        const args=[]
+        for(const sep of op.after){
+          args.push(parse(sep?0:op.power,depth+1))
+          if(sep)take(sep)
+        }
+        left=render(op.spec,args)
       }else if(op?.fix==='binder'){
         const ids=[]
         while(/^\$?[\w.]+$/.test(ts[pos]||''))ids.push(tokensTex(ts[pos++],marks))
@@ -232,7 +241,7 @@ function inference(entry) {
         const spec=marks.get('@display:'+head)
         left=spec?render(spec,args):tokensTex(head,marks)+'('+args.join(',')+')'
       }else left=tokensTex(head,marks)
-      while(ts[pos]==='['){
+      while(ts[pos]==='['&&ts[pos+2]===':='){
         pos++
         const name=ts[pos++]
         take(':=')
@@ -241,7 +250,7 @@ function inference(entry) {
       }
       while(pos<ts.length){
         const next=marks.get('@op:'+ts[pos])
-        if(!next||next.power<power)break
+        if(!next||next.power<power||['mixfix','prefix','binder'].includes(next.fix))break
         pos++
         if(next.fix==='postfix')left=render(next.spec,[left])
         else if(['infix','infixl','infixr','non','left','right'].includes(next.fix)){
@@ -262,7 +271,8 @@ function inference(entry) {
       return notationTex(call,marks)??callsTex(call,marks)
     }
     const openings=/\b([A-Za-z_][\w.]*)\s*\[\[/g
-    let start=0,out='',m
+    const embedded=new Map(marks)
+    let start=0,out='',m,id=0
     while((m=openings.exec(s))){
       const begin=openings.lastIndex
       let i=begin,level=2
@@ -273,17 +283,23 @@ function inference(entry) {
       if(level||s.slice(i-2,i)!==']]')break
       const body=s.slice(begin,i-2)
       const source=entry.sourceAliases?.(m[1])||marks
-      out+=tokensTex(s.slice(start,m.index),marks)+sourceTex(m[1],body,formula(body,source,depth+1))
+      let marker
+      do{marker='DeltaEmbedded'+id++}while(s.includes(marker)||embedded.has(marker))
+      embedded.set(marker,{embedded:sourceTex(m[1],body,formula(body,source,depth+1))})
+      out+=s.slice(start,m.index)+marker
       start=openings.lastIndex=i
     }
-    return out+tokensTex(s.slice(start),marks)
+    if(!start)return tokensTex(s,marks)
+    return formula(out+s.slice(start),embedded,64)
   }
   function namedCalls(s,marks,depth=0){
     if(!marks||depth>=32)return s
     const calls=/\$?[\w.]+\s*\(/g
     let out='',start=0
     for(let m;(m=calls.exec(s));){
-      const op=marks.get('@abbr:'+m[0].slice(0,-1).trim())
+      const name=m[0].slice(0,-1).trim()
+      if(marks.has('@display:'+name))continue
+      const op=marks.get('@abbr:'+name)
       if(!op)continue
       let level=1,i=calls.lastIndex,begin=i
       const args=[]
@@ -348,7 +364,7 @@ function deltaWords(source, imports=[], collect) {
     transfer:'沿指定翻译重建已有推导。', via:'指定迁移使用的翻译。',
     solving:'按原推导的节点编号补充证明。', '?':'待补的证明项。核验后可查看子目标。',
     auto:'尝试自动搜索证明。', expr:'声明表达式。', abbr:'声明句法缩写。',
-    module:'声明模块。', import:'导入模块。', as:'为记号指定构造子名称。',
+    namespace:'在命名空间内声明内容。', open:'在当前作用域内使用命名空间的短名称。', module:'声明模块。', import:'导入模块。', as:'为记号指定构造子名称。',
     nat:'自然数。', ident:'标识符类别。', right:'右结合记号。', left:'左结合记号。',
     prefix:'前缀记号。', '::=':'给出句法范畴的产生式。', ':=':'给出定义或证明项。'
   }
@@ -371,6 +387,27 @@ function deltaWords(source, imports=[], collect) {
       if (open) open.close = tokens.length
     }
     tokens.push(t)
+  }
+  // Namespace braces delimit lexical opens, not rule or proof bodies.
+  let opened=new Set(),prefix=''
+  for(let i=0;i<tokens.length;i++){
+    const t=tokens[i]
+    if(t.scope?.namespace){
+      if(t.text==='}'){
+        opened=t.scope.saved
+        prefix=t.scope.parent
+      }
+      t.scope=undefined
+    }
+    t.opened=opened
+    t.prefix=prefix
+    if(!t.scope&&t.text==='open'&&tokens[i+2]?.text===';')opened=new Set([...opened,tokens[i+1].text])
+    if(t.text==='{'&&tokens[i-2]?.text==='namespace'){
+      t.namespace=true
+      t.saved=opened
+      t.parent=prefix
+      prefix=[prefix,tokens[i-1].text].filter(Boolean).join('.')
+    }
   }
   function add(name,kind,first,last,owner,scope) {
     if (!name || last<first) return
@@ -510,9 +547,13 @@ function deltaWords(source, imports=[], collect) {
     const j=t.boundary
     const block=k==='system'||k==='language'
     const last = (block||k==='rule') && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
-    const owner = ['axiom','rule'].includes(k)?system:theorem?proof:undefined
+    const owner = ['axiom','rule'].includes(k)?system:theorem?proof:k==='abbr'?t.prefix||undefined:undefined
     const entry=add(at(n),kinds[k],i,last,owner)
     if(entry)tokens[n].declaration=entry
+    if(entry&&t.prefix&&(block||k==='abbr')){
+      entry.qualified=t.prefix+'.'+entry.name
+      defs.set(entry.qualified,[entry])
+    }
     if(entry&&k==='abbr'){
       for(let pos=n+1;pos<last;pos++){
         if(at(pos)==='as'&&at(pos+1).startsWith('"')){
@@ -526,9 +567,12 @@ function deltaWords(source, imports=[], collect) {
     if(entry && block && tokens[j]?.close!==undefined) {
       entry.snippet=source.slice(t.start,tokens[last].end)
       entry.endLine=tokens[last].row
-      entry.scoped=at(n+1)==='scoped'||(k==='language'&&at(n+1)==='extends')
+      entry.scoped=k==='language'
       for(let pos=n+1;pos<j;pos++){
-        if(['using','extends'].includes(at(pos)))entry.base=at(pos+1)
+        if(['using','extends'].includes(at(pos))){
+          const key=at(pos+1)
+          entry.base=t.prefix&&defs.has(t.prefix+'.'+key)?t.prefix+'.'+key:key
+        }
       }
       if(k==='language'){
         entry.marks=new Map()
@@ -628,27 +672,70 @@ function deltaWords(source, imports=[], collect) {
     }
     quote.last=i-2
   }
-  const displays=displayBlocks([...imports.map(i=>i.text),source])
+  const displays=displayBlocks([...imports.map(i=>i.text),source],source)
   for(const [name,table] of displays){
     const lang=(defs.get(name)||external.get(name)||[]).find(d=>d.kind==='语言')
     if(!lang?.marks)continue
     for(const [ctor,spec] of table){
       lang.marks.set('@display:'+ctor,spec)
-      const abbr=(defs.get(ctor)||external.get(ctor)||[]).find(d=>d.kind==='缩写')
+      lang.marks.set('@display:'+name+'.'+ctor,spec)
+      const abbr=(defs.get(name+'.'+ctor)||external.get(name+'.'+ctor)||defs.get(ctor)||external.get(ctor)||[])
+        .find(d=>d.kind==='缩写'&&(!d.owner||d.owner===name))
       if(abbr){
         abbr.aliases=new Map(abbr.aliases)
         abbr.aliases.set('@display:'+ctor,spec)
         const mark=abbr.snippet.match(/\bas\s+"([^"]+)"/)?.[1]
-        if(mark)lang.marks.set(mark,spec.symbol)
+        if(mark){
+          const [,fix,power]=abbr.snippet.match(/\bas\s+"[^"]+"\s+(\w+)\s*(\d*)/)||[]
+          lang.marks.set(mark,spec.symbol)
+          lang.marks.set('@notation',true)
+          lang.marks.set('@op:'+mark,{fix,power:Number(power),spec})
+        }
       }
-      if(!spec.params.length)lang.marks.set(ctor,spec.symbol)
-      for(const m of lang.snippet.matchAll(/"([^"]+)"[^";|]*?\bas\s+(\w+)\s+(\w+)(?:\s+(\d+))?[^";|]*/g)){
-        if(m[2]!==ctor)continue
-        lang.marks.set(m[1],spec.symbol)
-        if(!spec.params.length||m[3]==='mixfix')continue
-        const fix=m[3]==='prefix'&&spec.params.length===2?'binder':m[3]
-        lang.marks.set('@notation',true)
-        lang.marks.set('@op:'+m[1],{fix,power:Number(m[4]||0),spec})
+      if(!spec.params.length){
+        lang.marks.set(ctor,spec.symbol)
+        lang.marks.set(name+'.'+ctor,spec.symbol)
+      }
+    }
+    // Read all operators, including unformatted ones embedded in a template.
+    // Keep each separator attached to its preceding operand, as in Parser::Op.
+    const fragments=[],seen=new Set()
+    for(let d=lang;d&&!seen.has(d);){
+      seen.add(d)
+      fragments.unshift(d.snippet)
+      const key=d.module&&external.has(d.module+'.'+d.base)?d.module+'.'+d.base:d.base
+      d=(defs.get(key)||external.get(key)||[]).find(x=>x.kind==='语言')
+    }
+    const grammar=fragments.join('\n').replace(/"[^"]*"|\/\/[^\n]*/g,x=>x.startsWith('/')?'':x)
+    for(const m of grammar.matchAll(/((?:"[^"]*"|[^";|{}])*)\bas\s+(\w+)(?:\s+(prefix|postfix|infix[lr]?|left|right|non|binder|mixfix)\b(?:\s+(\d+))?)?/g)){
+      const [,raw,ctor,kind,power]=m
+      const pattern=raw.split(/::=|\+=/).pop().replace(/\(\s*\$\w+\s*:\s*(\w+)\s*\)/g,' $1 ')
+      const tokens=pattern.match(/"[^"]+"|\w+/g)||[]
+      const symbol=tokens.find(t=>t.startsWith('"'))?.slice(1,-1)
+      if(!symbol)continue
+      const after=[],literal=[],params=[]
+      for(const t of tokens){
+        if(t.startsWith('"')){
+          if(params.length)after[params.length-1]=t.slice(1,-1)
+          literal.push({text:tokensTexLiteral(t.slice(1,-1)),slot:-1,math:true})
+        }else{
+          literal.push({slot:params.length,math:true})
+          params.push(t)
+          after.push('')
+        }
+      }
+      const fix=kind==='prefix'&&params.length===2?'binder':kind||'mixfix'
+      if(fix==='binder'&&!table.get(ctor)?.params.length)
+        literal.splice(2,0,{text:',',slot:-1,math:true})
+      const spec=table.get(ctor)
+      if(!spec&&!lang.snippet.includes(m[0]))continue
+      if(spec)lang.marks.set(symbol,spec.symbol)
+      lang.marks.set('@notation',true)
+      lang.marks.set('@op:'+symbol,{fix,power:Number(power||0),after,
+        spec:spec?.params.length?spec:{params,parts:literal}})
+      function tokensTexLiteral(t){
+        const alias=lang.marks.get(t)
+        return alias?displayTex(alias):punctuation(t)||t.replace(/[\\{}%#&_$]/g,'\\$&')
       }
     }
   }
@@ -671,10 +758,13 @@ function deltaWords(source, imports=[], collect) {
     return result
   }
   function scopedEntry(d){
-    const system=['系统','语言'].includes(d.kind)?d.name:d.owner
+    const system=['系统','语言'].includes(d.kind)?d.qualified||d.name:d.owner
     if(!system)return {...d,sourceAliases}
     const key=d.module?d.module+'.'+system:system
-    return {...d,aliases:sourceAliases(key),sourceAliases}
+    const marks=sourceAliases(key)
+    if(d.kind==='缩写'&&d.aliases?.has('@display:'+d.name))
+      marks.set('@display:'+d.name,d.aliases.get('@display:'+d.name))
+    return {...d,aliases:marks,sourceAliases}
   }
   function quotation(q){
     if(q.word)return q.word
@@ -716,7 +806,12 @@ function deltaWords(source, imports=[], collect) {
       if (name===owner+'.'+key) matches=(defs.get(key)||[]).filter(d=>d.owner===owner)
     }
     if (!matches.length) matches=external.get(name)||[]
+    if (!matches.length) matches=[...t.opened].flatMap(ns=>external.get(ns+'.'+name)||defs.get(ns+'.'+name)||[])
     if(t.declaration)matches=[t.declaration]
+    else if(!name.includes('.')){
+      const opened=matches.filter(d=>t.opened.has(d.owner)||t.opened.has(d.module))
+      if(opened.length)matches=opened
+    }
     const prev=at(lo-2)
     const kind=prev==='language'?'语言':prev==='system'||prev==='in'?'系统':
       prev==='using' && at(lo-4)==='system'?'语言':undefined
@@ -724,7 +819,7 @@ function deltaWords(source, imports=[], collect) {
     matches=matches.filter(d=>d.kind!=='构造子'||!matches.some(x=>
       x.kind==='句法范畴'&&x.owner===d.owner&&x.file===d.file))
     if(!t.language&&!t.declaration&&matches.some(d=>d.language?.scoped)){
-      const scope=defs.get(t.owner)?.find(d=>d.kind==='系统')?.base
+      const scope=(defs.get(t.owner)||external.get(t.owner))?.find(d=>d.kind==='系统')?.base
       const visible=matches.filter(d=>scope?d.language?.name===scope:!d.language?.scoped)
       if(visible.length)matches=visible
     }
@@ -771,6 +866,12 @@ function deltaWords(source, imports=[], collect) {
     const production=model?.tex!==undefined?model:null
     return {start,end,text,detail,alias,rule,definition:!row&&definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
+  inspect.formula=(system,text)=>{
+    if(!system||!text||text.length>4096||text.includes('?'))return
+    const marks=sourceAliases(system)
+    if(!marks.has('@notation')&&![...marks.keys()].some(k=>k.startsWith('@display:')))return
+    return inference({snippet:'',statement:text,premises:[],aliases:marks,sourceAliases})?.tex
+  }
   inspect.atLine=line=>{
     for(const list of defs.values())for(const d of list)
       if(['语言','系统'].includes(d.kind)&&d.endLine===line){
@@ -789,14 +890,15 @@ function definition(w,text,imports=[],onlySort=null){
   const kind=w.kind==='语言'?'language':'system'
   const clean=s=>s.replace(/"[^"\n]*"|\/\/[^\n]*/g,v=>v.startsWith('/')?'':v)
   const sources=[clean(text),...imports.map(i=>clean(i.text))]
-  const bodies=[],seen=new Set(),displays=displayBlocks(sources.reverse())
+  const bodies=[],seen=new Set(),displays=displayBlocks(sources.reverse(),clean(text))
   const notation=new Map()
   let src=clean(w.snippet)
   while(src){
     const m=src.match(/^(language|system)\s+([\w.]+)(?:\s+scoped)?(?:\s+(using|extends)\s+([\w.]+))?\s*\{([\s\S]*)\}$/)
     if(!m||seen.has(m[2]))return
     seen.add(m[2])
-    for(const [key,spec] of displays.get(m[2])||[])if(!notation.has(key))notation.set(key,spec)
+    const target=w.name===m[2]&&w.qualified?w.qualified:m[2]
+    for(const [key,spec] of displays.get(w.module?w.module+'.'+target:target)||[])if(!notation.has(key))notation.set(key,spec)
     bodies.unshift(m[5])
     if(m[3]!=='extends')break
     const parents=[]

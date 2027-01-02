@@ -149,10 +149,19 @@ struct Parser{
     string module;
     set<string> locals,abbreviations,hidden,direct;
     function<bool(const string&)> accessible,namespaceRoot;
+    // Lexical namespace state belongs to this file, never to an imported file.
+    struct Scope { string prefix,language; set<string> opened; } scope;
+    function<string(const Scope&,const string&,bool)> resolve;
+    function<string(const Scope&,const string&)> resolveTerm;
     bool restricted=false;
     string declaration(bool abbr=false){
         auto n=name();
         require(n.find('.')==string::npos,"expected unqualified declaration "+n);
+        if(!scope.prefix.empty()){
+            auto full=scope.prefix+"."+n;
+            if(restricted)hidden.insert(full);
+            return full;
+        }
         if(module.empty()){
             require(!namespaceRoot(n),"declaration conflicts with module "+n);
             return n;
@@ -171,14 +180,20 @@ struct Parser{
         require(accessible(n),"private or unimported name "+n);
         return n;
     }
-    string reference(){return checked(qualify(name()));}
+    string reference(bool type=false){
+        auto n=qualify(name());
+        checked(n);
+        return checked(resolve?resolve(scope,n,type):n);
+    }
     string termName(){
         auto n=name();
-        return n.find('.')!=string::npos||abbreviations.count(n)?checked(qualify(n)):n;
+        if(n.find('.')!=string::npos||abbreviations.count(n))return checked(qualify(n));
+        return resolveTerm?checked(resolveTerm(scope,n)):n;
     }
     string proofKey(const string& sys,const string& n){
         auto key=sys+"."+n;
-        if(!module.empty()&&sys.rfind(module+".",0)!=0)key=module+"."+key;
+        const auto& space=scope.prefix.empty()?module:scope.prefix;
+        if(!space.empty()&&sys!=space&&sys.rfind(space+".",0)!=0)key=space+"."+key;
         if(restricted)hidden.insert(key);
         return key;
     }
@@ -428,11 +443,11 @@ struct Parser{
         checkHeight(t);
         return t;
     }
-    Tree params(){
+    Tree params(bool defer=false){
         set<string> seen;
         return {"Params",list([&]{
             string x=metaName();require(seen.insert(x).second,"duplicate parameter "+x);
-            expect(":");return Tree(x,{Tree(reference())});
+            expect(":");return Tree(x,{Tree(defer?checked(qualify(name())):reference(true))});
         })};
     }
 };

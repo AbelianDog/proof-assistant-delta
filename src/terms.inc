@@ -109,9 +109,7 @@ size_t readTerm(Parser& p,Script& script,const Types& vars,const vector<size_t>&
     }
     Line line;line.at=p.location();
     auto& s=script.system;
-    line.citation=p.citation();
-    if(!line.citation)p.take("rule");
-    line.reason=line.citation?p.reference():p.name();
+    line.reason=proofReason(p,s,line.citation);
     const Script* src=nullptr;
     if(line.citation){
         require(scripts.count(line.reason),"unknown qualified proof "+line.reason);

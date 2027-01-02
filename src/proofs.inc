@@ -24,6 +24,9 @@ Tree syntax(Tree t,const string& l,const Types& vars){
     }
     if(t.tag.compare(0,8,"#inline:")==0)return runInline(move(t),l,vars);
     if(numeral(t))return t;
+    if(!localOps.count(l)&&t.tag.rfind(l+".",0)==0&&!macros.count(t.tag))
+        t.tag=t.tag.substr(l.size()+1);
+    if(macros.count(l+"."+t.tag)&&visible(l+"."+t.tag))t.tag=l+"."+t.tag;
     if(t.args.empty()){
         if(vars.count(t.tag))return t;
         if(expressions.count(t.tag))return expressions.at(t.tag);
@@ -142,7 +145,7 @@ void expressionDef(Parser& p){
         params=p.params();
         require(!params.args.empty(),"empty template parameters");
     }
-    p.expect(":");auto ty=p.reference();p.take(":");p.expect("=");
+    p.expect(":");auto ty=p.reference(true);p.take(":");p.expect("=");
     require((quoted||name.find('.')==string::npos)&&!expressions.count(name)&&!exprTemplates.count(name),"invalid or duplicate expr "+name);
     require(sorts.count(ty),"unknown sort "+ty);
     auto l=sorts.at(ty);
@@ -272,6 +275,7 @@ void implement(Parser& p,string name){
     auto id="#"+name;
     require(declarations.count(id)&&!functions.count(id),"unknown or implemented condition "+name);
     auto l=conditionLanguages.at(id);
+    p.scope.language=l;
     auto saved=p.ops;
     if(localOps.count(l))p.ops=localOps.at(l);
     p.expect("{");

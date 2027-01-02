@@ -64,7 +64,7 @@ exports.activate = function(context) {
     lastState = state
     const grammar=doc && position?.passed===position?.limit && position?.passed
       ? indexes.get(doc)?.inspect.atLine(position.limit) : undefined
-    panel.webview.postMessage({grammar,name:doc && path.basename(doc.fileName),line,state,failure,position})
+    panel.webview.postMessage({grammar,source:doc?.getText(),name:doc && path.basename(doc.fileName),line,state,failure,position})
   }
   function invalidate() {
     states.clear()

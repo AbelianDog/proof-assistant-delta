@@ -37,6 +37,9 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         return {{sortOf(syntax(t,lang,vars),vars,lang,lang),t,{}}};
     }
     string name=call?t.tag.substr(8):t.tag,group=inlineGroup(name),src=lang;
+    if(!call&&!localOps.count(lang)&&name.rfind(lang+".",0)==0&&!macros.count(name))
+        name=name.substr(lang.size()+1);
+    if(!call&&macros.count(lang+"."+name)&&visible(lang+"."+name))name=lang+"."+name;
     string ctor=localOps.count(lang)&&name.find('.')==string::npos?lang+"."+name:name;
     string innerTarget=target;
     if(quote){

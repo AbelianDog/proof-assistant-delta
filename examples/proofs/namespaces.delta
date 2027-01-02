@@ -1,0 +1,31 @@
+// Both languages own a Formula and a constructor called Imp.
+language Left {
+    Formula $phi, $psi ::= #upper | Formula "->" Formula as Imp infixr 20;
+}
+language Right {
+    Formula $p, $q ::= #upper | Formula "->" Formula as Imp infixr 20;
+}
+
+namespace Left {
+    abbr Twice($p:Formula) : Formula = $p -> $p;
+}
+display Left {
+    Twice($p) := "$\mathsf{Twice}$($p$)";
+    Imp($p,$q) := "$p$ $\to$ $q$";
+}
+
+open Left;
+symbol A : Formula;
+open Right;
+symbol A : Right.Formula;
+
+system L using Left {
+    axiom Id($p:Formula): Twice($p);
+}
+system R using Right {
+    axiom Id($p:Formula): $p -> $p;
+}
+
+theorem First in L : A -> A := L.Id
+theorem Again in L : Twice(A) := First
+theorem Second in R : A -> A := R.Id
