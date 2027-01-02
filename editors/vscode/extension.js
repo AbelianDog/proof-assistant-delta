@@ -44,7 +44,7 @@ exports.activate = function(context) {
       index = {version:doc.version,inspect:deltaWords(doc.getText(),imports.get(key(doc)),null,states.get(key(doc))?.grammars)}
       indexes.set(doc,index)
     }
-    const word = index.inspect(doc.offsetAt(pos),caret)
+    const word = index.inspect.hover(doc.offsetAt(pos))
     if (!word) return {}
     return {word,range:new v.Range(doc.positionAt(word.start),doc.positionAt(word.end))}
   }
@@ -172,46 +172,27 @@ exports.activate = function(context) {
       const {word,range} = lookup(d,p)
       if (!word) return
       const md = new v.MarkdownString()
-      if(word.code){
-        const fence='\x60'.repeat(1+Math.max(0,...(word.code.match(/\x60+/g)||[]).map(s=>s.length)))
-        md.appendMarkdown(fence+' '+word.code+' '+fence+'\n\n')
-        md.appendCodeblock(word.detail,'delta')
-        return new v.Hover(md,range)
-      }
       const light=[v.ColorThemeKind.Light,v.ColorThemeKind.HighContrastLight].includes(win.activeColorTheme.kind)
       const math=require('./math')
-      if(word.production){
-        const cards=math.cards(word.production,light).map(({image,plain})=>{
+      if(word.title){
+        md.appendMarkdown('**'+word.title.kind+'** ')
+        md.appendText(word.title.name)
+        md.appendMarkdown('\n\n')
+      }
+      if(word.grammar){
+        const cards=math.cards(word.grammar,light).map(({image,plain})=>{
           const card=new v.MarkdownString()
           return image?card.appendMarkdown(image):card.appendText(plain)
         })
-        if(word.definition){
-          md.appendMarkdown(word.production.laws?'**System** ':'**Language** ')
-          cards.unshift(md.appendText(word.text))
-        }
-        return new v.Hover(cards,range)
+        return new v.Hover([md,...cards],range)
       }
-      if(word.alias) {
-        for(const part of word.alias) {
-          if(part.math) math.inline(md,part.text,light,part.text)
-          else md.appendText(part.text)
-        }
-        return new v.Hover(md,range)
-      }
-      if(word.rule?.label){
-        const split=word.rule.label.lastIndexOf(' ')
-        md.appendMarkdown('**'+word.rule.label.slice(0,split)+'** ')
-        md.appendText(word.rule.label.slice(split+1))
-      }else if(!word.rule)md.appendText(word.text)
-      if (word.rule) {
-        math.block(md,word.rule.tex,light,word.rule.plain)
+      if(word.math){
+        math.block(md,word.math.tex,light,word.math.plain)
         md.appendMarkdown('\n\n')
-        if(word.rule.note) md.appendText(word.rule.note)
+        if(word.math.note)md.appendText(word.math.note)
       }
-      else md.appendCodeblock(word.detail,'delta')
-      if(word.kind==='翻译源式')return new v.Hover(md,range)
-      const text = states.get(key(d))?.lines[p.line]
-      if (text) md.appendCodeblock(text,'delta')
+      if(word.description)md.appendText(word.description)
+      if(word.code)md.appendCodeblock(word.code,'delta')
       return new v.Hover(md,range)
     }}))
   for (const d of w.textDocuments) sync(d,'didOpen')

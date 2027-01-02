@@ -81,48 +81,33 @@ function grammarTable(node,{rows,laws},interactive){
   const hint=interactive?span(node,'grammar-hint'):null
 }
 function showWord(node,word,hover=false) {
-  if(word.production){
-    if(word.definition)showRuleTitle(node,{label:(word.production.laws?'System ':'Language ')+word.text})
-    grammarTable(node,word.production,false)
-    return
+  node.classList.toggle('rule-card',!!word.math)
+  if(window.designer&&word.math?.label)
+    return window.designer.format(node,{...word,rule:word.math,kind:word.title?.kind,owner:word.title?.name},hover)
+  if(word.title)showRuleTitle(node,word.title)
+  if(word.grammar)grammarTable(node,word.grammar,false)
+  if(word.math)showMath(node,word.math)
+  if(word.description){
+    const body=document.createElement('div')
+    body.textContent=word.description
+    node.append(body)
   }
-  node.classList.toggle("rule-card",!!word.rule)
   if(word.code){
     const code=document.createElement('code')
+    code.style.display='block'
+    code.style.whiteSpace='pre-wrap'
     code.textContent=word.code
-    node.append(code,'\n'+word.detail)
-    return
+    node.append(code)
   }
-  if(word.alias) {
-    for(const part of word.alias) {
-      if(!part.math) node.append(part.text)
-      else {
-        const span=document.createElement('span')
-        try {katex.render(part.text,span,{output:'mathml',trust:false,strict:'ignore',maxExpand:300,maxSize:20})} catch {span.textContent=part.text}
-        node.append(span)
-      }
-    }
-    return
-  }
-  if (word.definition) {
-    showRuleTitle(node,{label:(word.kind==='系统'?'System ':'Language ')+word.text})
-    node.append('\n\n'+word.detail)
-    return
-  }
-  if (window.designer) return window.designer.format(node,word,hover)
-  if (hover && !word.rule) node.append(word.text+' · ')
-  if (!word.rule) { node.append(word.detail); return }
-  if(word.rule.label)showRuleTitle(node,word.rule)
-  showMath(node,word.rule)
 }
 function showRuleTitle(node,rule) {
   const title=document.createElement('span')
   title.className='rule-title'
   const kind=document.createElement('strong')
-  const parts=rule.label.split(' ')
+  const parts=(rule.label||'').split(' ')
   const name=parts.pop()
-  kind.textContent=parts.join(' ')
-  title.append(kind,' ',name)
+  kind.textContent=rule.kind||parts.join(' ')
+  title.append(kind,' ',rule.name||name)
   node.append(title)
 }
 function showMath(node,rule) {
@@ -273,7 +258,7 @@ function cursor() {
     inspect = deltaWords(input.value,sources,null,models)
   }
   const offset = input.selectionDirection==='backward'?input.selectionStart:input.selectionEnd
-  caret = inspect(offset,true)
+  caret = inspect.hover(offset)
   window.designer?.preview()
   mark(caret)
   render({...current,line:input.value.slice(0,offset).split('\n').length-1})
@@ -414,7 +399,7 @@ if (host) {
     mirror.classList.remove('probe')
     const offset = (p?.offsetNode || r?.startContainer)===mirror.firstChild ?
       (p?.offset ?? r?.startOffset) : -1
-    return inspect(offset,true)
+    return inspect.hover(offset)
   }
   input.onmouseleave = ()=>mark(caret)
   input.onscroll = ()=>{

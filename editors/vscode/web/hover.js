@@ -94,6 +94,10 @@ example('内置句法检查','rule «Instance»($x:V,$t:T,$p:F,$q:F) { where Syn
 group='关键字与接口'
 for(const k of 'theorem lemma proposition scheme schema language system derive using extends rule condition fresh instance display axiom premise conclude proof by in translation fold map proofmap representation internalize verify where implement unfold tactic ruleset binder non Syntax.free Syntax.fresh Syntax.occurs Syntax.freeFor Syntax.subst Syntax.instance Syntax.alpha transfer via solving ? auto expr abbr module import as nat ident right left prefix ::= :='.split(' '))
   example(k,'«'+k+'»')
+example('符号与元数','language L { Function ::= #lower_#num; Term ::= X | Function(Term*); }\nsymbol «f_0» : Function(1);')
+example('数字缩写','system A using L { abbr «#nat» = Z | S; }')
+example('固定标识符','language L { T ::= «Zero» | S(T); }')
+example('内置函数','where «Syntax.free»($x,$p);')
 const fields={title:'标题',mathText:'数学定义',word:'词',kind:'类别',name:'限定名',detail:'详细信息',formula:'公式',alias:'别名',note:'注解',state:'核验行',owner:'所属',row:'行号',file:'文件',snippet:'源码',premises:'前提',conclusion:'结论',conditions:'侧条件',plain:'纯文本',grammar:'文法'}
 const base={bg:'#203344',ink:'#eaf3f6',mark:'#a6ead7',size:14,heading:18,math:21,padding:15,radius:6,align:'left'}
 const captions=['背景','文字','高亮','正文','标题','公式','内边距','圆角','对齐']
@@ -105,20 +109,17 @@ function parse(s,c){
   const a=src.indexOf('«'),b=src.indexOf('»',a+1)
   if(a<0||b<=a+1)return {src,error:'请用 « » 标出一个词'}
   const text=src.slice(0,a)+src.slice(a+1,b)+src.slice(b+1)
-  const w=deltaWords(text,s.imports)(a)
-  if(!w)return {src,error:'此处没有悬停提示'}
-  const r=w.rule
-  const label=r?.label||(w.definition?(w.kind==='系统'?'System ':'Language ')+w.text:'')
-  const words=label.split(' '),name=words.pop()
-  const data={...w,title:s.title||(w.definition?label:w.text),word:w.text,name:name||w.text,kind:words.join(' ')||w.kind||'',formula:r?.tex,alias:w.alias?.map(p=>p.math?'$'+p.text+'$':p.text).join(''),note:r?.note,state:s.state}
+  const inspect=deltaWords(text,s.imports)
+  const w=inspect.hover(a)
+  if(!w)return {src,silent:true,data:{detail:'此处不显示悬停面板'},layout:'{detail}',md:'{detail}'}
+  const r=w.math
+  const data={...inspect(a),title:s.title||w.text,word:w.text,kind:w.title?.kind,name:w.title?.name,
+    formula:r?.tex,mathText:w.grammar?.tex?'$$'+w.grammar.tex+'$$':'',
+    snippet:w.code,detail:w.description,note:r?.note,state:s.state}
   for(const k of ['premises','conclusion','conditions','plain'])data[k]=r?.[k]
-  if(r&&!r.label)data.mathText='$$'+r.tex+'$$'
-  if(w.production?.laws?.length===0||w.production?.rows?.length===0)
-    return {src,data,layout:'{title}',md:'{title}',w}
-  if(w.production||w.definition)data.mathText=w.production?'$$'+w.production.tex+'$$':deltaWords.definition(w,text,s.imports)
-  const layout=data.mathText?(!w.definition?'{mathText}':'{title}{mathText}'):w.alias?'{alias}':r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):w.definition?'{kind} {word}\n\n{detail}':'{word} · {detail}'
-  const md=(data.mathText||w.alias)?layout:(r?'{kind} {name}{formula}'+(r.note?'\n{note}':''):'{word}\n{detail}')+(s.state?'\n{state}':'')
-  return {src,data,layout,md,w}
+  const layout=[w.title&&'{kind} {name}',r&&'{formula}',data.mathText&&'{mathText}',
+    w.description&&'{detail}',r?.note&&'{note}',w.code&&'{snippet}'].filter(Boolean).join('\n')
+  return {src,data,layout,md:layout,w}
 }
 function math(node,tex,fallback){
   try{katex.render(tex,node,{output:'mathml',trust:false,strict:'ignore',maxSize:20,maxExpand:300})}
@@ -193,8 +194,8 @@ function paint(node,p,c){
       math(box,value,data.plain)
     }else if(key==='alias'){
       value.split('$').forEach((t,i)=>i%2?math(add(node,'span'),t):node.append(t))
-    }else if(key==='kind'&&!vsc)add(node,'strong',value).style.fontSize=st.heading+'px'
-    else if(['snippet','grammar','state'].includes(key)||(vsc&&key==='detail'))add(node,'code',value)
+    }else if(key==='kind')add(node,'strong',value).style.fontSize=st.heading+'px'
+    else if(['snippet','grammar','state'].includes(key))add(node,'code',value)
     else node.append(value)
   }
 }
@@ -254,7 +255,7 @@ function edit(){
   $('src').value=current.src
   $('external').hidden=!s.imports.length
   $('external').textContent=s.imports.map(i=>i.file+'\n'+i.text).join('\n')
-  $('key').value=current.data?.mathText?'mathText':current.w?.rule?'formula':current.w?.alias?'alias':'detail'
+  $('key').value=current.data?.mathText?'mathText':current.w?.math?'formula':current.w?.alias?'alias':'detail'
   fieldValue()
   styleValues()
   paint($('live'),current,c)

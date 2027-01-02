@@ -326,7 +326,9 @@ assert.deepEqual(repRows[0].names.map(n=>n.key),['phi','psi','f','g'])
 assert.deepEqual(repRows[1].names.map(n=>n.key),['z','a'])
 assert.deepEqual(repIndex(reps.indexOf('Quad')).production.rows,[repRows[0]])
 const folSource=fs.readFileSync(path.join(__dirname,'../use-experience/trans.delta'),'utf8')
-const folCard=index(folSource)(folSource.indexOf('langFOL')).production
+const currentFOL='language L { Predicate ::= #any; Term ::= X; Formula $phi, $psi ::= Bot() | Predicate(Term*); }'
+const folCard=index(currentFOL)(currentFOL.indexOf('L')).production
+assert.ok(!index('language L { T ::= X; symbol Function(T*) : T; }').hover(9).grammar)
 assert.deepEqual(folCard.rows[2].names.map(n=>n.tex),['φ','ψ'])
 assert.match(folCard.tex,/Predicate/)
 const namedFOL=folSource.replace(/axiom K.*;/,'axiom K($p:Formula): Not(Not($p)) -> $p;')
@@ -349,8 +351,13 @@ for(const m of reviewSource.matchAll(/^[ \t]*(language|system|theorem|lemma|prop
 const studio=fs.readFileSync(path.join(__dirname,'../editors/vscode/web/hover.js'),'utf8')
 const catalog=studio.slice(studio.indexOf('const samples=[]'),studio.indexOf('// Reflow only'))
 const entries=Function('deltaWords',catalog+'\nreturn samples.map(s=>[s.name,parse(s,{})])')(index)
-for(const [name,preview] of entries)assert.ok(!preview.error,name)
-assert.ok(entries.find(([name])=>name==='翻译源式 · 系统下标')[1].data.mathText.includes('mathsf{IR}'))
+for(const [name,preview] of entries){
+  assert.ok(!preview.error,name)
+  if(preview.w?.math)assert.ok(render(preview.w.math.tex,false),name)
+}
+for(const key of ['system','in','language','::='])assert.ok(entries.find(([name])=>name===key)[1].silent)
+
+assert.ok(entries.find(([name])=>name==='翻译源式 · 系统下标')[1].data.formula.includes('mathsf{IR}'))
 const quotedExpr='expr "2+2=4" : Formula := P; expr $q : Formula = "2+2=4";'
 assert.equal(index(quotedExpr)(quotedExpr.lastIndexOf('2+2=4')).code,'2+2=4')
 const tupleCode=fs.readFileSync(path.join(__dirname,'../examples/proofs/variadic.delta'),'utf8')
@@ -437,4 +444,25 @@ console.log('Word information passed')
   assert.equal(hover(text.lastIndexOf('x_0')).snippet,'x_0 : Var')
   assert.equal(hover(text.lastIndexOf('f_0')).snippet,'f_0 : L.Function(1)')
   assert.match(index(text+'\nx_2')(text.length+1).detail,/Constant/)
+}
+
+{
+  const source='language L { V ::= #lower_#num; F ::= Bot | Z() | S(F); }\n'+
+    'symbol x, x_0 : V; system A using L { abbr #nat = Z | S; condition ok($x:V) { true } }\n'+
+    'abbr Twice($t:F):F = S(S($t)); Syntax.free($x,$p)'
+  const hover=index(source).hover
+  const at=name=>hover(source.indexOf(name))
+  for(const name of ['language','system','symbol',':',',',';','using','condition','abbr',' '])
+    assert.equal(at(name),undefined,name)
+  for(const name of ['Bot','Z','S(F)','Twice']){
+    const card=at(name)
+    assert.equal(card.title.kind,name==='Twice'?'Abbreviation':'Constructor')
+    assert.ok(card.code && !card.grammar)
+    assert.ok(render(card.math.tex,false))
+  }
+  assert.equal(at('x_0').code,'x_0 : L.V')
+  assert.equal(at('x_0').math.tex,'x_{0}')
+  assert.equal(at('#nat').code,'#nat = #nat.0 | #nat.S')
+  assert.ok(at('#nat').description && !at('#nat').math)
+  for(const name of ['ok','Syntax.free'])assert.equal(at(name).title.kind,'Function')
 }

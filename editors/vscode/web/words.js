@@ -368,7 +368,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     nat:'自然数。', ident:'标识符类别。', right:'右结合记号。', left:'左结合记号。',
     prefix:'前缀记号。', '::=':'给出句法范畴的产生式。', ':=':'给出定义或证明项。'
   }
-  const kinds = {theorem:'定理',lemma:'引理',proposition:'命题',language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
+  const kinds = {condition:'函数',theorem:'定理',lemma:'引理',proposition:'命题',language:'语言',system:'系统',rule:'规则',axiom:'公理',proof:'证明',
     representation:'表示方案',map:'表达式映射',proofmap:'推导映射',translation:'翻译',tactic:'策略',ruleset:'规则集',expr:'表达式',abbr:'缩写',module:'模块',fold:'结构翻译'}
   const tokens = [], defs = new Map(), stack = [], families = []
   const descriptions = {Greek:'希腊字母英文名，如 alpha、Beta',BigLetter:'单个大写字母 A–Z',SmallLetter:'单个小写字母 a–z',
@@ -503,6 +503,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
       if(at(j+1)!==';' && tokens[j+1]?.row===tokens[j].row)continue
       for(const id of ids){
         const entry=add(id.text,'符号',i,j,t.prefix||undefined)
+        entry.type=type
         entry.snippet=id.text+' : '+type
         entry.row=id.row
         id.declaration=entry
@@ -555,6 +556,22 @@ function deltaWords(source, imports=[], collect, grammars={}) {
           const member=add(symbol,mark?'记号':'构造子',i,end,language)
           if(member){
             member.sort=k
+            if(ctor){
+              let a=j,b=j
+              while(a>op+1&&at(a-1)!=='|')a--
+              while(b+1<end&&!['|','as','display','binds'].includes(at(b+1)))b++
+              const raw=source.slice(tokens[a].start,tokens[b].end)
+              const args=at(j-1)==='as'
+                ?source.slice(tokens[a].start,tokens[j-1].start).replace(/"[^"]*"|\$\w+\s*:/g,' ').match(/\w+/g)||[]
+                :raw.match(/^[^(]+\((.*)\)$/)?.[1].split(',').map(x=>x.trim()).filter(Boolean)||[]
+              if(at(j-1)==='as'){
+                member.pattern=source.slice(tokens[a].start,tokens[j-1].start)
+                  .replace(/\(\s*\$\w+\s*:\s*(\w+)\s*\)/g,' $1 ')
+                  .match(/"[^"]*"|\w+/g)
+              }
+              member.fields=args
+              member.signature=name+(args.length||at(j+1)==='('? '('+args.join(', ')+')':'')+' : '+language+'.'+k
+            }
             member.language=defs.get(language)?.find(d=>d.kind==='语言')
           }
         }
@@ -574,7 +591,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     const j=t.boundary
     const block=k==='system'||k==='language'
     const last = (block||k==='rule') && at(j)==='{' ? (tokens[j].close??j) : j-(at(j)===';'?0:1)
-    const owner = ['axiom','rule'].includes(k)?system:theorem?proof:k==='abbr'?t.prefix||undefined:undefined
+    const owner = ['axiom','rule','condition'].includes(k)?system:theorem?proof:k==='abbr'?t.prefix||undefined:undefined
     const entry=add(at(n),kinds[k],i,last,owner)
     if(entry)tokens[n].declaration=entry
     if(entry&&t.prefix&&(block||k==='abbr')){
@@ -937,7 +954,7 @@ function deltaWords(source, imports=[], collect, grammars={}) {
     if(row)model=rowModel(entry?.kind==='句法范畴'?entry.name:row.sort)
     else if(parent?.endLine)model=deltaWords.definition(scopedEntry(parent),source,imports,entry?.language?(entry.sort||entry.name):null)
     const production=model?.tex!==undefined?model:null
-    return {start,end,text,detail,alias,rule,definition:!row&&definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
+    return {start,end,text,entry,detail,alias,rule,definition:!row&&definition,production,grammar:entry?.grammar,file:entry?.file,kind:entry?.kind,owner:entry?.owner,row:entry?.row,snippet:entry?.snippet}
   }
   inspect.formula=(system,text)=>{
     if(!system||!text||text.length>4096||text.includes('?'))return
@@ -951,6 +968,63 @@ function deltaWords(source, imports=[], collect, grammars={}) {
         const result=definition(scopedEntry(d),source,imports)
         if(result?.tex!==undefined)return {name:d.name,...result}
       }
+  }
+  // Both editors consume the same hover model. Keep raw lookup available
+  // for the design gallery and for diagnostics that need spelling candidates.
+  inspect.hover=offset=>{
+    const w=inspect(offset)
+    if(!w)return
+    const {start,end,text,entry:d}=w
+    const card=(kind,name,math,code,description,grammar)=>({
+      start,end,text,title:kind&&{kind,name},math,code,description,grammar
+    })
+    if(w.kind==='翻译源式')return card(null,null,w.rule)
+    if(text==='#nat'&&w.detail.includes('数字缩写'))
+      return card('Abbreviation','#nat',null,'#nat = #nat.0 | #nat.S',
+        '将自然数写成零和后继的有限复合。0 表示零，每增加 1 就再应用一次后继构造子。')
+    if(w.kind==='标识符类别')return card('Identifier Class',text,null,null,w.detail)
+    if(!d){
+      if(text.startsWith('Syntax.')&&Object.hasOwn(help,text)){
+        const [,signature,desc]=help[text].match(/^(\S+)\s+(.+)$/)
+        return card('Function',text,null,signature,desc)
+      }
+      return
+    }
+    const full=[d.module,d.owner,d.name].filter(Boolean).join('.')
+    const formula=(statement,marks)=>inference({snippet:'',statement,premises:[],aliases:marks||aliases,sourceAliases})
+    if(d.kind==='符号'){
+      const sort=d.type.replace(/\(\d+\)$/,'')
+      const options=(defs.get(sort)||external.get(sort)||[]).filter(x=>x.kind==='句法范畴')
+      const visible=options.filter(x=>x.owner===d.owner)
+      const chosen=visible.length===1?visible:options
+      const lang=chosen.length===1?chosen[0].owner:sort.split('.').slice(0,-1).join('.')
+      const type=lang&&!sort.includes('.')?lang+'.'+d.type:d.type
+      return card('Symbol',d.type,formula(d.name,lang?sourceAliases(lang):aliases),d.name+' : '+type)
+    }
+    if(d.kind==='函数'){
+      const desc=d.snippet.match(/\bdisplay\s+"([^"]+)"/)?.[1]
+      return card('Function',full,null,d.snippet.match(/^condition\s+([^(]+\([^)]*\))/)?.[1]||d.name,desc)
+    }
+    if(d.kind==='构造子'||d.kind==='缩写'){
+      const abbr=d.kind==='缩写'
+      const sig=abbr?d.snippet.replace(/^abbr\s+/,'').split('=')[0].trim():d.signature
+      const name=abbr?sig.split('(')[0].trim():d.name
+      const args=abbr?sig.match(/\$\w+/g)||[]:d.fields.map((_,i)=>'$'+String.fromCharCode(97+i%26)+(i>=26?'_'+Math.floor(i/26):''))
+      let cursor=0
+      const call=d.pattern?d.pattern.map(v=>v.startsWith('"')?v.slice(1,-1):args[cursor++]).join(' '):name+(args.length?'('+args.join(',')+')':'')
+      return card(abbr?'Abbreviation':'Constructor',[d.module,d.owner,name].filter(Boolean).join('.'),
+        formula(call,scopedEntry(d).aliases),sig)
+    }
+    if(w.rule?.label){
+      const i=w.rule.label.lastIndexOf(' ')
+      return card(w.rule.label.slice(0,i),w.rule.label.slice(i+1),w.rule)
+    }
+    const kinds={语言:'Language',系统:'System',句法范畴:'Category',记号:'Notation',参数:'Parameter',
+      表达式:'Expression',翻译:'Translation',策略:'Tactic',规则集:'Ruleset',模块:'Module',
+      表示方案:'Representation',表达式映射:'Map',推导映射:'Proofmap',结构翻译:'Fold'}
+    if(!kinds[d.kind])return
+    const grammar=['语言','系统','句法范畴','记号'].includes(d.kind)?w.production:null
+    return card(kinds[d.kind],full,d.kind==='参数'?formula(d.name):null,grammar?null:d.snippet.split('{')[0].trim(),null,grammar)
   }
   return inspect
 }
@@ -1059,11 +1133,6 @@ function definition(w,text,imports=[],onlySort=null){
   }
   for(const body of bodies)for(const line of body.match(/(?:"[^"]*"|[^";])+/g)||[]){
     if(!line.trim())continue
-    const family=line.trim().match(/^symbol\s+(\w+)(?:\((\w+)\*\))?\s*:\s*(\w+)$/)
-    if(family && rules.has(family[3])){
-      rules.get(family[3]).push(family[1]+(family[2]?'('+family[2]+',...,'+family[2]+')':''))
-      continue
-    }
     const m=line.trim().match(/^(\w+)(?:\s+(?<names>\$\w+(?:\s*,\s*\$\w+)*))?\s*(::=|\+=)\s*([\s\S]+)$/)
     if(!m||rules.has(m[1])!==(m[3]==='+='))return
     if(m.groups.names)preferred.set(m[1],m.groups.names.replace(/\$/g,'').split(/\s*,\s*/))
