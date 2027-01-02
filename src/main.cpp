@@ -36,19 +36,25 @@ struct Runtime : WitnessIO {
         return {"Code",{root,links}};
     }
     map<string,pair<string,vector<string>>> signature;
-    // One repeated slot. Its width is determined by the concrete arity.
-    map<string,size_t> repeated;
+    map<string,set<size_t>> repeated;
+    bool segmented(const string& head)const{
+        auto it=repeated.find(head);
+        return it!=repeated.end()&&it->second.size()>1;
+    }
+    #include "segments.inc"
     bool validArity(const string& head,size_t count)const{
         auto width=signature.at(head).second.size();
-        return repeated.count(head)?count>=width-1:count==width;
+        return repeated.count(head)?count>=width-repeated.at(head).size():count==width;
     }
     const string& fieldType(const string& head,size_t count,size_t index)const{
         const auto& fields=signature.at(head).second;
         auto star=repeated.find(head);
-        if(star!=repeated.end()&&index>=star->second){
+        if(star!=repeated.end()&&index>=*star->second.begin()){
+            auto pos=*star->second.begin();
+            require(!segmented(head),"unresolved variable fields "+head);
             require(validArity(head,count),"arity "+head);
-            auto end=count-(fields.size()-star->second-1);
-            index=index<end?star->second:star->second+1+(index-end);
+            auto end=count-(fields.size()-pos-1);
+            index=index<end?pos:pos+1+(index-end);
         }
         return fields.at(index);
     }
@@ -102,7 +108,9 @@ struct Runtime : WitnessIO {
         }
         require(!functions.count(t.tag),"program or splice in abbreviation");
         if(t.args.empty()&&!vars.count(t.tag)&&!category(t.tag).empty())t.tag="@"+t.tag;
+        auto hints=fieldHints(t);
         for(auto& a:t.args.edit())a=resolveAbbreviation(move(a),vars);
+        resolveFields(t,vars,hints);
         if(!t.args.empty()&&macros.count(t.tag))return expand(t.tag,t.args,vars,true);
         return t;
     }
@@ -163,6 +171,7 @@ struct Runtime : WitnessIO {
         require(signature.count(t.tag),"unknown constructor or parameter "+t.tag);
         if(!scope.empty())require(owner.at(t.tag)==scope||owner.at(t.tag)==lang,"foreign constructor "+t.tag);
         auto& [type,params]=signature.at(t.tag);
+        require(!segmented(t.tag),"unresolved variable fields "+t.tag);
         require(validArity(t.tag,t.args.size()),"arity "+t.tag);
         for(size_t i=0;i<t.args.size();++i){
             auto actual=sortOf(t.args[i],vars,scope,lang);
@@ -320,8 +329,8 @@ struct Runtime : WitnessIO {
             require(sorts.count(s)&&sorts.at(s)==l,"unknown result sort "+s);
             Tree c("Ctor",{Tree(h),Tree(s)});
             for(auto&v:a){require(inLanguage(v,l),"unknown sort "+v);c.args.emplace_back(v);}
-            if(repeated.count(h)){
-                auto& field=c.args.edit()[2+repeated.at(h)];
+            if(repeated.count(h))for(auto pos:repeated.at(h)){
+                auto& field=c.args.edit()[2+pos];
                 field=Tree("Repeat",{field});
             }
             add(h,s,a,l);def.args.push_back(c);
@@ -494,8 +503,7 @@ struct Runtime : WitnessIO {
                                 size_t count=1;
                                 if(p.take("*")){
                                     if(p.peek()==","||p.peek()==")"){
-                                        require(repeated.emplace(qualify(h),a.size()).second,
-                                                "multiple variable parameter groups require a split policy");
+                                        repeated[qualify(h)].insert(a.size());
                                         a.push_back(ty);
                                         continue;
                                     }

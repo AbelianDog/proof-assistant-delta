@@ -58,7 +58,12 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
     if(applied){
         children.push_back(readings(t.args[0],src,vars,innerTarget,true));
         for(auto& a:t.args.back().args)children.push_back(readings(a,lang,vars,target,input));
-    }else for(auto& a:t.args)children.push_back(readings(a,src,vars,innerTarget,input||call));
+    }else for(auto& a:t.args){
+        bool annotated=a.tag.rfind("#field:",0)==0;
+        require(!annotated||(!call&&signature.count(ctor)),"field annotation requires constructor");
+        auto& child=annotated?a.args[0]:a;
+        children.push_back(readings(child,src,vars,innerTarget,input||call));
+    }
     Readings out;
     auto candidate=[&](string head,string result,const vector<string>& params){
         if(params.size()!=children.size())return;
@@ -138,7 +143,17 @@ Readings readings(const Tree& t,const string& lang,const Types& vars,const strin
         candidate(name,m.result,types(m.params));
     }else{
         require(signature.count(ctor)&&owner.at(ctor)==lang,"unknown or foreign constructor "+ctor);
+        auto fits=[&](size_t i,const string& ty){
+            auto& tag=t.args[i].tag;
+            if(tag.rfind("#field:",0)==0&&tag.substr(7)!=ty)return false;
+            string why;
+            return selectReading(children[i],ty,why)!=nullptr;
+        };
+        if(segmented(ctor))name=ctor=specialize(ctor,children.size(),fits);
         auto& sig=signature.at(ctor);
+        for(size_t i=0;i<children.size();++i)if(t.args[i].tag.rfind("#field:",0)==0)
+            require(validArity(ctor,children.size())&&fits(i,fieldType(ctor,children.size(),i)),
+                    "wrong argument annotation in "+ctor);
         if(repeated.count(ctor)){
             require(validArity(ctor,children.size()),"arity "+ctor);
             vector<string> fields;

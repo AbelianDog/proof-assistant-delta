@@ -41,10 +41,13 @@ Tree syntax(Tree t,const string& l,const Types& vars){
         auto name=localOps.count(l)&&t.tag.find('.')==string::npos?l+"."+t.tag:t.tag;
         if(!category(name).empty()||implicitName(l,t.tag))return Tree("@"+name);
     }
+    auto hints=fieldHints(t);
     for(auto& a:t.args.edit())a=syntax(move(a),l,vars);
+    if(macros.count(t.tag)&&!hints.empty())throw runtime_error("field annotation requires constructor");
     if(macros.count(t.tag))return expand(t.tag,t.args,vars,false);
     if(localOps.count(l)&&t.tag.find('.')==string::npos)t.tag=l+"."+t.tag;
     require(signature.count(t.tag),"unknown object or metavariable "+t.tag);
+    resolveFields(t,vars,hints);
     return t;
 }
 struct Numerals { string zero,succ,type; };
@@ -105,7 +108,7 @@ void expandNumbers(Tree& t,const string& system,const string& expected=""){
     for(size_t i=0;i<t.args.size();++i){
         string type;
         if(params&&i<params->args.size())type=params->args[i].args[0].tag;
-        else if(sig!=signature.end()&&validArity(head,t.args.size()))type=fieldType(head,t.args.size(),i);
+        else if(sig!=signature.end()&&!segmented(head)&&validArity(head,t.args.size()))type=fieldType(head,t.args.size(),i);
         else if(t.tag!="#actual"&&numeral(t.args[i]))continue;
         expandNumbers(t.args.edit()[i],system,type);
     }

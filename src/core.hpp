@@ -399,7 +399,11 @@ struct Parser{
         }
         string h=termName();
         if(peek()=="("){
-            auto args=list([&]{return expr();});
+            auto args=list([&]{
+                auto arg=expr();
+                if(take(":"))return Tree("#field:"+reference(true),{move(arg)});
+                return arg;
+            });
             // These builtins take a declaration name in their first position.
             // A bare name elsewhere may be a same-spelled object constructor.
             if((h=="Syntax.system"||h=="Syntax.quote"||h=="system_code"||h=="endpoints"||h=="infer")&&!args.empty()&&args[0].args.empty())

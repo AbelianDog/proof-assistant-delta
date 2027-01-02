@@ -1,4 +1,6 @@
-# Delta 0.59.5
+# Delta 0.59.6
+
+[多段变长参数](examples/proofs/segments.delta)中，`Frame(Var*, Term*)` 允许任一段为空。若变量也能作项，`Frame(x: Var, y: Var, t: Term)` 指定前两个参数属于变量段，最后一个属于项段。能唯一切分时可以省略标注。
 
 [变长构造子](examples/proofs/variadic.delta)允许 `Tuple(Term*)` 接收零个或多个项。`Frame(Var, Term*, Var)` 保留首尾两个变量，中间可为空。用 `python -B -X utf8 tests/variadic.py ./delta` 检查边界和代入。
 

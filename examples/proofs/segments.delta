@@ -1,0 +1,9 @@
+language Rows {
+    Var ::= #lower;
+    Term ::= Var | Zero() | Frame(Var*, Term*);
+}
+system RowsLogic using Rows {
+    axiom Id($p:Term): Frame($p: Term);
+}
+expr $row : Term = Frame(x: Var, y: Var, t: Term);
+theorem Row in RowsLogic : Frame($row: Term) := Id

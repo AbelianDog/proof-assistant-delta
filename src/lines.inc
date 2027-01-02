@@ -621,6 +621,13 @@ string surface(const Tree& t,const string& system,bool nested=false)const{
         }
         if(node->tag==n.zero&&node->args.empty())return to_string(count);
     }
+    auto mark=t.tag.find('#');
+    if(mark!=string::npos&&segmented(t.tag.substr(0,mark))){
+        auto value=t.tag.substr(0,mark)+"(";
+        for(size_t i=0;i<t.args.size();++i)
+            value+=(i?", ":"")+surface(t.args[i],system)+": "+signature.at(t.tag).second[i];
+        return value+")";
+    }
     if(t.args.empty())return t.tag[0]=='@'?t.tag.substr(1):t.tag;
     if(owner.count(t.tag)){
         auto& lang=owner.at(t.tag);
